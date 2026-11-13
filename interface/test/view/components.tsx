@@ -266,8 +266,10 @@ describe("view components", () => {
     expect(oneShannon).toContain('aria-label="CKB converting: 0"');
     expect(oneShannon).toContain(">0.00<");
     // The unit rate beside the switch: both sides at two decimals, "..." without a quote.
-    expect(renderToStaticMarkup(element)).toContain("1.00 CKB");
-    expect(renderToStaticMarkup(element)).toContain("...");
+    // Each figure and its unit are separate elements, so the rendered text is compared.
+    expect(renderToStaticMarkup(element).replaceAll(/<[^<>]*>/gu, "")).toContain(
+      "1.00 CKB⇅... iCKB",
+    );
     expect(
       renderToStaticMarkup(
         <Form

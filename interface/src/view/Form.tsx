@@ -21,6 +21,15 @@ const amountErrorId = "conversion-amount-error";
  */
 const PHONE_COMPACT_FROM = 100_000n;
 
+/**
+ * From sm, a figure and its word split at the column's centre, the figure ending there and
+ * the word starting there, so the figures stacked in a column line up whatever their word
+ * or unit. Each half is at least its content, so a figure wider than its half pushes the
+ * split right rather than being clipped.
+ */
+const figureWordClass =
+  "sm:grid sm:w-full sm:grid-cols-[1fr_1fr] sm:items-baseline sm:gap-x-1 sm:justify-self-stretch";
+
 export default function Form({
   isCkb2Udt,
   setIsCkb2Udt,
@@ -104,11 +113,14 @@ export default function Form({
       {/* The whole rate row is the direction switch: the unit rate takes the balance
           columns, each figure under the balance above it, the arrows take the middle column,
           and the row is outlined in the section-divider line, a full-width target on a phone,
-          inset 4px a side so the section's clipping edge never crops the outline or the focus ring. */}
+          inset 4px a side so the section's clipping edge never crops the outline or the focus ring.
+          The inset and the 1px border would put the outer columns' centres 5px inside the
+          balances' centres, so the outer tracks are a third of the form's width less those
+          5px, and each rate figure ends where the balance figure above it ends. */}
       <button
         // The main button's look (ActionLayout's buttonClass) written out, since its own utilities would
         // win over a smaller height, no side padding, and the asset names' case.
-        className="col-span-3 grid h-11 w-[calc(100%-0.5rem)] cursor-pointer grid-cols-3 items-center justify-items-center rounded border border-ickb-border/70 text-sm leading-relaxed font-bold tracking-wider text-ickb-action normal-case transition-colors duration-150 hover:bg-ickb-action/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action active:bg-ickb-action/15 disabled:cursor-default disabled:opacity-50"
+        className="col-span-3 grid h-11 w-[calc(100%-0.5rem)] cursor-pointer grid-cols-[calc((100%+0.5rem+2px)/3-0.5rem-2px)_1fr_calc((100%+0.5rem+2px)/3-0.5rem-2px)] items-center justify-items-center rounded border border-ickb-border/70 text-sm leading-relaxed font-bold tracking-wider text-ickb-action normal-case transition-colors duration-150 hover:bg-ickb-action/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action active:bg-ickb-action/15 disabled:cursor-default disabled:opacity-50"
         disabled={isFrozen}
         onClick={() => {
           setIsCkb2Udt(!isCkb2Udt);
@@ -116,7 +128,10 @@ export default function Form({
         aria-label="Switch conversion direction"
         title="Switch conversion direction"
       >
-        <span>1.00 {a.name}</span>
+        <span className={figureWordClass}>
+          <span className="sm:justify-self-end">1.00</span>{" "}
+          <span className="sm:justify-self-start">{a.name}</span>
+        </span>
         {/* Measured against the amount's "0" in the same font: the glyph's ink sits 3px
             low and its shafts are 3px to the digit's 4.5px, so it is nudged and stroked. */}
         <span
@@ -125,7 +140,12 @@ export default function Form({
         >
           ⇅
         </span>
-        <span title={unitRate}>{unitRate}</span>
+        <span className={figureWordClass} title={unitRate}>
+          <span className="sm:justify-self-end">
+            {unitAmount === undefined ? "..." : twoDecimals(unitAmount)}
+          </span>{" "}
+          <span className="sm:justify-self-start">{b.name}</span>
+        </span>
       </button>
       <span
         id={hasAmountError ? amountErrorId : undefined}
@@ -151,7 +171,7 @@ function availableDisplay({ name, balance }: AssetDisplay): JSX.Element {
 
   return (
     <span
-      className="whitespace-nowrap text-ickb-text sm:self-baseline"
+      className="whitespace-nowrap text-ickb-text sm:self-baseline sm:justify-self-stretch"
       aria-label={`${name} in wallet: ${ccc.fixedPointToString(balance.available)}`}
     >
       {display(balance.available, "in wallet", false)}
@@ -217,7 +237,7 @@ function lockedBalanceDisplay({ name, balance }: AssetDisplay): JSX.Element {
 
   return (
     <span
-      className="whitespace-nowrap text-ickb-muted sm:self-baseline"
+      className="whitespace-nowrap text-ickb-muted sm:self-baseline sm:justify-self-stretch"
       aria-label={`${name} ${balance.status}: ${ccc.fixedPointToString(balance.locked)}`}
     >
       {display(
@@ -236,15 +256,17 @@ function lockedBalanceDisplay({ name, balance }: AssetDisplay): JSX.Element {
 function display(shannons: bigint, label: string, isConverting: boolean): JSX.Element {
   return (
     <span
-      className={`flex flex-col items-center leading-none sm:flex-row sm:items-baseline sm:gap-x-1 sm:leading-relaxed ${isConverting ? "cursor-wait" : ""}`}
+      className={`flex flex-col items-center leading-none sm:leading-relaxed ${figureWordClass} ${isConverting ? "cursor-wait" : ""}`}
     >
-      <span className={isConverting ? "animate-pulse motion-reduce:animate-none" : ""}>
+      <span
+        className={`sm:justify-self-end ${isConverting ? "animate-pulse motion-reduce:animate-none" : ""}`}
+      >
         <span className="tracking-normal sm:hidden">
           {figureText(shannons, PHONE_COMPACT_FROM)}
         </span>
         <span className="hidden sm:block">{figureText(shannons)}</span>
       </span>
-      <span className="text-[10px] font-medium tracking-normal normal-case opacity-80 sm:text-xs">
+      <span className="text-[10px] font-medium tracking-normal normal-case opacity-80 sm:justify-self-start sm:text-xs">
         {label}
       </span>
     </span>
