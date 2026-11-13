@@ -220,8 +220,8 @@ export function rateChartView({
     amountText,
     title: `${amountText} ${sourceSymbol} worth over time:`,
     caption: isCkb2Udt
-      ? "iCKB earns NervosDAO compensation, so 1 CKB buys a little less iCKB every day."
-      : "iCKB earns NervosDAO compensation, so 1 iCKB is worth a little more CKB every day.",
+      ? "iCKB earns Nervos DAO compensation, so 1 CKB buys a little less iCKB every day."
+      : "iCKB earns Nervos DAO compensation, so 1 iCKB is worth a little more CKB every day.",
     description: `Protocol-derived ${chainLabel[chain]} curve from ${String(first.date.getUTCFullYear())} to ${String(tip.date.getUTCFullYear())}, showing ${amountText} ${sourceSymbol} changing from ${compactText(chartAmount, first.value)} ${targetSymbol} to ${compactText(chartAmount, tip.value)} ${targetSymbol}.`,
     tip,
     minX,

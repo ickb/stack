@@ -132,10 +132,10 @@ describe("rateChartView", () => {
 
   it("describes the visible direction", () => {
     expect(view(100000000n, true).caption).toBe(
-      "iCKB earns NervosDAO compensation, so 1 CKB buys a little less iCKB every day.",
+      "iCKB earns Nervos DAO compensation, so 1 CKB buys a little less iCKB every day.",
     );
     expect(view(100000000n, false).caption).toBe(
-      "iCKB earns NervosDAO compensation, so 1 iCKB is worth a little more CKB every day.",
+      "iCKB earns Nervos DAO compensation, so 1 iCKB is worth a little more CKB every day.",
     );
   });
 
