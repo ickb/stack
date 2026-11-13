@@ -7,12 +7,21 @@ import type { BuildInternals, State, StateInternals } from "./conversion/types.t
  */
 const INTERNAL = Symbol("@ickb/sdk internal");
 
-/** `value`, carrying `internal` under the SDK's own key. */
+/**
+ * `value`, carrying `internal` under the SDK's own key and tagged so that libraries which
+ * rebuild a plain object from its string keys, such as TanStack Query's structural sharing,
+ * keep it whole (sdk/docs/state_read.md).
+ */
 export function withInternal<T extends object, I extends StateInternals | BuildInternals>(
   value: T,
   internal: I,
 ): T & { [INTERNAL]: I } {
-  return Object.assign(value, { [INTERNAL]: internal });
+  // One name for every carrier: it says whose object this is, which is what a reader of a
+  // console needs, and no call site has to name a kind.
+  return Object.assign(value, {
+    [INTERNAL]: internal,
+    [Symbol.toStringTag]: "@ickb/sdk",
+  });
 }
 
 /**

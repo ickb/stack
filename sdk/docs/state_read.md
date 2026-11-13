@@ -25,9 +25,9 @@ Rejected:
 - **`Symbol.for`:** the global registry hands the key to any code, so a hand-made state, or one from another SDK copy with internals of another shape, would pass the check.
 - **The key in the public type:** API Extractor would then require exporting the internals' type, the surface this keeps out.
 
-The tradeoff: only an own enumerable symbol field survives, so a spread copy keeps it but a copy built from string keys drops it: JSON, `structuredClone`, a worker message. A state must reach the build as `readState` returned it, or a spread of it, never deep-copied.
+The tradeoff: only an own enumerable symbol field survives, so a spread copy keeps it but a copy built from string keys drops it: JSON, `structuredClone`, a worker message. A state or a build result must reach the SDK as it was returned, or a spread of it, never deep-copied.
 
-TanStack Query's structural sharing rebuilds a refetched plain object from its string keys (5.107.1), so a state also carries an own enumerable `Symbol.toStringTag`, `"ickb.State"`: such a library then sees no plain object and keeps it whole, and a spread still copies both symbol fields.
+TanStack Query's structural sharing rebuilds a refetched plain object from its string keys (5.107.1), so whatever carries the key also carries an own enumerable `Symbol.toStringTag`, set beside it by `withInternal`: such a library then sees no plain object and keeps it whole, and a spread still copies both symbol fields. One tag, `"@ickb/sdk"`, serves a state and a build result alike: it names who owns the object, which is what a reader of a console needs, without each carrier naming its kind. Without it, a build result held in a query loses its send deadline at a refetch, and `commitTransaction` then sends it unchecked, as it does a collection.
 
 ## Lock-up presets
 
