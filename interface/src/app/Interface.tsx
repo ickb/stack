@@ -1,6 +1,7 @@
 import { Provider as CccProvider } from "@ckb-ccc/connector-react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, type JSX } from "react";
+import { savedSelectedChain } from "../wallet/cccConnection.ts";
 import { WalletGate } from "../wallet/WalletGate.tsx";
 import {
   appName,
@@ -18,8 +19,9 @@ export default function Interface(): JSX.Element {
         <CccProvider
           name={appName}
           icon={`https://ickb.org${appIcon}`}
-          // The app lands on mainnet; the connector's network list switches it.
-          defaultClient={mainnetClient}
+          defaultClient={
+            savedSelectedChain() === "mainnet" ? mainnetClient : testnetClient
+          }
           clientOptions={[
             { name: "Mainnet", client: mainnetClient },
             { name: "Testnet", client: testnetClient },

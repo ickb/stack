@@ -1,6 +1,7 @@
+import type { ccc } from "@ckb-ccc/ccc";
 import { useEffect, useRef, useState, type JSX } from "react";
 import { ActionLayout } from "../action/ActionLayout.tsx";
-import { savedConnectionRestoreMs } from "../app/interfaceConfig.ts";
+import { lendClient, savedConnectionRestoreMs } from "../app/interfaceConfig.ts";
 import { liveQuoteStatus, type QuoteStateQuery } from "../app/queries.ts";
 import type { RootConfig } from "../shared/utils.ts";
 import { DisconnectedDashboard } from "../view/Dashboard.tsx";
@@ -9,6 +10,7 @@ import { hasSavedCccConnection } from "./cccConnection.ts";
 
 export function LandingPage({
   open,
+  setClient,
   rootConfig,
   isCkb2Udt,
   setIsCkb2Udt,
@@ -17,6 +19,7 @@ export function LandingPage({
   quoteStateQuery,
 }: Readonly<{
   open: () => unknown;
+  setClient: (client: ccc.Owner<ccc.Client>) => unknown;
   rootConfig: RootConfig;
   isCkb2Udt: boolean;
   setIsCkb2Udt: (value: boolean) => void;
@@ -58,6 +61,11 @@ export function LandingPage({
       open();
     }, savedConnectionRestoreMs);
   };
+  const selectChain = (nextChain: RootConfig["chain"]): void => {
+    clearPendingOpen();
+    setIsRestoring(false);
+    setClient(lendClient(nextChain));
+  };
 
   const liveStatus =
     quoteStateQuery.data !== undefined ? "" : `${liveQuoteStatus(quoteStateQuery)} `;
@@ -65,7 +73,7 @@ export function LandingPage({
     <QuotePage
       {...{ chain, isCkb2Udt, setIsCkb2Udt, text, setText }}
       quoteState={quoteStateQuery.data}
-      header={<DisconnectedDashboard chain={chain} />}
+      header={<DisconnectedDashboard {...{ chain, selectChain }} />}
       action={
         <ActionLayout
           action={isRestoring ? "Restoring wallet" : "Connect wallet"}

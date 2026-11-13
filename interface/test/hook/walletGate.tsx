@@ -10,13 +10,16 @@ import {
   quoteState,
   quoteStateQuery,
   rootConfig,
+  selectedChainKey,
   signerInfo,
 } from "./fixtures/data.ts";
 import { connectorMock } from "./fixtures/environment.ts";
 import {
   chainFromClient,
   LandingPage,
+  mainnetClient,
   SwitchingWalletNetwork,
+  testnetClient,
   TestnetHint,
   WalletConfigGate,
   WalletGate,
@@ -42,8 +45,10 @@ describe("hook-based wallet gate", () => {
       isCkb2Udt: true,
       text: "",
     });
-    // The chain follows the connector's client, and a client change closes its modal.
+    // The chain follows the connector's client and is saved, and a client change closes
+    // the connector's modal.
     expect(elementProps<LandingProps>(landing).rootConfig.chain).toBe("testnet");
+    expect(globalThis.localStorage.getItem(selectedChainKey)).toBe("testnet");
     expect(connectorMock.ccc.close).toHaveBeenCalledTimes(1);
 
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckb" });
@@ -51,9 +56,10 @@ describe("hook-based wallet gate", () => {
     const mainnetLanding = firstElement(childElements(result.current));
     expect(childElements(result.current)).toHaveLength(1);
     expect(elementProps<LandingProps>(mainnetLanding).rootConfig.chain).toBe("mainnet");
+    expect(globalThis.localStorage.getItem(selectedChainKey)).toBe("mainnet");
     expect(connectorMock.ccc.close).toHaveBeenCalledTimes(2);
 
-    // A signer change on the same client doesn't close again. A BTC signer, like
+    // A signer change on the same client neither saves nor closes again. A BTC signer, like
     // any CCC signer, opens the wallet: it signs through its CKB lock.
     connectorMock.signer = signerInfo(ccc.SignerType.BTC, "ckb");
     await rerender(undefined);
@@ -78,6 +84,7 @@ describe("hook-based wallet gate", () => {
       isCkb2Udt: true,
       text: "",
     });
+    expect(globalThis.localStorage.getItem(selectedChainKey)).toBe("testnet");
     await unmount();
   });
 
@@ -97,6 +104,7 @@ describe("hook-based wallet gate", () => {
     });
     expect(props.open).toHaveBeenCalledTimes(1);
     expect(props.open).toHaveBeenCalledWith();
+    expect(props.setClient).not.toHaveBeenCalled();
     await unmount();
   });
 
@@ -129,7 +137,7 @@ describe("hook-based wallet gate", () => {
     await unmount();
   });
 
-  it("drops the pending open when the page unmounts", async () => {
+  it("drops the pending open when the page unmounts or the chain changes", async () => {
     vi.useFakeTimers();
     saveConnection();
     const props = landingProps("testnet", { data: undefined, isError: false });
@@ -140,8 +148,23 @@ describe("hook-based wallet gate", () => {
     await unmounted.unmount();
     vi.runAllTimers();
     expect(props.open).not.toHaveBeenCalled();
+
+    const { result, unmount } = await renderHook(LandingPage, props);
+    await inAct(() => {
+      landingView(result.current).open();
+    });
+    await inAct(() => {
+      landingView(result.current).selectChain("mainnet");
+    });
+    expect(lendsClient(props, mainnetClient)).toBe(true);
+    expect(landingView(result.current).action).toBe("Connect wallet");
+    await inAct(() => {
+      vi.runAllTimers();
+    });
+    expect(props.open).not.toHaveBeenCalled();
     // The hint's wording and look, pinned as the layout is (docs/layout.md).
     expect(renderToStaticMarkup(<TestnetHint />)).toMatchSnapshot("testnet hint markup");
+    await unmount();
   });
 
   it("ends a restore left on another chain when connecting without a saved connection", async () => {
@@ -152,7 +175,7 @@ describe("hook-based wallet gate", () => {
     await inAct(() => {
       landingView(result.current).open();
     });
-    // The wallet modal, not the tabs, switches the chain; the connection is then forgotten.
+    // The wallet modal switches the chain; the connection is then forgotten.
     await rerender({ ...mainnet, rootConfig: rootConfig("testnet") });
     globalThis.localStorage.setItem(connectionInfoKey, "");
     await inAct(() => {
@@ -169,7 +192,7 @@ describe("hook-based wallet gate", () => {
     await unmount();
   });
 
-  it("connects when localStorage acquisition throws", async () => {
+  it("connects and selects a chain when localStorage acquisition throws", async () => {
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
       get: () => {
@@ -186,6 +209,10 @@ describe("hook-based wallet gate", () => {
       landingView(result.current).open();
     });
     expect(props.open).toHaveBeenCalledTimes(1);
+    await inAct(() => {
+      landingView(result.current).selectChain("testnet");
+    });
+    expect(lendsClient(props, testnetClient)).toBe(true);
     await unmount();
   });
 });
@@ -194,9 +221,13 @@ describe("hook-based wallet gate", () => {
 function landingProps(
   chain: RootConfig["chain"],
   liveQuote: Parameters<typeof quoteStateQuery>[0],
-): LandingProps & { open: ReturnType<typeof vi.fn<() => void>> } {
+): LandingProps & {
+  open: ReturnType<typeof vi.fn<() => void>>;
+  setClient: ReturnType<typeof vi.fn<(client: unknown) => void>>;
+} {
   return {
     open: vi.fn<() => void>(),
+    setClient: vi.fn<(client: unknown) => void>(),
     rootConfig: rootConfig(chain),
     isCkb2Udt: true,
     setIsCkb2Udt: vi.fn<(value: boolean) => void>(),
@@ -213,14 +244,26 @@ function saveConnection(): void {
   );
 }
 
+/** Whether the landing tabs last lent the connector an Owner of this client. */
+function lendsClient(
+  props: { setClient: ReturnType<typeof vi.fn<(client: unknown) => void>> },
+  client: unknown,
+): boolean {
+  const owner: unknown = props.setClient.mock.lastCall?.[0];
+  return ccc.Owner.is(owner) && owner.value === client;
+}
+
 /** What the landing page hands its header and action. */
 function landingView(element: ReactElement): {
   action: string;
   isDone: boolean;
   message: string;
   open: () => void;
+  selectChain: (chain: RootConfig["chain"]) => void;
 } {
-  const { action } = elementProps<{ action: ReactElement }>(element);
+  const { header, action } = elementProps<{ header: ReactElement; action: ReactElement }>(
+    element,
+  );
   const layout = elementProps<Parameters<typeof ActionLayout>[0]>(action);
   return {
     action: layout.action,
@@ -229,6 +272,9 @@ function landingView(element: ReactElement): {
     open: (): void => {
       layout.onAction?.();
     },
+    selectChain: elementProps<{ selectChain: (chain: RootConfig["chain"]) => void }>(
+      header,
+    ).selectChain,
   };
 }
 

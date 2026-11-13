@@ -1,4 +1,7 @@
+import type { RootConfig } from "../shared/utils.ts";
+
 const cccConnectionInfoKey = "ccc-connection-info";
+const selectedChainKey = "ickb-selected-chain";
 
 /** Detects whether saved CCC connection metadata has wallet and signer names. */
 export function hasSavedCccConnection(): boolean {
@@ -27,4 +30,24 @@ function isConnectionRecord(
   // An array passes, but has neither name.
   // Stryker disable next-line ConditionalExpression,LogicalOperator: a primitive has neither name and null throws into the caller's catch, so weakening the guard changes no result; this also skips replacing it with false, which the tests kill.
   return typeof value === "object" && value !== null;
+}
+
+/** The network the last visit chose; mainnet on a first visit or unreadable storage. */
+export function savedSelectedChain(): RootConfig["chain"] {
+  try {
+    return globalThis.localStorage.getItem(selectedChainKey) === "testnet"
+      ? "testnet"
+      : "mainnet";
+  } catch {
+    return "mainnet";
+  }
+}
+
+/** Persists the selected chain when browser storage is available. */
+export function saveSelectedChain(chain: RootConfig["chain"]): void {
+  try {
+    globalThis.localStorage.setItem(selectedChainKey, chain);
+  } catch {
+    // Ignore storage failures; network selection still works for this session.
+  }
 }

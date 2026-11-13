@@ -4,9 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { groupDigits } from "../../src/shared/figures.ts";
 import {
+  childElements,
   elementProps,
   findElement,
   findElements,
+  firstElement,
   invokeElement,
 } from "../support/react.ts";
 import { balanceState } from "./fixtures/balances.ts";
@@ -125,13 +127,26 @@ describe("view components", () => {
     expect(renderToStaticMarkup(pending)).toContain("Loading address");
   });
 
-  it("labels the network before a wallet connects", () => {
-    expect(renderToStaticMarkup(<DisconnectedDashboard chain="mainnet" />)).toContain(
-      "Mainnet",
+  it("switches disconnected network tabs", () => {
+    const selectChain =
+      vi.fn<Parameters<typeof DisconnectedDashboard>[0]["selectChain"]>();
+    const dashboardChild = firstElement(
+      childElements(DisconnectedDashboard({ chain: "mainnet", selectChain })),
     );
-    expect(renderToStaticMarkup(<DisconnectedDashboard chain="testnet" />)).toContain(
-      "Testnet",
-    );
+    const tabs = invokeElement(firstElement(childElements(dashboardChild)));
+    for (const button of findElements(tabs, (element) => element.type === "button")) {
+      elementProps<{ onClick: () => void }>(button).onClick();
+    }
+    expect(selectChain.mock.calls).toEqual([["mainnet"], ["testnet"]]);
+    // The layout itself, classes and pressed state, is pinned (docs/layout.md).
+    expect({
+      mainnet: renderToStaticMarkup(
+        <DisconnectedDashboard chain="mainnet" selectChain={selectChain} />,
+      ),
+      testnet: renderToStaticMarkup(
+        <DisconnectedDashboard chain="testnet" selectChain={selectChain} />,
+      ),
+    }).toMatchSnapshot("network tabs markup");
   });
 
   it("renders form edits, direction changes, and balance selectors", () => {

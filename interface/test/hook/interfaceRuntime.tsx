@@ -22,15 +22,22 @@ import {
 
 describe("hook-based interface runtime", () => {
   it("wraps the wallet interface with query and CCC providers", () => {
-    const mainnetProvider = cccProviderElement(Interface());
+    globalThis.localStorage.setItem("ickb-selected-chain", "testnet");
+    const testnetInterface = Interface();
+    const testnetProvider = cccProviderElement(testnetInterface);
 
-    // The app lands on mainnet; the connector's network list switches it.
     expect(
-      elementProps<{ defaultClient: unknown; name: string }>(mainnetProvider),
+      elementProps<{ defaultClient: unknown; name: string }>(testnetProvider),
     ).toMatchObject({
-      defaultClient: mainnetClient,
+      defaultClient: testnetClient,
       name: "iCKB DApp",
     });
+
+    globalThis.localStorage.setItem("ickb-selected-chain", "bad");
+    const mainnetProvider = cccProviderElement(Interface());
+    expect(elementProps<{ defaultClient: unknown }>(mainnetProvider).defaultClient).toBe(
+      mainnetClient,
+    );
     // The connector's look, pinned as the layout is (docs/layout.md).
     const { icon, connectorProps } = elementProps<{
       icon: string;

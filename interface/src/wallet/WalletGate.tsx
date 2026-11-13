@@ -3,16 +3,17 @@ import { useEffect, useMemo, useState, type JSX } from "react";
 import { createRootConfig } from "../app/interfaceConfig.ts";
 import { useQuoteState } from "../app/queries.ts";
 import { buttonClass, chainFromClient, walletLabel } from "../shared/utils.ts";
+import { saveSelectedChain } from "./cccConnection.ts";
 import { LandingPage, TestnetHint } from "./LandingPage.tsx";
 import WalletConfigGate from "./WalletConfigGate.tsx";
 
 /**
- * The connector's client is the one source of the chain: the wallet modal's network list
- * sets it, so a switch that leaves no signer on the new chain (a wallet connected on one
- * network only) still shows the landing page on that chain.
+ * The connector's client is the one source of the chain: the landing tabs and the wallet
+ * modal's network switch both set it, so a switch that leaves no signer on the new chain
+ * (a wallet connected on one network only) still shows the landing page on that chain.
  */
 export function WalletGate(): JSX.Element {
-  const { client, close, open, wallet, signerInfo } = useCcc();
+  const { client, close, open, setClient, wallet, signerInfo } = useCcc();
   const signer = useSigner();
   const chain = chainFromClient(client);
   const [isCkb2Udt, setIsCkb2Udt] = useState(true);
@@ -20,6 +21,10 @@ export function WalletGate(): JSX.Element {
   const draft = { isCkb2Udt, setIsCkb2Udt, text, setText };
   const rootConfig = useMemo(() => createRootConfig(chain, client), [client, chain]);
   const quoteStateQuery = useQuoteState(rootConfig);
+
+  useEffect(() => {
+    saveSelectedChain(chain);
+  }, [chain]);
   // A network or fee-rate pick in the wallet modal replaces the client; the connector would
   // leave its list open afterwards, so the pick closes the modal.
   useEffect(() => {
@@ -29,7 +34,7 @@ export function WalletGate(): JSX.Element {
   if (signer === undefined) {
     return (
       <>
-        <LandingPage {...{ open, rootConfig, ...draft, quoteStateQuery }} />
+        <LandingPage {...{ open, setClient, rootConfig, ...draft, quoteStateQuery }} />
         {chain === "testnet" ? <TestnetHint /> : null}
       </>
     );

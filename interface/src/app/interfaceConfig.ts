@@ -23,13 +23,23 @@ export const connectorStyle: CSSProperties & Record<`--${string}`, string> = {
 export const queryClient = new QueryClient();
 // One client per chain on CCC's public pool (WebSocket first, HTTPS fallbacks), kept for
 // the app's lifetime, so its owner is never disposed: the connector's network list borrows
-// them. The SDK verifies what it reads through them.
-export const mainnetClient = ccc.ClientPublicMainnet.open({
-  cache: new ccc.ClientCacheMemory(...ickb.CACHE_SIZES),
-}).value;
-export const testnetClient = ccc.ClientPublicTestnet.open({
-  cache: new ccc.ClientCacheMemory(...ickb.CACHE_SIZES),
-}).value;
+// them, and a chain tab lends the chosen one through an Owner the Provider may dispose
+// without effect. The SDK verifies what it reads through them.
+const clients = {
+  mainnet: ccc.ClientPublicMainnet.open({
+    cache: new ccc.ClientCacheMemory(...ickb.CACHE_SIZES),
+  }).value,
+  testnet: ccc.ClientPublicTestnet.open({
+    cache: new ccc.ClientCacheMemory(...ickb.CACHE_SIZES),
+  }).value,
+};
+export const mainnetClient = clients.mainnet;
+export const testnetClient = clients.testnet;
+export function lendClient(chain: RootConfig["chain"]): ccc.Owner<ccc.Client> {
+  return new ccc.OwnerUnique(clients[chain], () => {
+    // Borrowed: the app keeps the client for its lifetime.
+  });
+}
 export const savedConnectionRestoreMs = 800;
 
 export function createRootConfig(

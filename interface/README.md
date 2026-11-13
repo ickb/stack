@@ -23,7 +23,7 @@ Both use the workspace SDK source directly: no SDK `dist/` build needed.
 
 ## Wallets and chains
 
-The CCC connector owns the wallet and the chain. The app lands on mainnet. The network list of the wallet modal switches it. The connector offers every CCC signer: EVM, BTC and Nostr wallets sign through their CCC locks. On testnet, a faucet link shows while there's no CKB to convert.
+The CCC connector owns the wallet and the chain. Before a wallet connects, the Mainnet/Testnet tabs of the landing page choose it, and a reload lands on the last choice. Once connected, the network switch of the wallet modal changes it. The connector offers every CCC signer: EVM, BTC and Nostr wallets sign through their CCC locks. On testnet, a faucet link shows while there's no CKB to convert.
 
 ## Converting
 

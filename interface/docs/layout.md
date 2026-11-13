@@ -12,6 +12,7 @@ Markup snapshots pin the look itself (the classes, inline positions, connector t
 - the action section;
 - the form states;
 - the testnet hint;
+- the network tabs;
 - the connector props.
 
 A mutation test showed each of those strings unchecked. A snapshot fails on any of them with one assertion. Asserting each class would restate the markup in the tests. Marking the strings as untestable would be false.

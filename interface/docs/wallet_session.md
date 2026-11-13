@@ -2,9 +2,14 @@
 
 ## The chain
 
-The connector owns the selected client. The app lands on mainnet. The network list of the wallet modal switches it (the connector select-client event). The gate labels the chain from the address prefix of that client: `ckb` is mainnet, anything else testnet.
+The connector owns the selected client, and the gate labels the chain from its address prefix: `ckb` is mainnet, anything else testnet. Two controls set that client:
 
-The app keeps no network tabs or saved network of its own: two switches for one choice could disagree. A separate draft chain would also undo the network choice of the user when the connector drops its signer during a switch.
+- before a wallet connects, the Mainnet/Testnet tabs of the landing page, through `setClient`;
+- once connected, the network list of the wallet modal (the connector select-client event).
+
+The tabs exist because CCC connector 2.3.2 shows its network list only after a wallet connects. Relying on that list alone left a landing page with no way to reach Testnet, so the tabs, removed once for that list, came back. Both controls replace the connector's client, so they can't disagree. A separate draft chain held by the tabs would undo the network choice of the user when the connector drops its signer during a switch.
+
+The app saves the chain of the client under `ickb-selected-chain` in `localStorage`, so a reload lands on the last network; a first visit lands on mainnet.
 
 The app creates one client per chain on the CCC public endpoints. On testnet, a faucet link shows under the landing page. It also shows beside CKB while there's none to convert.
 
