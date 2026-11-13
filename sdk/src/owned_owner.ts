@@ -313,7 +313,7 @@ export function withdrawalRequestCell(
 }
 
 /** The deposit block number a withdrawal request records in its data. */
-function depositBlockNumberOf(cell: ccc.Cell): ccc.Num {
+export function depositBlockNumberOf(cell: ccc.Cell): ccc.Num {
   try {
     return CheckedUint64LE.decode(cell.outputData);
   } catch (error) {

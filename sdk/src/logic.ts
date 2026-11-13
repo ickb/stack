@@ -7,7 +7,7 @@ import {
   pushHeaderDep,
   type LockUpPolicy,
 } from "./dao.ts";
-import { ickbValue, minimumXudtCellCapacity } from "./udt.ts";
+import { DEPOSIT_USED_CAPACITY, ickbValue, minimumXudtCellCapacity } from "./udt.ts";
 import { CheckedUint32LE, CheckedUint64LE } from "./utils/codec.ts";
 import {
   findCells,
@@ -46,6 +46,14 @@ export function encodeReceiptData(data: ReceiptData): ccc.Bytes {
  */
 export function decodeReceiptData(outputData: ccc.Hex): ReceiptData {
   return ReceiptDataCodec.decode(outputData.slice(0, 2 + 2 * receiptDataBytes));
+}
+
+/**
+ * The CKB the receipt's deposits took: each deposit's whole capacity, the amount the receipt
+ * records plus what the deposit cell occupies, as a conversion counts its deposits.
+ */
+export function depositedCkb({ depositQuantity, depositAmount }: ReceiptData): bigint {
+  return depositQuantity * (depositAmount + DEPOSIT_USED_CAPACITY);
 }
 
 // Receipts must carry enough capacity for phase 2 when the wallet has no other

@@ -8,8 +8,9 @@ import type { ExchangeRatio } from "./utils/utils.ts";
 const ickbXudtTypeOccupiedSize = 69;
 const udtDataSize = 16;
 const AR_0: ccc.Num = 10000000000000000n; // Base scale for CKB
-const depositUsedCapacity = ccc.fixedPointFrom(82); // 82n CKB
-const depositCapacityDelta = (depositUsedCapacity * AR_0) / ccc.fixedPointFrom(100000);
+/** The capacity an iCKB deposit cell occupies: its whole capacity less the amount it deposits. */
+export const DEPOSIT_USED_CAPACITY = ccc.fixedPointFrom(82);
+const depositCapacityDelta = (DEPOSIT_USED_CAPACITY * AR_0) / ccc.fixedPointFrom(100000);
 
 /**
  * Soft per-deposit iCKB value cap used before applying the excess discount.

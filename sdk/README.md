@@ -144,7 +144,7 @@ An amount of zero collects what's ready without converting anything new: `state.
 Every position knows when it was made and when it's ready. The history spans every address of the wallet:
 
 ```ts
-import type { ccc } from "@ckb-ccc/core";
+import { ccc } from "@ckb-ccc/core";
 import { ickb } from "@ickb/sdk";
 
 export async function datesAndHistory(signer: ccc.Signer): Promise<void> {
@@ -155,9 +155,8 @@ export async function datesAndHistory(signer: ccc.Signer): Promise<void> {
   }
 
   // Newest first, across every address of the wallet; a break stops the reads.
-  for await (const { timestamp, operations } of ickb.readHistory(signer)) {
-    const kinds = operations.map((op) => op.kind);
-    console.log(new Date(Number(timestamp)), kinds);
+  for await (const { timestamp, direction, amount } of ickb.readHistory(signer)) {
+    console.log(new Date(Number(timestamp)), direction, ccc.fixedPointToString(amount));
   }
 }
 ```

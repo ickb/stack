@@ -10,11 +10,14 @@ import { describe, expect, it } from "vitest";
 import { DAO, ICKB_LOGIC, ORDER, OWNED_OWNER } from "../../src/constants.ts";
 import { readHistory, type HistoryEntry } from "../../src/history.ts";
 import { encodeReceiptData } from "../../src/logic.ts";
-import { OrderCell } from "../../src/order/cells.ts";
+import { Info } from "../../src/order/info.ts";
+import { Ratio } from "../../src/order/ratio.ts";
 import { Relative } from "../../src/order/relative.ts";
 import { encodeOwnerData } from "../../src/owned_owner.ts";
+import { DEPOSIT_USED_CAPACITY, ICKB_DEPOSIT_CAP } from "../../src/udt.ts";
 import {
   directionalInfo,
+  dualInfo,
   makeOrderCell,
 } from "../order/matching/support/order_order_helpers.ts";
 import { hash, headerLike } from "../transaction/base/support/sdk_core_support.ts";
@@ -25,12 +28,23 @@ const FOREIGN = script("99");
 // At genesis's accumulated rate a CKB of free deposit capacity is worth an iCKB.
 const GENESIS_DAO = { c: 0n, ar: 10n ** 16n, s: 0n, u: 0n };
 const DEPOSIT_AMOUNT = ccc.fixedPointFrom(1000);
+// What the order offers: the CKB of a CKB-to-iCKB one, the iCKB of an iCKB-to-CKB one.
+const ORDER_CKB = ccc.fixedPointFrom(300);
+const ORDER_ICKB = ccc.fixedPointFrom(7);
 
-/** A conversion's outputs: what `lock` placed, beside cells no account lock owns. */
+/**
+ * A conversion's outputs: what `lock` placed, beside cells no account lock owns. By default
+ * a CKB-to-iCKB one, a receipt for two deposits and an order for the rest; `requests` are
+ * the free capacities of withdrawal requests of deposits from block 3.
+ */
 function conversion(
   lock: ccc.Script,
   nonce: string,
-  parts: { receipt?: boolean; request?: boolean; order?: boolean } = {},
+  parts: {
+    receipt?: boolean;
+    requests?: readonly ccc.FixedPoint[];
+    order?: "ckb-to-ickb" | "ickb-to-ckb" | "dual" | false;
+  } = {},
 ): ccc.Transaction {
   const tx = ccc.Transaction.from({
     // An input of its own keeps each body, and so each hash, apart.
@@ -49,21 +63,26 @@ function conversion(
       encodeReceiptData({ depositQuantity: 2n, depositAmount: DEPOSIT_AMOUNT }),
     );
   }
-  if (parts.request ?? true) {
+  for (const free of parts.requests ?? []) {
     add(
-      { capacity: ccc.fixedPointFrom(500), lock: OWNED_OWNER, type: DAO },
-      "0x0500000000000000",
+      { capacity: free + DEPOSIT_USED_CAPACITY, lock: OWNED_OWNER, type: DAO },
+      "0x0300000000000000",
     );
     add(
       { capacity: ccc.fixedPointFrom(100), lock, type: OWNED_OWNER },
       encodeOwnerData({ ownedDistance: -1n }),
     );
   }
-  if (parts.order ?? true) {
+  const order = parts.order ?? "ckb-to-ickb";
+  if (order !== false) {
     const mint = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(300),
-      udtValue: 7n,
-      info: directionalInfo(),
+      ckbUnoccupied: ORDER_CKB,
+      udtValue: ORDER_ICKB,
+      info: {
+        "ckb-to-ickb": directionalInfo(),
+        "ickb-to-ckb": Info.create(false, Ratio.from({ ckbScale: 1n, udtScale: 1n })),
+        dual: dualInfo(),
+      }[order],
       master: { type: "relative", value: Relative.create(1n) },
       outPoint: { txHash: hash("00"), index: 0n },
     });
@@ -146,37 +165,54 @@ async function all(signer: ccc.Signer): Promise<HistoryEntry[]> {
 }
 
 describe("readHistory", () => {
-  it("reads a conversion's deposit, withdrawal and order from its outputs at the account", async () => {
+  it("sums a CKB-to-iCKB conversion: each deposit's whole capacity and the order's CKB", async () => {
     const tx = conversion(USER, "a1");
     const { signer } = history(new Map([[USER, [record(tx, 5n, 0n)]]]), [tx]);
-    const output = (index: number): ccc.Cell => {
-      const { cellOutput, outputData } = [...tx.outputCells][index] ?? {};
-      if (cellOutput === undefined || outputData === undefined) {
-        throw new Error(`No output ${String(index)}`);
-      }
-      return ccc.Cell.from({
-        outPoint: { txHash: tx.hash(), index },
-        cellOutput,
-        outputData,
-      });
-    };
 
     await expect(all(signer)).resolves.toEqual([
       {
         txHash: tx.hash(),
         timestamp: 5000n,
-        operations: [
-          // Two deposits of the recorded free capacity, worth as many iCKB at genesis.
-          { kind: "deposit", ckb: 2n * DEPOSIT_AMOUNT, ickb: 2n * DEPOSIT_AMOUNT },
-          { kind: "withdrawal", ckb: output(2).capacityFree },
-          {
-            kind: "order",
-            ckb: OrderCell.mustFrom(output(4), 5n).ckbUnoccupied,
-            ickb: 7n,
-          },
-        ],
+        direction: "ckb-to-ickb",
+        // Two deposits of 1,000 CKB free and 82 occupied, then the order's 300.
+        amount: ccc.fixedPointFrom(2 * 1082 + 300),
       },
     ]);
+  });
+
+  it("sums an iCKB-to-CKB conversion: each request at its deposit's iCKB, the order's iCKB", async () => {
+    // At genesis's rate a CKB of free capacity is worth an iCKB, short of the cap's 10%
+    // discount: 10 shannons past the cap are worth 9.
+    const tx = conversion(USER, "a7", {
+      receipt: false,
+      requests: [ICKB_DEPOSIT_CAP + 10n, DEPOSIT_AMOUNT],
+      order: "ickb-to-ckb",
+    });
+    const { signer, headerReads } = history(new Map([[USER, [record(tx, 5n, 0n)]]]), [
+      tx,
+    ]);
+
+    await expect(all(signer)).resolves.toEqual([
+      {
+        txHash: tx.hash(),
+        timestamp: 5000n,
+        direction: "ickb-to-ckb",
+        amount: ICKB_DEPOSIT_CAP + 9n + DEPOSIT_AMOUNT + ORDER_ICKB,
+      },
+    ]);
+    // The transaction's block, then the one deposit block both requests name, once.
+    expect(headerReads).toEqual([5n, 3n]);
+  });
+
+  it("skips a transaction with parts of both directions, a dual-ratio order too", async () => {
+    const mixed = conversion(USER, "a8", { order: "ickb-to-ckb" });
+    const dual = conversion(USER, "a9", { receipt: false, order: "dual" });
+    const { signer } = history(
+      new Map([[USER, [record(mixed, 6n, 0n), record(dual, 5n, 0n)]]]),
+      [mixed, dual],
+    );
+
+    await expect(all(signer)).resolves.toEqual([]);
   });
 
   it("merges the addresses newest first, a block's transactions by their index", async () => {
@@ -264,7 +300,7 @@ describe("readHistory", () => {
 
   it("keeps a transaction two addresses share once, with what it made for each", async () => {
     // One transaction placing an order at the first address and a deposit at the second.
-    const shared = conversion(USER, "c1", { receipt: false, request: false });
+    const shared = conversion(USER, "c1", { receipt: false });
     shared.addOutput(
       { capacity: ccc.fixedPointFrom(200), lock: SECOND, type: ICKB_LOGIC },
       encodeReceiptData({ depositQuantity: 1n, depositAmount: DEPOSIT_AMOUNT }),
@@ -279,13 +315,14 @@ describe("readHistory", () => {
 
     const entries = await all(signer);
 
-    expect(entries).toHaveLength(1);
-    expect(entries[0]?.operations.map(({ kind }) => kind)).toEqual(["order", "deposit"]);
+    expect(entries.map(({ amount }) => amount)).toEqual([
+      ORDER_CKB + ccc.fixedPointFrom(1082),
+    ]);
   });
 
   it("keeps a conversion whose first-listed lock only spent a master", async () => {
     // The first lock's master is melted, an input; the new one goes to the second, an output.
-    const tx = conversion(SECOND, "c9", { receipt: false, request: false });
+    const tx = conversion(SECOND, "c9", { receipt: false });
     const { signer } = history(
       new Map([
         [USER, [record(tx, 5n, 0n, true)]],
@@ -313,20 +350,17 @@ describe("readHistory", () => {
 
   it("skips a transaction that made nothing to report at the account", async () => {
     // The index matched an output, but nothing at the account's locks is a conversion.
-    const nothing = conversion(USER, "e1", {
-      receipt: false,
-      request: false,
-      order: false,
-    });
+    const nothing = conversion(USER, "e1", { receipt: false, order: false });
     const { signer } = history(new Map([[USER, [record(nothing, 5n, 0n)]]]), [nothing]);
 
     await expect(all(signer)).resolves.toEqual([]);
   });
 
   it("counts no withdrawal or order a marker or master doesn't lead to", async () => {
-    // A body the node claims, its hash checked but never the chain's: plain change, an
-    // owner marker naming a plain cell, another naming no output, a master beside no mint.
-    const odd = conversion(USER, "e2", { receipt: false, request: false, order: false });
+    // A body the node claims, its hash checked but never the chain's: beside a conversion,
+    // plain change, an owner marker naming a plain cell, another naming no output, a master
+    // beside no mint.
+    const odd = conversion(USER, "e2");
     odd.addOutput({ capacity: ccc.fixedPointFrom(100), lock: USER });
     odd.addOutput({ capacity: ccc.fixedPointFrom(100), lock: FOREIGN });
     odd.addOutput(
@@ -340,7 +374,11 @@ describe("readHistory", () => {
     odd.addOutput({ capacity: ccc.fixedPointFrom(74), lock: USER, type: ORDER });
     const { signer } = history(new Map([[USER, [record(odd, 5n, 0n)]]]), [odd]);
 
-    await expect(all(signer)).resolves.toEqual([]);
+    const entries = await all(signer);
+
+    expect(entries.map(({ amount }) => amount)).toEqual([
+      ccc.fixedPointFrom(2 * 1082 + 300),
+    ]);
   });
 
   it("stops reading when the caller stops: one page per address for the first entry", async () => {

@@ -1,28 +1,22 @@
 import { ccc } from "@ckb-ccc/core";
 import { ORDER } from "./constants.ts";
-import { decodeReceiptData, isReceipt, receiptCell } from "./logic.ts";
+import type { ConversionDirection } from "./conversion/types.ts";
+import { decodeReceiptData, depositedCkb, isReceipt } from "./logic.ts";
 import { mintOrderOf } from "./order/order.ts";
-import { isOwned, isOwner, OwnerCell } from "./owned_owner.ts";
+import { depositBlockNumberOf, isOwned, isOwner, OwnerCell } from "./owned_owner.ts";
+import { ickbValue } from "./udt.ts";
 import { signerAccountLocks } from "./utils/signer.ts";
-import { headerByNumber } from "./utils/utils.ts";
+import { headerByNumber, headersByNumber } from "./utils/utils.ts";
 import { cacheFirstTransaction, verifiedClient } from "./utils/verified_client.ts";
 
-/**
- * One thing a conversion did for the account, read from what its transaction created.
- * `deposit`: the CKB put into DAO deposits and the iCKB its receipt is worth. `order`: the
- * CKB and iCKB a minted order offers. `withdrawal`: the CKB a withdrawal request holds.
- */
-export type HistoryOperation =
-  | { kind: "deposit"; ckb: bigint; ickb: bigint }
-  | { kind: "order"; ckb: bigint; ickb: bigint }
-  | { kind: "withdrawal"; ckb: bigint };
-
-/** A transaction of the account's conversions, newest first: never without an operation. */
+/** One conversion of the account: one transaction, newest first. */
 export interface HistoryEntry {
   txHash: ccc.Hex;
   /** The block's timestamp, in unix milliseconds. */
   timestamp: bigint;
-  operations: HistoryOperation[];
+  direction: ConversionDirection;
+  /** What the account put in, in the source unit: CKB in shannons, or iCKB. */
+  amount: bigint;
 }
 
 /** One index record: a transaction, its place in the chain, and the cells it matched. */
@@ -63,9 +57,15 @@ export async function* readHistory(signer: ccc.Signer): AsyncGenerator<HistoryEn
     if (response === undefined) {
       throw new Error(`Transaction ${txHash} is indexed but not found`);
     }
-    const operations = operationsOf(response.transaction, locks, header, blockNumber);
-    if (operations.length > 0) {
-      yield { txHash, timestamp: header.timestamp, operations };
+    const conversion = conversionOf(response.transaction, locks, blockNumber);
+    if (conversion !== undefined) {
+      const { direction, amount, requests } = conversion;
+      yield {
+        txHash,
+        timestamp: header.timestamp,
+        direction,
+        amount: amount + (await requestedIckb(client, requests)),
+      };
     }
   }
 }
@@ -134,42 +134,89 @@ function isNewer(left: IndexRecord, right: IndexRecord): boolean {
   );
 }
 
-/** What the transaction created at the account's locks, a foreign output never counted. */
-function operationsOf(
+/**
+ * The conversion the transaction made at the account's locks, a foreign output never
+ * counted: its direction and the amount its receipts and order took, beside the withdrawal
+ * requests, whose iCKB needs their deposit headers. None when it made nothing there or
+ * parts of both directions, a dual-ratio order included: no conversion the SDK builds.
+ */
+function conversionOf(
   transaction: ccc.Transaction,
   locks: readonly ccc.Script[],
-  header: ccc.ClientBlockHeader,
   blockNumber: ccc.Num,
-): HistoryOperation[] {
+): { direction: ConversionDirection; amount: bigint; requests: ccc.Cell[] } | undefined {
   const txHash = transaction.hash();
   const outputs = [...transaction.outputCells].map(({ cellOutput, outputData }, index) =>
     ccc.Cell.from({ outPoint: { txHash, index }, cellOutput, outputData }),
   );
-  const operations: HistoryOperation[] = [];
-  for (const cell of outputs) {
-    if (locks.every((lock) => !cell.cellOutput.lock.eq(lock))) {
-      continue;
-    }
-    if (isReceipt(cell)) {
-      const { depositQuantity, depositAmount } = decodeReceiptData(cell.outputData);
-      operations.push({
-        kind: "deposit",
-        // Each deposit's free capacity is the amount the receipt records.
-        ckb: depositQuantity * depositAmount,
-        ickb: receiptCell(cell, header).udtValue,
-      });
-    } else if (isOwner(cell)) {
-      const request = outputs[Number(new OwnerCell(cell).getOwned().index)];
-      if (request !== undefined && isOwned(request)) {
-        operations.push({ kind: "withdrawal", ckb: request.capacityFree });
-      }
-    } else {
-      // Only a master has a mint naming it, so any other cell finds none.
-      const mint = mintOrderOf(transaction, cell.outPoint, blockNumber);
-      if (mint !== undefined) {
-        operations.push({ kind: "order", ckb: mint.ckbUnoccupied, ickb: mint.udtValue });
-      }
-    }
+  const parts = outputs
+    .filter((cell) => locks.some((lock) => cell.cellOutput.lock.eq(lock)))
+    .flatMap((cell) => partsOf(cell, outputs, transaction, blockNumber));
+  const [direction, ...others] = new Set(parts.map((part) => part.direction));
+  if (direction === undefined || others.length > 0) {
+    return undefined;
   }
-  return operations;
+  return {
+    direction,
+    amount: parts.reduce((sum, part) => sum + part.amount, 0n),
+    requests: parts.flatMap((part) => part.request ?? []),
+  };
+}
+
+/**
+ * What one output at the account made: a receipt's deposits, a withdrawal request its owner
+ * marker points to, valued later, or a minted order, one part per side it offers.
+ */
+function partsOf(
+  cell: ccc.Cell,
+  outputs: readonly ccc.Cell[],
+  transaction: ccc.Transaction,
+  blockNumber: ccc.Num,
+): Array<{ direction: ConversionDirection; amount: bigint; request?: ccc.Cell }> {
+  if (isReceipt(cell)) {
+    return [
+      {
+        direction: "ckb-to-ickb",
+        amount: depositedCkb(decodeReceiptData(cell.outputData)),
+      },
+    ];
+  }
+  if (isOwner(cell)) {
+    const request = outputs[Number(new OwnerCell(cell).getOwned().index)];
+    return request !== undefined && isOwned(request)
+      ? [{ direction: "ickb-to-ckb", amount: 0n, request }]
+      : [];
+  }
+  // Only a master has a mint naming it, so any other cell finds none.
+  const mint = mintOrderOf(transaction, cell.outPoint, blockNumber);
+  if (mint === undefined) {
+    return [];
+  }
+  const { info } = mint.data;
+  return [
+    ...(info.isCkb2Udt()
+      ? [{ direction: "ckb-to-ickb" as const, amount: mint.ckbUnoccupied }]
+      : []),
+    ...(info.isUdt2Ckb()
+      ? [{ direction: "ickb-to-ckb" as const, amount: mint.udtValue }]
+      : []),
+  ];
+}
+
+/**
+ * The iCKB the withdrawal requests took: each request's free capacity valued at its deposit
+ * header, as the pool deposit it withdrew was. The request records the deposit's block;
+ * each block's header is read once.
+ */
+async function requestedIckb(
+  client: ccc.Client,
+  requests: readonly ccc.Cell[],
+): Promise<bigint> {
+  const headers = await headersByNumber(client, requests.map(depositBlockNumberOf));
+  let ickb = 0n;
+  for (const request of requests) {
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- every request's deposit block was read above.
+    ickb += ickbValue(request.capacityFree, headers.get(depositBlockNumberOf(request))!);
+  }
+  return ickb;
 }
