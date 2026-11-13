@@ -211,8 +211,9 @@ function maxButton(
   setText: (value: string) => void,
   isLocked: boolean,
 ): JSX.Element | undefined {
-  const max = asset.max;
-  if (max === undefined) {
+  // A zero bound would only set "0", so neither asset shows Max then.
+  const max = asset.max ?? 0n;
+  if (max === 0n) {
     return undefined;
   }
 

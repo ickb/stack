@@ -221,6 +221,16 @@ describe("view components", () => {
       chain: "testnet",
     });
     expect(renderToStaticMarkup(fromIckb)).toContain("Use maximum iCKB: 2");
+    expect(
+      renderToStaticMarkup(
+        Form({
+          ...draft,
+          isCkb2Udt: false,
+          state: { ...balances, ickbConvertible: 0n },
+          chain: "mainnet",
+        }),
+      ),
+    ).not.toContain("Use maximum");
     // The faucet sits under "CKB" on testnet while CKB is the target or has nothing to
     // convert, and nowhere on mainnet.
     expect(renderToStaticMarkup(element)).not.toContain("faucet.nervos.org");

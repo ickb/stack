@@ -6,7 +6,7 @@ CKB "in wallet" counts the capacity of both plain cells and iCKB cells. Counting
 
 ## Max
 
-CKB Max uses the SDK `ckbConvertible`, which sets those aside. iCKB Max uses `ickbConvertible`. Both include collectable funds, up to what one transaction is offered. While there's no CKB to convert, testnet shows the faucet in place of CKB Max.
+CKB Max uses the SDK `ckbConvertible`, which sets those aside. iCKB Max uses `ickbConvertible`. Both include collectable funds, up to what one transaction is offered. Neither shows while its bound is zero, since it would only set 0. While there's no CKB to convert, testnet shows the faucet in place of CKB Max.
 
 An iCKB amount past Max but within the balance fails as "More than one transaction can convert": only the share of one transaction binds there, and the next transactions merge the cells. Past CKB Max the reason keeps its own message, since that gap is mostly the cells and the fee every transaction pays.
 
