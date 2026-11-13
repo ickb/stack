@@ -101,7 +101,7 @@ describe("rateChartView", () => {
     const state = view(1n, false);
 
     expect(state.title).toBe(`${oneIckbWorthTitle}:`);
-    expect(state.gridMarks.map(({ label }) => label)).toContain("1 CKB");
+    expect(state.gridMarks.map(({ label }) => label)).toContain("1.0 CKB");
   });
 
   it("clamps huge amounts and formats them compactly", () => {
@@ -146,8 +146,9 @@ describe("rateChartView", () => {
     expect(points).toHaveLength(36);
     // The curve spans the plot: genesis at the bottom left, the tip at the top right.
     expect([points[0], points.at(-1)]).toEqual(["10,98", "606,18"]);
+    // Padded to one shared count of decimals, so the right-aligned ticks line up.
     expect(state.gridMarks.map(({ label }) => label)).toEqual([
-      "1 CKB",
+      "1.0 CKB",
       "1.1 CKB",
       "1.2 CKB",
     ]);

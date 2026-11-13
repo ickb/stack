@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import type { QuoteState } from "../app/queries.ts";
-import { chartAmountText, compactText } from "../shared/figures.ts";
+import { chartAmountText, compactText, tickFormat } from "../shared/figures.ts";
 import { CKB, clampShannons, type RootConfig } from "../shared/utils.ts";
 
 export const chartWidth = 640;
@@ -158,9 +158,11 @@ function valueGridMarks(
   unit: string,
   amount: bigint,
 ): Array<{ readonly value: number; readonly label: string }> {
-  const marks = [minY, (minY + maxY) / 2, maxY].map((value) => ({
+  const values = [minY, (minY + maxY) / 2, maxY];
+  const format = tickFormat(amount, values);
+  const marks = values.map((value) => ({
     value,
-    label: `${compactText(amount, value)} ${unit}`,
+    label: `${format(value)} ${unit}`,
   }));
 
   return marks.filter(
