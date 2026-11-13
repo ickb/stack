@@ -14,6 +14,7 @@ import {
   projectState,
 } from "../../../src/conversion/projection.ts";
 import { DAO_OUTPUT_LIMIT } from "../../../src/dao.ts";
+import { quoteConversion } from "../../../src/order/conversion.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import {
   baseTip,
@@ -135,8 +136,9 @@ describe("buildConversionTransaction fundable walk", () => {
     // Two markers plus the order do not fit; one marker plus the rebuilt, larger order does.
     const userCkb = MARKER_CKB + ORDER_CKB + MIN_CHANGE_CKB + ccc.fixedPointFrom(4);
 
+    const amount = 2n * DEPOSIT + DEPOSIT / 2n;
     const result = await buildConversionTransaction(
-      ...conversion(fixture, 2n * DEPOSIT + DEPOSIT / 2n, userCkb),
+      ...conversion(fixture, amount, userCkb),
     );
 
     // Completion spends both offered liquid cells.
@@ -155,6 +157,12 @@ describe("buildConversionTransaction fundable walk", () => {
     expect(result.tx.outputs).toHaveLength(5);
     // The walk returns the fee of the candidate it settled on, not of a dropped one.
     expect(result.plannedFee).toBe(result.tx.estimateFee(state().feeRate));
+    // Only the order for the 1.5 deposits the withdrawal leaves pays the 0.01% conversion
+    // fee, at par: less than the quote, which prices all 2.5.
+    expect(result.conversionFee).toBe(ccc.fixedPointFrom(15));
+    expect(quoteConversion(state().exchangeRatio, ICKB_TO_CKB, amount)).toMatchObject({
+      ckbFee: ccc.fixedPointFrom(25),
+    });
   });
 
   it("reports the order cells' occupied capacity apart from the CKB they convert", async () => {
@@ -176,11 +184,16 @@ describe("buildConversionTransaction fundable walk", () => {
       amount,
     );
 
-    // The order cell holds the 1,000 CKB as well; only the cell space is reported.
+    // The order cell holds the 1,000 CKB as well; only the cell space is reported. An
+    // order-only conversion pays the quote's fee: 0.01% of 1,000 CKB at par.
     expect(result).toMatchObject({
       ok: true,
       conversionKind: "order",
       orderOccupiedCapacity: ORDER_CKB,
+      conversionFee: ccc.fixedPointFrom("0.1"),
+    });
+    expect(quoteConversion(state().exchangeRatio, "ckb-to-ickb", amount)).toMatchObject({
+      ckbFee: ccc.fixedPointFrom("0.1"),
     });
   });
 

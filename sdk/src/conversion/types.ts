@@ -41,6 +41,15 @@ export type ConversionTransactionResult =
        */
       orderOccupiedCapacity: bigint;
       /**
+       * CKB the minted order gives up, in shannons: the CKB value of the amount it carries
+       * less that of what its own ratio converts it to, as `quoteConversion`'s `ckbFee`
+       * prices a whole amount at the default fee. A direct part pays none, so a
+       * direct-plus-order conversion pays less than that quote; an iCKB-to-CKB dust order,
+       * priced above the default fee so a bot fills it, can pay more. Zero for a
+       * collection, which mints none.
+       */
+      conversionFee: bigint;
+      /**
        * The epoch the transaction must be broadcast before for its withdrawal requests to
        * claim at their sampled dates (`state.lockUp`); undefined when it requests none.
        */

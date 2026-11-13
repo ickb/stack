@@ -121,6 +121,8 @@ describe("buildConversionTransaction", () => {
       ok: true,
       conversionKind: "collect-only",
       estimatedMaturity: baseTip.timestamp,
+      // A collection mints no order, so it pays no conversion fee.
+      conversionFee: 0n,
     });
     if (!result.ok) {
       throw new Error("Expected a collection");

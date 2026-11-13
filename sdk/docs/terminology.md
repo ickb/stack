@@ -17,7 +17,7 @@ Show users the words of the [iCKB DApp](../../interface/README.md), the app behi
 | Balance held           | in wallet                                 | Available                      | `ckbNative`, `ickbNative`                                           |
 | Balance converting     | converting                                | Pending                        | `ckbBalance - ckbNative`, `ickbBalance - ickbNative`                |
 | Max                    | MAX                                       |                                | `ckbConvertible`, `ickbConvertible`                                 |
-| Conversion fee         | conversion fee                            | order fee, bot fee             | `quoteConversion` `ckbFee`                                          |
+| Conversion fee         | conversion fee                            | order fee, bot fee             | `conversionFee`; `quoteConversion` `ckbFee` before the build        |
 | Network fee            | Fee; network fee next to a conversion fee |                                | `plannedFee`                                                        |
 | Cell space of an order | cell space, returned when collected       |                                | `orderOccupiedCapacity`                                             |
 | The pool               | pool                                      |                                | `poolDeposits`                                                      |

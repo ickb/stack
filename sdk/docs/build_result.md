@@ -11,6 +11,7 @@ A built conversion carries:
 - `estimatedMaturity`: when this conversion alone is collectable, from the tip: its direct claims plus its order estimate, or the tip for a collection.
 - `conversionKind`: `order`, `direct-plus-order`, or `collect-only` for a collection.
 - `orderOccupiedCapacity`: the CKB the minted order and master cells take beyond the amount, which collecting the order returns. Zero for a collection.
+- `conversionFee`: the CKB the minted order gives up, its own amount priced as `quoteConversion` prices `ckbFee`. The direct part pays none, so a direct-plus-order conversion pays less than the quote of its whole amount, which is only the estimate before the build. Zero for a collection.
 - `broadcastBefore`: the deadline to send it by when it requests withdrawals, else undefined.
 
 Every field is present on every result: one with nothing to say holds zero or undefined.

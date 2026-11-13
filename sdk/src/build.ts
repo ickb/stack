@@ -89,6 +89,7 @@ async function buildCollectOnlyConversion(
     estimatedMaturity: state.tip.timestamp,
     conversionKind: "collect-only",
     orderOccupiedCapacity: 0n,
+    conversionFee: 0n,
     broadcastBefore: undefined,
   };
 }
@@ -145,6 +146,7 @@ async function buildConversion(
         ? "direct-plus-order"
         : "order",
     orderOccupiedCapacity: orderOccupiedCapacity(tx),
+    conversionFee: plan.order.estimate.ckbFee,
     broadcastBefore: broadcastDeadline(
       plan.selectedDeposits.map(({ claimEpoch }) => claimEpoch),
       state.lockUp,

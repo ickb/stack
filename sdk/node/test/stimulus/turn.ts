@@ -188,6 +188,7 @@ describe("runStimulusTurn", () => {
         estimatedMaturity: 0n,
         conversionKind: "collect-only",
         orderOccupiedCapacity: 0n,
+        conversionFee: 0n,
         broadcastBefore: DEADLINE,
       };
     });
@@ -355,6 +356,7 @@ describe("runStimulusTurn", () => {
         estimatedMaturity: 0n,
         conversionKind: "collect-only",
         orderOccupiedCapacity: 0n,
+        conversionFee: 0n,
         broadcastBefore: undefined,
       };
     });
