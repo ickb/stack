@@ -7,6 +7,7 @@ import {
   type CompleteTransactionResult,
 } from "../../../src/complete.ts";
 import { ICKB_UDT, ORDER } from "../../../src/constants.ts";
+import { broadcastBeforeOf, internalsOf, withInternal } from "../../../src/internal.ts";
 import { OrderCell } from "../../../src/order/cells.ts";
 import { DEFAULT_ORDER_FEE_BASE } from "../../../src/order/conversion.ts";
 import {
@@ -180,17 +181,22 @@ describe("runStimulusTurn", () => {
     const live = Array.from({ length: MAX_LIVE_ORDERS }, () => fresh);
     buildMock.mockImplementation(async (_signer, state, _direction, amount) => {
       await Promise.resolve();
-      expect({ amount, state }).toMatchObject({ amount: 0n, state: { receipts: [{}] } });
-      return {
-        ok: true,
-        tx: ccc.Transaction.default(),
-        plannedFee: PLANNED_FEE,
-        estimatedMaturity: 0n,
-        conversionKind: "collect-only",
-        orderOccupiedCapacity: 0n,
-        conversionFee: 0n,
-        broadcastBefore: DEADLINE,
-      };
+      expect({ amount, receipts: internalsOf(state).receipts }).toMatchObject({
+        amount: 0n,
+        receipts: [{}],
+      });
+      return withInternal(
+        {
+          ok: true as const,
+          tx: ccc.Transaction.default(),
+          plannedFee: PLANNED_FEE,
+          estimatedMaturity: 0n,
+          conversionKind: "collect-only" as const,
+          orderOccupiedCapacity: 0n,
+          conversionFee: 0n,
+        },
+        { broadcastBefore: DEADLINE },
+      );
     });
     const target = runtime({
       account: accountState({
@@ -204,7 +210,7 @@ describe("runStimulusTurn", () => {
 
     expect(sentTx().outputs.some(({ lock }) => lock.eq(ORDER))).toBe(false);
     // The SDK's broadcast deadline reaches the sender.
-    expect(commitMock.mock.calls[0]?.[1].broadcastBefore).toBe(DEADLINE);
+    expect(broadcastBeforeOf(commitMock.mock.calls[0]?.[1] ?? {})).toBe(DEADLINE);
     expect(log).toMatchObject({
       outcome: "committed",
       orders: { live: MAX_LIVE_ORDERS, fulfilled: 0, refused: 0 },
@@ -342,9 +348,9 @@ describe("runStimulusTurn", () => {
     const refused = await order("a3", true, systemState().exchangeRatio);
     buildMock.mockImplementation(async (_signer, state, _direction, amount) => {
       await Promise.resolve();
-      expect({ amount, state }).toMatchObject({
+      expect({ amount, orders: internalsOf(state).availableOrders }).toMatchObject({
         amount: 0n,
-        state: { availableOrders: [refused] },
+        orders: [refused],
       });
       const tx = ccc.Transaction.default();
       tx.addInput(refused.order.cell);
@@ -357,7 +363,6 @@ describe("runStimulusTurn", () => {
         conversionKind: "collect-only",
         orderOccupiedCapacity: 0n,
         conversionFee: 0n,
-        broadcastBefore: undefined,
       };
     });
     completing(500n * CKB);

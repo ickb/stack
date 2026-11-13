@@ -27,6 +27,18 @@ const ICKB_TO_CKB = "ickb-to-ckb";
 const AMOUNT_TOO_SMALL = "amount-too-small";
 const FULL_WORKSPACE_TIMEOUT_MS = 20_000;
 describe("buildConversionTransaction", () => {
+  it("reads a spread copy of a state, and refuses one that lost the SDK's key", async () => {
+    const read = state({ ckbAvailable: 1n });
+
+    await expect(
+      buildConversionTransaction(stubSigner, { ...read }, CKB_TO_ICKB, 2n),
+    ).resolves.toEqual({ ok: false, reason: "insufficient-ckb" });
+    // A structured clone keeps no symbol-keyed field, as a hand-made state has none.
+    await expect(
+      buildConversionTransaction(stubSigner, structuredClone(read), CKB_TO_ICKB, 2n),
+    ).rejects.toThrow(new Error("state missing"));
+  });
+
   it("refuses a negative amount and returns typed failures past the balance", async () => {
     await expect(
       buildConversionTransaction(stubSigner, state(), CKB_TO_ICKB, -1n),
@@ -101,8 +113,6 @@ describe("buildConversionTransaction", () => {
     const collectable = state({
       readyWithdrawals: [placeholderWithdrawal],
       hasCollectable: true,
-      // A collection takes only what is ready, so it is done at the tip.
-      estimatedMaturity: 99n,
     });
     const result = await buildConversionTransaction(
       stubSigner,
@@ -120,6 +130,7 @@ describe("buildConversionTransaction", () => {
     expect(result).toMatchObject({
       ok: true,
       conversionKind: "collect-only",
+      // A collection takes only what is ready, so it is done at the tip.
       estimatedMaturity: baseTip.timestamp,
       // A collection mints no order, so it pays no conversion fee.
       conversionFee: 0n,

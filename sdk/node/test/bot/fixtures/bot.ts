@@ -7,7 +7,7 @@ import {
   ORDER,
   OWNED_OWNER,
 } from "../../../../src/constants.ts";
-import type { State, SystemState } from "../../../../src/conversion/types.ts";
+import type { StateInternals, SystemState } from "../../../../src/conversion/types.ts";
 import { BOT_LOCK_UP, DAO_DEPOSIT_DATA } from "../../../../src/dao.ts";
 import {
   encodeReceiptData,
@@ -277,13 +277,11 @@ export function botSystem(): SystemState {
  * Unless a test sets them, the convertible amounts equal the available ones: an account
  * within one transaction's share.
  */
-export function botState(overrides: Partial<State> = {}): State {
+export function botState(overrides: Partial<StateInternals> = {}): StateInternals {
   return {
     ckbConvertible: overrides.ckbAvailable ?? 0n,
     ickbConvertible: overrides.ickbAvailable ?? 0n,
     ...botSystem(),
-    poolIckb: 0n,
-    poolCkb: 0n,
     // `botRuntime()`'s primary lock.
     changeLock: script("11"),
     cells: [],
@@ -293,13 +291,8 @@ export function botState(overrides: Partial<State> = {}): State {
     availableOrders: [],
     pendingOrders: [],
     hasCollectable: false,
-    ckbNative: 0n,
-    ickbNative: 0n,
     ckbAvailable: 0n,
     ickbAvailable: 0n,
-    ckbBalance: 0n,
-    ickbBalance: 0n,
-    estimatedMaturity: 0n,
     ...overrides,
   };
 }

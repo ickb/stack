@@ -73,10 +73,10 @@ describe("formAssets", () => {
       balanceState({
         ckbNative: 1000n * CKB,
         ickbNative: 0n,
-        ckbAvailable: 1000n * CKB,
-        ickbAvailable: 350n * CKB,
-        ckbBalance: 1000n * CKB,
-        ickbBalance: 350n * CKB,
+        ckbCollectable: 0n,
+        ickbCollectable: 350n * CKB,
+        ckbConverting: 0n,
+        ickbConverting: 0n,
       }),
       false,
     );
@@ -95,8 +95,8 @@ describe("formAssets", () => {
     // An account past one transaction's share of cells: its Maxes count only that share.
     const [ickbAsset, ckb] = formAssets(
       state({
-        ckbAvailable: 9n,
-        ickbAvailable: 9n,
+        ckbNative: 9n,
+        ickbNative: 9n,
         ckbConvertible: 4n,
         ickbConvertible: 5n,
       }),
@@ -112,10 +112,10 @@ describe("formAssets", () => {
       balanceState({
         ckbNative: 0n,
         ickbNative: 2n * CKB,
-        ckbAvailable: 0n,
-        ickbAvailable: 2n * CKB,
-        ckbBalance: 0n,
-        ickbBalance: 2n * CKB,
+        ckbCollectable: 0n,
+        ickbCollectable: 0n,
+        ckbConverting: 0n,
+        ickbConverting: 0n,
       }),
       false,
     );
@@ -129,15 +129,15 @@ describe("formAssets", () => {
         balanceState({
           ckbNative: 5n,
           ickbNative: 1n,
-          ckbAvailable: 4n,
-          ickbAvailable: 1n,
-          ckbBalance: 6n,
-          ickbBalance: 1n,
+          ckbCollectable: 0n,
+          ickbCollectable: 0n,
+          ckbConverting: 1n,
+          ickbConverting: 0n,
         }),
         true,
       ),
     ).toMatchObject([
-      // The converting figure is the balance less what is in the wallet.
+      // The figure beside the native one is what is collectable plus what is converting.
       { name: "CKB", balance: { locked: 1n, status: "converting" } },
       { name: "iCKB", balance: { status: "converting" } },
     ]);
@@ -146,10 +146,10 @@ describe("formAssets", () => {
         balanceState({
           ckbNative: 4n,
           ickbNative: 1n,
-          ckbAvailable: 5n,
-          ickbAvailable: 1n,
-          ckbBalance: 5n,
-          ickbBalance: 1n,
+          ckbCollectable: 1n,
+          ickbCollectable: 0n,
+          ckbConverting: 0n,
+          ickbConverting: 0n,
         }),
         true,
       )[0],

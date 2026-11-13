@@ -163,10 +163,10 @@ describe("view components", () => {
     const balances = balanceState({
       ckbNative: 3n * CKB,
       ickbNative: 2n * CKB,
-      ckbAvailable: 4n * CKB,
-      ickbAvailable: 2n * CKB,
-      ckbBalance: 5n * CKB,
-      ickbBalance: 3n * CKB,
+      ckbCollectable: 1n * CKB,
+      ickbCollectable: 0n,
+      ckbConverting: 1n * CKB,
+      ickbConverting: 1n * CKB,
     });
     const element = Form({ ...draft, state: balances, chain: "testnet" });
     const input = findElement(element, (node) => node.type === "input");
@@ -265,10 +265,10 @@ describe("view components", () => {
         state={balanceState({
           ckbNative: 1n,
           ickbNative: 0n,
-          ckbAvailable: 1n,
-          ickbAvailable: 0n,
-          ckbBalance: 1n,
-          ickbBalance: 0n,
+          ckbCollectable: 0n,
+          ickbCollectable: 0n,
+          ckbConverting: 0n,
+          ickbConverting: 0n,
         })}
       />,
     );
@@ -320,10 +320,10 @@ describe("view components", () => {
     const balances = {
       ckbNative: 3n * CKB,
       ickbNative: 2n * CKB,
-      ckbAvailable: 4n * CKB,
-      ickbAvailable: 2n * CKB,
-      ckbBalance: 5n * CKB,
-      ickbBalance: 2n * CKB,
+      ckbCollectable: 1n * CKB,
+      ickbCollectable: 0n,
+      ckbConverting: 1n * CKB,
+      ickbConverting: 0n,
     };
     const render = (props: Partial<Parameters<typeof Form>[0]>): string =>
       renderToStaticMarkup(
@@ -341,13 +341,13 @@ describe("view components", () => {
       // iCKB to convert with none available: its Max, no faucet under it.
       ickbSourceEmpty: render({
         isCkb2Udt: false,
-        state: balanceState({ ...balances, ickbAvailable: 0n }),
+        state: { ...balanceState(balances), ickbConvertible: 0n },
       }),
       // CKB as the target on mainnet: no faucet.
       mainnetCkbTarget: render({ isCkb2Udt: false, chain: "mainnet" }),
       // Everything beyond the native CKB returns with the next transaction: no pulse.
       collectable: render({
-        state: balanceState({ ...balances, ckbAvailable: 5n * CKB }),
+        state: balanceState({ ...balances, ckbCollectable: 2n * CKB, ckbConverting: 0n }),
       }),
     }).toMatchSnapshot("form markup by state");
   });

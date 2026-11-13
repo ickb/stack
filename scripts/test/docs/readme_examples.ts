@@ -11,7 +11,7 @@ for (const [readme, example] of [
   ["README.md", "convert.ts"],
   ["sdk/README.md", "client.ts"],
   ["sdk/README.md", "convert.ts"],
-  ["sdk/README.md", "dates_and_history.ts"],
+  ["sdk/README.md", "positions_and_history.ts"],
 ] as const) {
   void test(`${readme} shows ${example} as it is`, () => {
     const code = read(`sdk/examples/${example}`).trimEnd();

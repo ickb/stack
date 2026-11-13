@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 
-import { byte32FromByte, headerLike, offlineTestnetClient, script } from "@ickb/testkit";
+import { byte32FromByte, offlineTestnetClient } from "@ickb/testkit";
 import { QueryClient } from "@tanstack/react-query";
 import { vi } from "vitest";
 import type { buildTransactionPreview } from "../../../src/action/transaction.ts";
@@ -58,7 +58,6 @@ export function successfulPlan(overrides: Partial<SuccessfulPlan> = {}): Success
     conversionKind: "order",
     orderOccupiedCapacity: ORDER_CELLS,
     conversionFee: 0n,
-    broadcastBefore: undefined,
     ...overrides,
   };
 }
@@ -80,7 +79,6 @@ export function activeTxInfo(
     conversionKind: "direct-plus-order",
     orderOccupiedCapacity: ORDER_CELLS,
     conversionFee: 0n,
-    broadcastBefore: undefined,
     ...overrides,
   };
 }
@@ -100,39 +98,20 @@ export function txWithInput(txHashByte: string): ccc.Transaction {
 
 export function state(overrides: Partial<ickb.State> = {}): ickb.State {
   return {
-    tip: headerLike({ timestamp: 0n }),
-    feeRate: 1n,
     exchangeRatio: { ckbScale: 1n, udtScale: 1n },
-    // A cap's 100,000 iCKB at one to one.
-    depositCapacity: ccc.fixedPointFrom(100_000),
-    orderBook: [],
-    poolDeposits: [],
-    // The wallet preset's values: the SDK keeps its policies internal.
+    ckbNative: 0n,
+    ickbNative: 0n,
+    ckbCollectable: 0n,
+    ickbCollectable: 0n,
+    ckbConverting: 0n,
+    ickbConverting: 0n,
+    ckbConvertible: 0n,
+    ickbConvertible: 0n,
+    hasCollectable: false,
+    positions: [],
     poolIckb: 0n,
     poolCkb: 0n,
     apyPercent: 0,
-    lockUp: {
-      minLockUp: ccc.Epoch.from([0n, 1n, 2n]),
-      maxLockUp: ccc.Epoch.from([42n, 0n, 1n]),
-      broadcastReserve: ccc.Epoch.from([0n, 3n, 8n]),
-    },
-    changeLock: script("11"),
-    cells: [],
-    receipts: [],
-    readyWithdrawals: [],
-    pendingWithdrawals: [],
-    availableOrders: [],
-    pendingOrders: [],
-    hasCollectable: false,
-    ckbNative: 0n,
-    ickbNative: 0n,
-    ckbAvailable: 0n,
-    ickbAvailable: 0n,
-    ckbConvertible: 0n,
-    ickbConvertible: 0n,
-    ckbBalance: 0n,
-    ickbBalance: 0n,
-    estimatedMaturity: 0n,
     ...overrides,
   };
 }

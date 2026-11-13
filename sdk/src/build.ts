@@ -14,15 +14,20 @@ import type {
   ConversionDirection,
   ConversionTransactionResult,
   State,
+  StateInternals,
 } from "./conversion/types.ts";
 import { broadcastDeadline } from "./dao.ts";
+import { internalsOf, withInternal } from "./internal.ts";
 import { completeDeposit, deposit, type DepositCell } from "./logic.ts";
 import { isCkbToIckb } from "./order/conversion.ts";
 import { melt, mint } from "./order/order.ts";
 import { requestWithdrawal, withdraw } from "./owned_owner.ts";
 
 /** What every own transaction collects along: the state's collectable positions. */
-type CollectSteps = Pick<State, "availableOrders" | "receipts" | "readyWithdrawals">;
+type CollectSteps = Pick<
+  StateInternals,
+  "availableOrders" | "receipts" | "readyWithdrawals"
+>;
 
 /**
  * Builds and completes one conversion transaction from a read state.
@@ -35,14 +40,16 @@ type CollectSteps = Pick<State, "availableOrders" | "receipts" | "readyWithdrawa
  * order rather than failing. Failure results are
  * expected planning outcomes; when no plan can be funded the last shortfall is the result,
  * `insufficient-capacity` or `insufficient-ickb`.
- * Misuse throws: a negative amount (`RangeError`), a direction that is neither of the two
- * (`TypeError`), and an amount of zero with nothing to collect, which
- * the state's `hasCollectable` tells a caller beforehand.
+ * Misuse throws: a state `readState` of this SDK did not return ("state missing"), a
+ * negative amount (`RangeError`), a direction that is neither of the two (`TypeError`), and
+ * an amount of zero with nothing to collect, which the state's `hasCollectable` tells a
+ * caller beforehand.
  *
  * @param signer - Prepares the transaction for its lock while completion prices the fee,
  * and names the chain through its client; the send signs with it. The cells the
  * transaction is funded from and the change lock that owns its outputs come from `state`.
- * @param state - The state the conversion is planned from.
+ * @param state - The state the conversion is planned from, as `readState` returned it or
+ * a spread copy.
  * @param amount - The input amount in the source asset; zero builds the collection alone,
  * which does not use `direction` beyond checking it is one of the two.
  */
@@ -57,21 +64,22 @@ export async function buildConversionTransaction(
   }
   // Checked before the collection branch too: a misspelled direction is misuse at any amount.
   const ckbToIckb = isCkbToIckb(direction);
-  if (ckbToIckb && amount > state.ckbAvailable) {
+  const internals = internalsOf(state);
+  if (ckbToIckb && amount > internals.ckbAvailable) {
     return { ok: false, reason: "insufficient-ckb" };
   }
-  if (!ckbToIckb && amount > state.ickbAvailable) {
+  if (!ckbToIckb && amount > internals.ickbAvailable) {
     return { ok: false, reason: "insufficient-ickb" };
   }
   if (amount === 0n) {
-    return buildCollectOnlyConversion(signer, state);
+    return buildCollectOnlyConversion(signer, internals);
   }
-  return buildConversion(signer, state, amount, ckbToIckb);
+  return buildConversion(signer, internals, amount, ckbToIckb);
 }
 
 async function buildCollectOnlyConversion(
   signer: ccc.Signer,
-  state: State,
+  state: StateInternals,
 ): Promise<ConversionTransactionResult> {
   // A transaction that would only compact the account is not worth its fee, and the
   // caller can tell beforehand with state.hasCollectable, so asking for one is misuse.
@@ -83,6 +91,7 @@ async function buildCollectOnlyConversion(
   if (!done.ok) {
     return buildFailure(done);
   }
+  // A collection requests no withdrawal, so it carries no send deadline.
   return {
     ...done,
     // A collection takes only what is ready: it is done at the tip.
@@ -90,7 +99,6 @@ async function buildCollectOnlyConversion(
     conversionKind: "collect-only",
     orderOccupiedCapacity: 0n,
     conversionFee: 0n,
-    broadcastBefore: undefined,
   };
 }
 
@@ -101,7 +109,7 @@ async function buildCollectOnlyConversion(
  */
 async function buildConversion(
   signer: ccc.Signer,
-  state: State,
+  state: StateInternals,
   amount: bigint,
   ckbToIckb: boolean,
 ): Promise<ConversionTransactionResult> {
@@ -136,22 +144,26 @@ async function buildConversion(
     return buildFailure(done);
   }
   const { candidate: plan, tx, plannedFee } = done;
-  return {
-    ok: true,
-    tx,
-    plannedFee,
-    estimatedMaturity: plan.estimatedMaturity,
-    conversionKind:
-      plan.depositCount > 0 || plan.selectedDeposits.length > 0
-        ? "direct-plus-order"
-        : "order",
-    orderOccupiedCapacity: orderOccupiedCapacity(tx),
-    conversionFee: plan.order.estimate.ckbFee,
-    broadcastBefore: broadcastDeadline(
-      plan.selectedDeposits.map(({ claimEpoch }) => claimEpoch),
-      state.lockUp,
-    ),
-  };
+  return withInternal(
+    {
+      ok: true as const,
+      tx,
+      plannedFee,
+      estimatedMaturity: plan.estimatedMaturity,
+      conversionKind:
+        plan.depositCount > 0 || plan.selectedDeposits.length > 0
+          ? ("direct-plus-order" as const)
+          : ("order" as const),
+      orderOccupiedCapacity: orderOccupiedCapacity(tx),
+      conversionFee: plan.order.estimate.ckbFee,
+    },
+    {
+      broadcastBefore: broadcastDeadline(
+        plan.selectedDeposits.map(({ claimEpoch }) => claimEpoch),
+        state.lockUp,
+      ),
+    },
+  );
 }
 
 /**

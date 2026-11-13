@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
-import { byte32FromByte, offlineTestnetClient } from "@ickb/testkit";
+import { offlineTestnetClient } from "@ickb/testkit";
 import { QueryClient } from "@tanstack/react-query";
 import { vi } from "vitest";
 import type { getL1State } from "../../../src/app/queries.ts";
@@ -27,12 +27,4 @@ export function walletConfigReading(state: ickb.State): Parameters<typeof getL1S
 
 export function testSigner(client: ccc.Client = offlineTestnetClient()): ccc.Signer {
   return new ccc.SignerCkbPrivateKey(client, `0x${"11".repeat(32)}`);
-}
-
-export function cell(capacity: bigint, lock: ccc.Script, outputData = "0x"): ccc.Cell {
-  return ccc.Cell.from({
-    outPoint: { txHash: byte32FromByte("aa"), index: 0n },
-    cellOutput: { capacity, lock },
-    outputData,
-  });
 }

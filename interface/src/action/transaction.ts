@@ -53,7 +53,7 @@ export async function buildTransactionPreview(
         !isCkb2Udt &&
           result.reason !== "amount-too-small" &&
           state.ickbConvertible < amount &&
-          amount <= state.ickbAvailable
+          amount <= state.ickbNative + state.ickbCollectable
           ? tooBigForOneMessage
           : conversionFailureMessage(result, isCkb2Udt),
       );

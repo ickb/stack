@@ -1,7 +1,6 @@
 import type { ccc } from "@ckb-ccc/core";
 import type { CompleteTransactionResult } from "../../../src/complete.ts";
-import type { State } from "../../../src/conversion/types.ts";
-import type { BroadcastDeadline } from "../../../src/dao.ts";
+import type { StateInternals } from "../../../src/conversion/types.ts";
 import type { DepositCell } from "../../../src/logic.ts";
 import type { commitTransaction } from "../../../src/send/commit_transaction.ts";
 import type { transactionShape } from "../shared/format.ts";
@@ -25,7 +24,7 @@ export interface Runtime {
   /** Completes a transaction from the turn's state through the initialization-owned signer closure. */
   completeTransaction: (
     tx: ccc.TransactionLike,
-    state: State,
+    state: StateInternals,
   ) => Promise<CompleteTransactionResult>;
 
   /** Commits a build result through the initialization-owned signer. */
@@ -58,7 +57,11 @@ export type Core =
   | { kind: "deposit"; reason: DepositReason }
   | { kind: "withdraw"; deposits: DepositCell[]; stress: boolean };
 
-/** Bot transaction-build outcome with the decision evidence used for logs and events. */
+/**
+ * Bot transaction-build outcome with the decision evidence used for logs and events. A
+ * built one carries, as a conversion's build result does, the epoch its withdrawal
+ * requests must be broadcast before, which the commit reads.
+ */
 export type BuildTransactionResult =
   | {
       kind: "built";
@@ -66,8 +69,6 @@ export type BuildTransactionResult =
       /** The fee completion planned, which the send refuses to exceed. */
       plannedFee: bigint;
       decision: BotDecision;
-      /** The epoch the withdrawal requests aboard must be broadcast before; undefined without any. */
-      broadcastBefore: BroadcastDeadline | undefined;
     }
   | { kind: "skipped"; reason: BuildTransactionSkipReason; decision: BotDecision };
 

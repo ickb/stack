@@ -1,6 +1,6 @@
 # Signing and Broadcast
 
-`commitTransaction(signer, { tx, plannedFee, broadcastBefore? })` signs locally, checks the result, sends it, then watches it to its outcome, one step per `next()` ([confirmation](confirmation.md)). It takes the build result whole, as `buildConversionTransaction` returns it, so passing it on can't drop the deadline. A hand-built `{ tx, plannedFee }` still leaves it out.
+`commitTransaction(signer, { tx, plannedFee })` signs locally, checks the result, sends it, then watches it to its outcome, one step per `next()` ([confirmation](confirmation.md)). It takes the build result whole, as `buildConversionTransaction` returns it or a spread copy, so passing it on can't drop the deadline the result carries under the SDK's own key. A hand-built `{ tx, plannedFee }` has none.
 
 Nothing is sent unless every check below passes. Before the send a commit can end in one of two steps a caller has its own next step for, `not-signed` or `expired`; otherwise its first step is `sent`. A failed check throws: it's a defect, a node or signer answer that can't be trusted. The status reads need a JSON-RPC client, so a client without one throws before the wallet asks.
 
@@ -32,7 +32,7 @@ The check also replaces the CCC maximum fee rate, which `sendTransactionNoCache`
 
 ## The deadline
 
-A withdrawal plan carries `broadcastBefore`: the earliest chosen claim, less the policy reserve. After signing and the fee check, one fresh tip read ends `expired` for a plan the tip has reached, without sending it. The step carries no epochs: the next step is a rebuild, which reads the tip again.
+A withdrawal plan carries a send deadline, `broadcastBefore`: the earliest chosen claim, less the policy reserve. After signing and the fee check, one fresh tip read ends `expired` for a plan the tip has reached, without sending it. The step carries no epochs: the next step is a rebuild, which reads the tip again.
 
 Why: CKB has no transaction expiry. A request committed after its claim can lock the deposit for another cycle.
 

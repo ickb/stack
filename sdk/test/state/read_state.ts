@@ -3,6 +3,7 @@ import type { cccA } from "@ckb-ccc/core/advanced";
 import { script, type StubCell } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
 import { WALLET_LOCK_UP } from "../../src/dao.ts";
+import { internalsOf } from "../../src/internal.ts";
 import { readState } from "../../src/state.ts";
 import { signerAccountLocks } from "../../src/utils/signer.ts";
 import { hash, headerLike } from "../transaction/base/support/sdk_core_support.ts";
@@ -61,18 +62,19 @@ describe("readState", () => {
     const signer = new AddressStubSigner(client, recommended, [second]);
 
     const state = await readState(signer);
+    const internals = internalsOf(state);
 
-    expect(state.cells.map(({ cellOutput }) => cellOutput.lock)).toEqual([
+    expect(internals.cells.map(({ cellOutput }) => cellOutput.lock)).toEqual([
       recommended,
       second,
     ]);
     // Every output a conversion creates goes to the recommended lock, under wallet timing.
-    expect(state.changeLock).toEqual(recommended);
-    expect(state.lockUp).toBe(WALLET_LOCK_UP);
+    expect(internals.changeLock).toEqual(recommended);
+    expect(internals.lockUp).toBe(WALLET_LOCK_UP);
     expect(state.ckbNative).toBe(ccc.fixedPointFrom(200));
 
     signer.addresses.push(new ccc.Address(added, "ckt"));
-    const next = await readState(signer);
+    const next = internalsOf(await readState(signer));
 
     expect(next.cells.map(({ cellOutput }) => cellOutput.lock)).toEqual([
       recommended,

@@ -12,7 +12,10 @@ import type { RootConfig, TxInfo, WalletConfig } from "../shared/utils.ts";
 export interface L1StateType extends ickb.State {
   stateId: string;
   txBuilder: (isCkb2Udt: boolean, amount: bigint) => Promise<TxInfo>;
-  /** A withdrawal or order stays after the next collection: the intent line says so. */
+  /**
+   * A withdrawal or order stays after the next collection: the intent line says so. Either
+   * holds CKB, so the CKB still converting tells.
+   */
   hasConverting: boolean;
 }
 
@@ -94,7 +97,7 @@ export async function getL1State(walletConfig: WalletConfig): Promise<L1StateTyp
     stateId: String(objectIdentityKey(state)),
     txBuilder: async (isCkb2Udt, amount) =>
       buildTransactionPreview(state, isCkb2Udt, amount, walletConfig),
-    hasConverting: state.pendingOrders.length > 0 || state.pendingWithdrawals.length > 0,
+    hasConverting: state.ckbConverting > 0n,
   };
 }
 

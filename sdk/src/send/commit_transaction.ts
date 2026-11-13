@@ -1,5 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { assertFresh, type BroadcastDeadline } from "../dao.ts";
+import { broadcastBeforeOf } from "../internal.ts";
 import { jsonRpcRequestor } from "../utils/utils.ts";
 import { verifiedClient } from "../utils/verified_client.ts";
 
@@ -36,9 +37,9 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  * priced. That fee is measured from verified values, a phase-2 DAO input proven in its
  * request block with `get_transaction_proof`, and the status is read with raw
  * `get_transaction`, so the client must be JSON-RPC; another client throws before the
- * signer is asked. When `broadcastBefore` is given, the commit ends `expired` once a fresh
- * tip reaches it. Passing the whole build result keeps that deadline: a built conversion
- * returns all three fields. Until the broadcast, only the signature is caught: preparing
+ * signer is asked. A build result that requests withdrawals carries the deadline they must
+ * be broadcast before, out of an app's sight, and the commit ends `expired` once a fresh
+ * tip reaches it: pass the whole result, or a spread copy, to keep it. Until the broadcast, only the signature is caught: preparing
  * the transaction reads nodes and services, and it and every check throw as defects.
  * After the broadcast nothing throws, since the outcome exists on chain: a failed read
  * is a `pending` step with its `cause`, retried at the next step.
@@ -51,16 +52,13 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  */
 export async function* commitTransaction(
   signer: ccc.Signer,
-  {
-    tx,
-    plannedFee,
-    broadcastBefore,
-  }: {
+  built: {
     tx: ccc.TransactionLike;
     plannedFee: ccc.Num;
-    broadcastBefore?: BroadcastDeadline;
   },
 ): AsyncGenerator<CommitStep, void, undefined> {
+  const { tx, plannedFee } = built;
+  const broadcastBefore = broadcastBeforeOf(built);
   // The status reads need it, so a client without one fails before the wallet prompt.
   const requestor = jsonRpcRequestor(signer.client);
   // Transaction.from reuses Transaction instances, which a signer may mutate in place.

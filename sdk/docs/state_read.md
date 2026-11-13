@@ -4,13 +4,28 @@ What `readState` reads, under which timing rules, plus the pool figures it adds.
 
 ## The call
 
-`readState(signer)` is the one public read. It asks the signer for its locks on every call, the recommended one first, so the next read scans an address the wallet adds. It reads under `WALLET_LOCK_UP`, keeps the recommended lock as `state.changeLock`, then projects the result ([the projection](projection.md)).
+`readState(signer)` is the one public read. It asks the signer for its locks on every call, the recommended one first, so the next read scans an address the wallet adds. It reads under `WALLET_LOCK_UP`, keeps the recommended lock with the internals, then projects the result ([the projection](projection.md)).
 
-Underneath, the internal `readRawState(client, locks, lockUp, maxFeeRate?)` reads the account, the iCKB pool and the order book in one go. The bot calls it directly, with the locks of its own keys, `BOT_LOCK_UP` and its fee cap:
+Underneath, the internal `readRawState(client, locks, lockUp, maxFeeRate?)` reads the account, the iCKB pool and the order book in one go. The bot calls it directly, with the locks of its own keys, `BOT_LOCK_UP` and its fee cap, then works from the internals alone:
 
 - **`maxFeeRate`:** caps the fee rate the node samples, through the CCC `getFeeRate`. Everything that reads the state then plans at one rate: completion, the planned fee, the collect rule, the estimates. The bot config refuses a cap under the CCC minimum fee rate, so the read takes it as given. CCC would read zero as no cap at all.
-- **`state.depositCapacity`:** the CKB a cap-sized deposit takes at the sampled exchange ratio. It's computed once here, for the planners, the estimates and the bot.
-- **`lockUp`:** the timing rules of the caller for withdrawal requests, carried on `state.lockUp`. Deposits carry a sampled `claimEpoch`. Readers apply the policy of the caller to decide if one is ready.
+- **`depositCapacity`:** the CKB a cap-sized deposit takes at the sampled exchange ratio. It's computed once here, for the planners, the estimates and the bot.
+- **`lockUp`:** the timing rules of the caller for withdrawal requests, carried with the internals. Deposits carry a sampled `claimEpoch`. Readers apply the policy of the caller to decide if one is ready.
+
+## Public fields and internals
+
+An app should only learn what it shows its users. So `State` has fourteen public fields, the balances in three parts, the two Maxes, `hasCollectable`, the positions, the pool and the APY, all plain values ([the projection](projection.md)). Everything else the read knows (the tip, the fee rate, the book, the pool deposits, the policy, the change lock, the offered cells and collections, the available totals) sits under one field keyed by a `Symbol()` that `src/internal.ts` creates and the entry never exports. `buildConversionTransaction` reads it there; a state without it, made by hand or read by another copy of the SDK, throws "state missing", a defect. The same key carries a build result's send deadline to `commitTransaction`. The bot and the generator import the SDK source, so they reach it through the internal `internalsOf`.
+
+Why: every public field is a promise under [Epoch SemVer](package.md#versioning), and apps learn the API from the public types. When the internals were public, an integrator showed the native-plus-collectable total as "in wallet", and summed the history's parts into a separate withdrawal.
+
+Rejected:
+
+- **A class with private fields** (2026-11-11): a spread, as `{ ...state, extra }` or a React state update makes, drops `#private` fields and the prototype, so the copy couldn't build.
+- **A `WeakMap` keyed by the state:** a spread copy is a new object, so it would lose the internals just the same.
+- **`Symbol.for`:** the global registry hands the key to any code, so a hand-made state, or one from another SDK copy with internals of another shape, would pass the check.
+- **The key in the public type:** API Extractor would then require exporting the internals' type, the surface this keeps out.
+
+The tradeoff: only an own enumerable symbol field survives, so a spread copy keeps it but a copy built from string keys drops it: JSON, `structuredClone`, a worker message, and TanStack Query's structural sharing, which rebuilds a refetched plain object from its string keys (5.107.1). Build from the object `readState` returned, or a spread of it: the interface's preview closes over the read itself.
 
 ## Lock-up presets
 

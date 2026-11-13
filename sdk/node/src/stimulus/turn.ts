@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/core";
 import { buildBaseTransaction, buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction, type CompletionFailure } from "../../../src/complete.ts";
 import type { ConversionKind } from "../../../src/conversion/types.ts";
-import type { BroadcastDeadline } from "../../../src/dao.ts";
+import { internalsOf } from "../../../src/internal.ts";
 import { quoteOrder } from "../../../src/order/conversion.ts";
 import { mint } from "../../../src/order/order.ts";
 import { commitTransaction } from "../../../src/send/commit_transaction.ts";
@@ -68,13 +68,8 @@ export interface StimulusLog {
 }
 
 type Built =
-  | {
-      tx: ccc.Transaction;
-      plannedFee: bigint;
-      action: Action;
-      broadcastBefore: BroadcastDeadline | undefined;
-    }
-  | { skip: Skip };
+  // A conversion's carries its build's send deadline, as the build result does.
+  { tx: ccc.Transaction; plannedFee: bigint; action: Action } | { skip: Skip };
 
 /** Runs one turn, writes its log line, and leaves the exit code set. */
 export async function runStimulusTurn({
@@ -151,13 +146,14 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
     return { skip: { reason: "unrepresentable-amount" } };
   }
   const { info } = quote;
-  const base = buildBaseTransaction(ccc.Transaction.default(), state);
+  const internals = internalsOf(state);
+  const base = buildBaseTransaction(ccc.Transaction.default(), internals);
   // The mint appends the order output then its master; completion only adds change after.
   const orderOutput = base.outputs.length;
-  const tx = mint(base, state.changeLock, info, amounts);
+  const tx = mint(base, internals.changeLock, info, amounts);
   const done = await completeTransaction(tx, {
     signer: runtime.signer,
-    state,
+    state: internals,
   });
   // A draw the account cannot fund or fit in one transaction is a skip, as it is for the bot.
   if (!done.ok) {
@@ -166,9 +162,8 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
   return {
     tx: done.tx,
     plannedFee: done.plannedFee,
+    // An order requests no withdrawal, so it carries no send deadline.
     action: { order: { outputs: [orderOutput, orderOutput + 1] } },
-    // An order requests no withdrawal.
-    broadcastBefore: undefined,
   };
 }
 
@@ -185,12 +180,7 @@ async function buildConversion(
     amount,
   );
   return result.ok
-    ? {
-        tx: result.tx,
-        plannedFee: result.plannedFee,
-        action: { conversionKind: result.conversionKind },
-        broadcastBefore: result.broadcastBefore,
-      }
+    ? { ...result, action: { conversionKind: result.conversionKind } }
     : { skip: { reason: "conversion-not-buildable", conversion: result.reason } };
 }
 
@@ -204,7 +194,10 @@ async function send(
   Object.assign(log, {
     action,
     transactionShape: transactionShape(tx),
-    txFee: { fee: ccc.fixedPointToString(plannedFee), feeRate: state.feeRate },
+    txFee: {
+      fee: ccc.fixedPointToString(plannedFee),
+      feeRate: internalsOf(state).feeRate,
+    },
   });
   // On the monotonic clock: a wall clock stepped back would stretch the budget by the step.
   // Replaced at `sent`, which comes before any pending step.

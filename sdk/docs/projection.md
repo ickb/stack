@@ -1,26 +1,41 @@
 # The Projection
 
-How one state read becomes the flat `State` that a wallet shows and the next transaction plans with.
+How one state read becomes the `State` a wallet shows, beside the internals the next transaction plans with.
 
-`projectState(system, account, userOrders, changeLock)` turns one state read into one `State`. What a wallet shows and what the next transaction plans with are the same object. `changeLock` is the recommended lock of the signer, which owns every output a conversion creates. The state carries it as `state.changeLock` for the build and completion.
+`projectState(system, account, userOrders, changeLock)` turns one state read into one `State`. Its public fields are what a wallet shows; what the build and completion need (the offered cells, receipts, collections, the change lock, the book and the pool) rides under the SDK's own key ([public fields and internals](state_read.md#public-fields-and-internals)). `changeLock` is the recommended lock of the signer, which owns every output a conversion creates.
 
-The state carries no pending totals: `ckbBalance` and `ickbBalance` are the available amounts plus what the pending positions hold. A caller that needs a pending figure sums the pending lists itself.
+## Balances
+
+Each asset's balance comes in three parts, which add up to everything the account holds:
+
+- **Native** (`ckbNative`, `ickbNative`): in the wallet, the capacity of iCKB cells counted as CKB.
+- **Collectable** (`ckbCollectable`, `ickbCollectable`): ready now. All the receipts, the matured withdrawals and the orders to collect that one transaction takes. The next transaction, or a build of amount zero, brings it into the wallet. Receipts past one transaction's share count here too, collected by the ones after.
+- **Converting** (`ckbConverting`, `ickbConverting`): withdrawals not yet matured and orders still on the book, plus ready ones past one transaction's share ([limits of one transaction](transaction_limits.md)).
+
+The SDK gives the three parts rather than totals: every app subtracted the totals to show them, and one showed the native-plus-collectable total as "in wallet".
 
 ## Ready or converting
 
-The projection splits the account into what the next transaction collects and what stays converting. One internal `readyAt` owns that split for every kind of position. The public `datesOf(state, position)` reads the same formula, so a panel listing positions and the projection can't disagree. `datesOf` gives `{ createdAt, readyAt }` in unix ms:
+The projection splits the account into what the next transaction collects and what stays converting. One internal `readyAt` owns that split for every kind of part, and dates the positions, so a position list and the balances can't disagree. In unix ms:
 
-- **An order:** created at its mint block, the one of its master. Ready at the tip when the bot would take it whole in neither direction, since the next transaction collects it. Otherwise ready at its fill estimate, always past the tip.
+- **An order:** created at its mint block, the one of its master. Ready at the tip when the bot would take it whole in neither direction, since the next transaction collects it. Otherwise ready at its fill estimate, always past the tip. The estimate leaves the dated order out of the book by its master, which names the order for its whole life while the order cell moves with every fill.
 - **A withdrawal group:** created at its request block. Ready at its claim, which is at or before the tip exactly when it has matured.
 - **A receipt:** created at its deposit block, ready then too.
 
 A `readyAt` at or before the tip means ready now. It's never `0n`.
 
-An order is dated by the copy the state holds, found by its master. The master names the order for its whole life, while the order cell moves with every fill. So a position kept from an older read dates against the newer state, fills since included. An order the state no longer holds (melted or filled away) is ready at the tip. The fill estimate leaves the dated order out of the book the same way, by its master.
+One transaction completes at most 256 matured withdrawals. It collects at most 128 ready orders, the largest first ([limits of one transaction](transaction_limits.md)). A matured group or a ready order past its cap stays pending with its past date, then goes with the next transaction: it counts as converting, not collectable.
 
-One transaction completes at most 256 matured withdrawals. It collects at most 128 ready orders, the largest first ([limits of one transaction](transaction_limits.md)). A matured group or a ready order past its cap stays pending with its past date, then goes with the next transaction: it counts as pending, not as available CKB or iCKB.
+## Positions
 
-`state.estimatedMaturity` dates what's already converting: the latest of the pending dates.
+`state.positions` lists the account's ongoing conversions, newest first: one per conversion, not one per cell. The parts the account holds (its order, its direct withdrawal requests, its receipts) are grouped by the transaction that created them. A position leaves once all its parts are collected. An app should show what a user did, a conversion, rather than its parts: a wallet listing the parts showed the direct part of one conversion as a separate withdrawal.
+
+- **`amount`:** what the held parts took, in the source unit: an order what its mint offered, a request its deposit's iCKB, a receipt its deposits' whole capacity. Once some parts are collected, the rest is what remains.
+- **`progress`:** from 0 to 1, an estimate. An order by the fill its cell shows: the share of its value, at its own ratio, already on its output side. A direct withdrawal linearly in time from its request to its claim, 0 when the scan saw a request newer than the read. A receipt is done. The parts are weighted by their amount, and a position worth nothing reads 1. An order the bot refuses is collected as it stands, so its progress is the fill it got.
+- **`collectable`:** some part can be collected now; collecting takes those, and the rest stays.
+- **`createdAt`**, **`readyAt`:** the conversion's block time, and when its last part is expected collectable.
+
+Only a transaction built outside the SDK holds parts of both directions. It shows as two positions sharing its hash, since one amount can't mix two units.
 
 ## When an order is collected
 

@@ -1,6 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { DAO_HEADER_INDEX_LIMIT } from "../dao.ts";
-import type { ReceiptCell } from "../logic.ts";
+import { withInternal } from "../internal.ts";
+import { decodeReceiptData, depositedCkb, type ReceiptCell } from "../logic.ts";
 import { OrderGroup } from "../order/cells.ts";
 import {
   CELL_INPUT_SERIALIZED_SIZE,
@@ -9,11 +10,18 @@ import {
   OUTPUT_DATA_SERIALIZATION_OVERHEAD,
 } from "../order/fee.ts";
 import { isCollectable } from "../order/fill.ts";
-import { WithdrawalGroup } from "../owned_owner.ts";
+import type { WithdrawalGroup } from "../owned_owner.ts";
 import { ckbFromUdt, minimumXudtCellCapacity } from "../udt.ts";
 import { ceilDiv, compareBigInt } from "../utils/utils.ts";
 import { maturity } from "./maturity.ts";
-import type { AccountState, State, SystemState } from "./types.ts";
+import type {
+  AccountState,
+  ConversionDirection,
+  Position,
+  State,
+  StateInternals,
+  SystemState,
+} from "./types.ts";
 
 /*
  * The limits of one transaction. The deployed iCKB xUDT script refuses any transaction with
@@ -52,8 +60,9 @@ export const MAX_OFFERED_PLAIN_CELLS = 806;
 export const MAX_COLLECTED_ORDERS = 128;
 
 /**
- * The state one read projects: the sampled system, the account's positions split by what
- * the next transaction collects, and its totals. Orders the bot would take whole in neither
+ * The state one read projects: what a wallet shows, its balances in three parts and its
+ * positions one per conversion, and under the SDK's key (src/internal.ts) the sampled
+ * system and the account's parts split by what the next transaction collects. Orders the bot would take whole in neither
  * direction ({@link isCollectable}) are collected and budgeted as account value, up to
  * {@link MAX_COLLECTED_ORDERS} a transaction, past which they wait for the next; the rest
  * stay on the book. `changeLock`, the signer's recommended lock, owns the outputs a
@@ -111,17 +120,8 @@ export function projectState(
     sumCkb(readyWithdrawals) +
     sumCkb(availableOrders);
   const ickbAvailable = ickbNative + sumUdt(account.receipts) + sumUdt(availableOrders);
-  return {
-    tip: system.tip,
-    feeRate: system.feeRate,
-    exchangeRatio: system.exchangeRatio,
-    depositCapacity: system.depositCapacity,
-    orderBook: system.orderBook,
-    poolDeposits: system.poolDeposits,
-    poolIckb: sumUdt(system.poolDeposits),
-    poolCkb: sumCkb(system.poolDeposits),
-    apyPercent: system.apyPercent,
-    lockUp: system.lockUp,
+  const internals: StateInternals = {
+    ...system,
     changeLock,
     cells,
     receipts,
@@ -131,8 +131,6 @@ export function projectState(
     pendingOrders,
     hasCollectable:
       availableOrders.length > 0 || receipts.length > 0 || readyWithdrawals.length > 0,
-    ckbNative,
-    ickbNative,
     ckbAvailable,
     ickbAvailable,
     ckbConvertible: convertibleCkb(
@@ -142,15 +140,33 @@ export function projectState(
     ),
     ickbConvertible:
       sumValues(ickbCells, udtOf) + sumUdt(receipts) + sumUdt(availableOrders),
-    ckbBalance: ckbAvailable + sumCkb(pendingWithdrawals) + sumCkb(pendingOrders),
-    ickbBalance: ickbAvailable + sumUdt(pendingOrders),
-    estimatedMaturity: ccc.numMax(
-      tip,
-      ...[...pendingWithdrawals, ...pendingOrders].map((position) =>
-        readyAt(position, system),
-      ),
-    ),
   };
+  return withInternal(
+    {
+      exchangeRatio: system.exchangeRatio,
+      ckbNative,
+      ickbNative,
+      ckbCollectable: ckbAvailable - ckbNative,
+      ickbCollectable: ickbAvailable - ickbNative,
+      ckbConverting: sumCkb(pendingWithdrawals) + sumCkb(pendingOrders),
+      ickbConverting: sumUdt(pendingOrders),
+      ckbConvertible: internals.ckbConvertible,
+      ickbConvertible: internals.ickbConvertible,
+      hasCollectable: internals.hasCollectable,
+      positions: positionsOf(
+        [
+          ...orders.map((group) => orderPart(group, system)),
+          ...account.withdrawalGroups.map((group) => withdrawalPart(group, system)),
+          ...account.receipts.map(receiptPart),
+        ],
+        tip,
+      ),
+      poolIckb: sumUdt(system.poolDeposits),
+      poolCkb: sumCkb(system.poolDeposits),
+      apyPercent: system.apyPercent,
+    },
+    internals,
+  );
 }
 
 // An order cell: capacity, the order lock (code hash and hash type, no args), the iCKB
@@ -183,7 +199,7 @@ function convertibleCkb(
     receipts,
     availableOrders,
     readyWithdrawals,
-  }: Pick<State, "cells" | "receipts" | "availableOrders" | "readyWithdrawals">,
+  }: Pick<StateInternals, "cells" | "receipts" | "availableOrders" | "readyWithdrawals">,
   changeLock: ccc.Script,
   { feeRate }: SystemState,
 ): bigint {
@@ -219,61 +235,125 @@ function convertibleCkb(
   return ccc.numMax(offered - BigInt(occupied) * ccc.One - fee, 0n);
 }
 
+/** One part of a conversion the account holds, dated and valued as its position counts it. */
+interface Part {
+  txHash: ccc.Hex;
+  direction: ConversionDirection;
+  /** What the part took, in the source unit. */
+  amount: bigint;
+  progress: number;
+  createdAt: bigint;
+  readyAt: bigint;
+}
+
 /**
- * When a position the account holds was created and when it is collectable, in unix
- * milliseconds; a `readyAt` at or before the tip means ready now. `createdAt` is an
- * order's mint block, a withdrawal's request block, a receipt's deposit block.
- *
- * @remarks An order is dated by the state's own copy of it, found by its master, which names
- * it for its whole life: a position kept from an older read dates against this one, fills
- * since included, and one this state no longer holds, melted or filled away, is ready at
- * the tip.
+ * An order, at the fill its cell shows: the share of its value, at its own ratio, already
+ * on its output side. It took what its mint offered; its master names the mint's
+ * transaction.
  */
-export function datesOf(
-  state: State,
-  position: OrderGroup | WithdrawalGroup | ReceiptCell,
-): { createdAt: bigint; readyAt: bigint } {
-  if (position instanceof OrderGroup) {
-    const { outPoint } = position.master.cell;
-    const current = [
-      ...state.availableOrders,
-      ...state.pendingOrders,
-      ...state.orderBook,
-    ].find((group) => group.master.cell.outPoint.eq(outPoint));
-    return {
-      createdAt: position.header.timestamp,
-      readyAt: current === undefined ? state.tip.timestamp : readyAt(current, state),
-    };
-  }
+function orderPart(group: OrderGroup, system: SystemState): Part {
+  const { origin, order } = group;
+  const isCkb2Udt = origin.data.info.isCkb2Udt();
   return {
-    createdAt:
-      position instanceof WithdrawalGroup
-        ? position.owned.requestHeader.timestamp
-        : position.header.timestamp,
-    readyAt: readyAt(position, state),
+    txHash: group.master.cell.outPoint.txHash,
+    direction: isCkb2Udt ? "ckb-to-ickb" : "ickb-to-ckb",
+    amount: isCkb2Udt ? origin.ckbUnoccupied : origin.udtValue,
+    progress: fraction(order.absProgress, order.absTotal),
+    createdAt: group.header.timestamp,
+    readyAt: readyAt(group, system),
   };
 }
 
 /**
- * When a position is collectable, never `0n`: an order the bot would take whole in neither
+ * A direct withdrawal, linear in time from its request to its claim. It took its deposit's
+ * iCKB; the request and its owner marker share the conversion's transaction.
+ */
+function withdrawalPart(group: WithdrawalGroup, system: SystemState): Part {
+  const createdAt = group.owned.requestHeader.timestamp;
+  const ready = readyAt(group, system);
+  const wait = ready - createdAt;
+  // The scan may see a request committed after the read's tip: not started yet.
+  const waited = ccc.numMin(ccc.numMax(system.tip.timestamp - createdAt, 0n), wait);
+  return {
+    txHash: group.owner.cell.outPoint.txHash,
+    direction: "ickb-to-ckb",
+    amount: group.udtValue,
+    progress: fraction(waited, wait),
+    createdAt,
+    readyAt: ready,
+  };
+}
+
+/** A receipt, done: it took its deposits' whole capacity, and is ready from their block. */
+function receiptPart(receipt: ReceiptCell): Part {
+  return {
+    txHash: receipt.cell.outPoint.txHash,
+    direction: "ckb-to-ickb",
+    amount: depositedCkb(decodeReceiptData(receipt.cell.outputData)),
+    progress: 1,
+    createdAt: receipt.header.timestamp,
+    readyAt: receipt.header.timestamp,
+  };
+}
+
+/**
+ * The parts grouped into one position per transaction and direction, newest first. Only a
+ * transaction built outside the SDK holds parts of both directions: its two positions
+ * share its hash, since summing them would mix units.
+ */
+function positionsOf(parts: readonly Part[], tip: bigint): Position[] {
+  // Map.groupBy is ES2024, past the SDK's floor (sdk/docs/package.md#runtime).
+  const groups = new Map<string, [Part, ...Part[]]>();
+  for (const part of parts) {
+    const key = `${part.txHash}/${part.direction}`;
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [part]);
+    } else {
+      group.push(part);
+    }
+  }
+  return [...groups.values()]
+    .map((group): Position => {
+      const [{ txHash, direction, createdAt, readyAt: firstReadyAt }, ...rest] = group;
+      const amount = sumValues(group, (part) => part.amount);
+      // A part worth nothing weighs nothing; a position worth nothing has nothing left.
+      const weighted = group.reduce(
+        (sum, part) => sum + Number(part.amount) * part.progress,
+        0,
+      );
+      return {
+        txHash,
+        direction,
+        amount,
+        progress: amount === 0n ? 1 : weighted / Number(amount),
+        collectable: group.some((part) => part.readyAt <= tip),
+        createdAt,
+        readyAt: ccc.numMax(firstReadyAt, ...rest.map((part) => part.readyAt)),
+      };
+    })
+    .toSorted((left, right) => compareBigInt(right.createdAt, left.createdAt));
+}
+
+/** `part / whole` as a number, 1 for an empty whole: nothing is left to do. */
+function fraction(part: bigint, whole: bigint): number {
+  return whole > 0n ? Number(part) / Number(whole) : 1;
+}
+
+/**
+ * When an order or a withdrawal group is collectable, never `0n`: an order the bot would take whole in neither
  * direction ({@link isCollectable}) at the tip, since the next transaction collects it,
  * else at its fill estimate, always past the tip; a withdrawal group at its claim, which
- * is at or before the tip exactly when it has matured; a receipt at its deposit block.
- * The projection's split and `estimatedMaturity` read the same formula.
+ * is at or before the tip exactly when it has matured. The projection's split and the
+ * positions' dates read the same formula; a receipt is ready from its deposit block.
  */
-function readyAt(
-  position: OrderGroup | WithdrawalGroup | ReceiptCell,
-  system: SystemState,
-): bigint {
+function readyAt(position: OrderGroup | WithdrawalGroup, system: SystemState): bigint {
   if (position instanceof OrderGroup) {
     return isCollectable(position, system)
       ? system.tip.timestamp
       : maturity(position.order, system);
   }
-  if (position instanceof WithdrawalGroup) {
-    return position.owned.claimEpoch.toUnix(system.tip);
-  }
-  return position.header.timestamp;
+  return position.owned.claimEpoch.toUnix(system.tip);
 }
 
 /**

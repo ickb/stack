@@ -47,11 +47,9 @@ export function l1State(): L1StateType {
     ...state({
       ckbNative: 3n * CKB,
       ickbNative: 2n * CKB,
-      ckbBalance: 4n * CKB,
-      ickbBalance: 3n * CKB,
-      ckbAvailable: 3n * CKB,
+      ckbConverting: 1n * CKB,
+      ickbConverting: 1n * CKB,
       ckbConvertible: 2n * CKB,
-      ickbAvailable: 2n * CKB,
       exchangeRatio: quoteState().exchangeRatio,
     }),
     stateId: "state-id",

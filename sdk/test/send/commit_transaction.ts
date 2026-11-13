@@ -1,6 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BroadcastDeadline } from "../../src/dao.ts";
+import { withInternal } from "../../src/internal.ts";
 import { commitTransaction, type CommitStep } from "../../src/send/commit_transaction.ts";
 import { hash, headerLike } from "../transaction/base/support/sdk_core_support.ts";
 
@@ -310,11 +311,13 @@ describe("commitTransaction broadcast", () => {
 describe("commitTransaction broadcast deadline", () => {
   it("ends expired, sending nothing, once the tip reached the deadline", async () => {
     const { signer, send } = commitFixture();
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-      broadcastBefore: REACHED,
-    });
+    const steps = commitTransaction(
+      signer,
+      withInternal(
+        { tx: ccc.Transaction.default(), plannedFee: 0n },
+        { broadcastBefore: REACHED },
+      ),
+    );
 
     await expect(first(steps)).resolves.toEqual({
       ok: false,
@@ -328,11 +331,13 @@ describe("commitTransaction broadcast deadline", () => {
   it("sends again before the deadline and abandons it once the tip reaches it", async () => {
     const { signer, node, send } = commitFixture();
     send.mockRejectedValue(LOST);
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-      broadcastBefore: BEFORE,
-    });
+    const steps = commitTransaction(
+      signer,
+      withInternal(
+        { tx: ccc.Transaction.default(), plannedFee: 0n },
+        { broadcastBefore: BEFORE },
+      ),
+    );
     await first(steps);
 
     await expect(after(steps)).resolves.toEqual({ ...PENDING, cause: LOST });
@@ -351,11 +356,13 @@ describe("commitTransaction broadcast deadline", () => {
     const { signer, signed, node, send } = commitFixture();
     send.mockRejectedValueOnce(LOST);
     const stale = { ...BEFORE, tipMaxAgeMs: STEP_MS - 1 };
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-      broadcastBefore: stale,
-    });
+    const steps = commitTransaction(
+      signer,
+      withInternal(
+        { tx: ccc.Transaction.default(), plannedFee: 0n },
+        { broadcastBefore: stale },
+      ),
+    );
     await first(steps);
 
     const { cause } = await after(steps);

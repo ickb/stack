@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 
-import { headerLike, offlineTestnetClient, script, StubClient } from "@ickb/testkit";
+import { headerLike, offlineTestnetClient, StubClient } from "@ickb/testkit";
 import { skipToken } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -14,7 +14,7 @@ import {
 import type { RootConfig } from "../../src/shared/utils.ts";
 import { state as sampledState } from "../action/fixtures/transaction.ts";
 import { rootConfig as testRootConfig } from "../hook/fixtures/data.ts";
-import { cell, testSigner, walletConfigReading } from "./fixtures/query.ts";
+import { testSigner, walletConfigReading } from "./fixtures/query.ts";
 
 // The SDK's read and build are its own tests'; here each test serves the signer's state
 // and a refused build.
@@ -58,13 +58,11 @@ function itPollsLiveStateUnlessFrozen(): void {
 function itRunsL1StateOptionsQuery(): void {
   it("runs L1 state through the query option function", async () => {
     const options = l1StateOptions(
-      walletConfigReading(sampledState({ tip: headerLike({ timestamp: 42n }) })),
+      walletConfigReading(sampledState({ apyPercent: 4.2 })),
       false,
     );
 
-    await expect(options.queryFn()).resolves.toMatchObject({
-      tip: { timestamp: 42n },
-    });
+    await expect(options.queryFn()).resolves.toMatchObject({ apyPercent: 4.2 });
   });
 }
 
@@ -114,7 +112,7 @@ describe("getL1State", () => {
 
 it("serves the signer's read with the app's preview and converting flag", async () => {
   const read = sampledState({
-    ckbAvailable: ccc.fixedPointFrom(50),
+    ckbNative: ccc.fixedPointFrom(50),
     ckbConvertible: ccc.fixedPointFrom(50),
   });
   const walletConfig = walletConfigReading(read);
@@ -130,47 +128,17 @@ it("serves the signer's read with the app's preview and converting flag", async 
   });
 });
 
-it("flags a withdrawal that stays after the next collection", async () => {
-  // A request before its claim epoch is pending: the collect-only intent says the rest keeps
-  // converting, while nothing is collectable yet.
-  const lock = script("11");
-  const tip = headerLike({ timestamp: 10n });
-  const request = cell(ccc.fixedPointFrom(100_082), script("44"));
-  const owner = cell(ccc.fixedPointFrom(61), lock);
-  // The SDK exports the group as a type; the projection reads only these members.
-  const pendingWithdrawal: ickb.WithdrawalGroup = {
-    owned: {
-      cell: request,
-      depositHeader: tip,
-      requestHeader: tip,
-      claimEpoch: ccc.Epoch.from([182n, 0n, 1n]),
-      isReady: false,
-      ckbValue: request.cellOutput.capacity,
-    },
-    owner: {
-      cell: owner,
-      getOwned: () => request.outPoint,
-    },
-    ckbValue: request.cellOutput.capacity + owner.cellOutput.capacity,
-    udtValue: 0n,
-  };
-  const walletConfig = walletConfigReading(
-    sampledState({ tip, pendingWithdrawals: [pendingWithdrawal] }),
+it("flags CKB still converting: a withdrawal or an order stays after the next collection", async () => {
+  // Collectable funds alone leave nothing converting.
+  const collectable = await getL1State(
+    walletConfigReading(sampledState({ ckbCollectable: 1n, ickbConverting: 0n })),
+  );
+  const converting = await getL1State(
+    walletConfigReading(sampledState({ ckbConverting: 1n })),
   );
 
-  const state = await getL1State(walletConfig);
-
-  expect(state.hasConverting).toBe(true);
-  expect(state.pendingWithdrawals).toEqual([pendingWithdrawal]);
-});
-
-it("flags an order still converting", async () => {
-  // Only the count is read, so the one order is left a hole.
-  const pendingOrders = Array.from<ickb.OrderGroup>({ length: 1 });
-
-  const state = await getL1State(walletConfigReading(sampledState({ pendingOrders })));
-
-  expect(state.hasConverting).toBe(true);
+  expect(collectable.hasConverting).toBe(false);
+  expect(converting.hasConverting).toBe(true);
 });
 
 it("gives every fetch its own stateId, so each poll rebuilds the preview", async () => {

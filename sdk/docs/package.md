@@ -15,6 +15,7 @@ The other files and folders hold one concern each:
 
 - `state.ts`: `readState`, the one public read, over the internal raw read the bot calls with its own policy.
 - `build.ts`: `buildConversionTransaction`, which walks the candidate plans, plus the internal `buildBaseTransaction` every own transaction starts from. They're plain functions: the SDK holds no state, serving every chain, so an instance had nothing to carry.
+- `internal.ts`: the key under which a state and a build result carry what only the SDK reads ([public fields and internals](state_read.md#public-fields-and-internals)).
 - `complete.ts`: completion, which funds a built transaction then pays its fee, plus the walk that completes the first fundable candidate.
 - `order/`: limit orders and matching.
 - `conversion/`: the state projection, estimates, plans and the withdrawal ring.

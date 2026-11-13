@@ -3,6 +3,7 @@ import { cccA } from "@ckb-ccc/core/advanced";
 import { committedTransactionResponse, script } from "@ickb/testkit";
 import { describe, expect, it, vi } from "vitest";
 import type { BroadcastDeadline } from "../../src/dao.ts";
+import { withInternal } from "../../src/internal.ts";
 import {
   commitTransaction,
   isCommittedIn,
@@ -570,11 +571,13 @@ describe("commitTransaction broadcast deadline", () => {
     const { signer, getTipHeader } = signerFixture(bodyTransaction());
 
     await expect(
-      firstStep(signer, {
-        tx: bodyTransaction(),
-        plannedFee: PLANNED_FEE,
-        broadcastBefore: deadline(TIP_EPOCH.add([0n, 1n, 2n])),
-      }),
+      firstStep(
+        signer,
+        withInternal(
+          { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
+          { broadcastBefore: deadline(TIP_EPOCH.add([0n, 1n, 2n])) },
+        ),
+      ),
     ).resolves.toEqual(SENT);
     await expect(
       firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
@@ -586,14 +589,13 @@ describe("commitTransaction broadcast deadline", () => {
     const { signer, send } = signerFixture(bodyTransaction());
 
     await expect(
-      firstStep(signer, {
-        tx: bodyTransaction(),
-        plannedFee: PLANNED_FEE,
-        broadcastBefore: {
-          epoch: TIP_EPOCH.add([0n, 1n, 2n]),
-          tipMaxAgeMs: 1,
-        },
-      }),
+      firstStep(
+        signer,
+        withInternal(
+          { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
+          { broadcastBefore: { epoch: TIP_EPOCH.add([0n, 1n, 2n]), tipMaxAgeMs: 1 } },
+        ),
+      ),
     ).rejects.toThrow("ms old");
     expect(send).not.toHaveBeenCalled();
   });

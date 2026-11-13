@@ -1,0 +1,35 @@
+import type { BuildInternals, State, StateInternals } from "./conversion/types.ts";
+
+/**
+ * The key of what the SDK keeps for itself on a state or a build result, created here and
+ * never exported from the entry, so no app reads it or makes it up; a spread copies it
+ * (sdk/docs/state_read.md).
+ */
+const INTERNAL = Symbol("@ickb/sdk internal");
+
+/** `value`, carrying `internal` under the SDK's own key. */
+export function withInternal<T extends object, I extends StateInternals | BuildInternals>(
+  value: T,
+  internal: I,
+): T & { [INTERNAL]: I } {
+  return Object.assign(value, { [INTERNAL]: internal });
+}
+
+/**
+ * What the build needs of a state beyond its public fields. A state another copy of the
+ * SDK read, or one made by hand, has none: a defect.
+ */
+export function internalsOf(state: State): StateInternals {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- only withInternal sets the key, and no module outside the SDK can name it.
+  const internals = (state as { [INTERNAL]?: StateInternals })[INTERNAL];
+  if (internals === undefined) {
+    throw new Error("state missing");
+  }
+  return internals;
+}
+
+/** The send deadline a build result carries; none on a result made outside the build. */
+export function broadcastBeforeOf(built: object): BuildInternals["broadcastBefore"] {
+  // eslint-disable-next-line no-restricted-syntax -- only withInternal sets the key, which no module outside the SDK can name.
+  return (built as { [INTERNAL]?: BuildInternals })[INTERNAL]?.broadcastBefore;
+}

@@ -4,7 +4,7 @@ How completion funds a plan and why it spends more of the account than the amoun
 
 ## Spending the offer
 
-Completion spends every liquid cell the projection offers (`state.cells`) and adds no other. It funds the outputs and the fee from them. A shortfall is `insufficient-capacity` or `insufficient-ickb`. The projection sizes that offer, with the receipts and collections, to fit one transaction ([limits of one transaction](transaction_limits.md)), so completion needs no input limit of its own.
+Completion spends every liquid cell the projection offers (the internal `cells`) and adds no other. It funds the outputs and the fee from them. A shortfall is `insufficient-capacity` or `insufficient-ickb`. The projection sizes that offer, with the receipts and collections, to fit one transaction ([limits of one transaction](transaction_limits.md)), so completion needs no input limit of its own.
 
 So expect a transaction to spend more of the account than the amount alone requires. Compaction is on purpose: every transaction tidies its share of the account. A sweep that stopped at 1,000 inputs and a fee loop that added cells one at a time were removed: they bounded only the cells completion added, never the receipts and collections beside them, so a large backlog could build a transaction the node refused on every rebuild.
 
@@ -22,7 +22,7 @@ Completion names the header the plan was priced at as the last header dep. A par
 
 It goes last because the deployed `dao.c` reads one byte of a deposit header index, so the deposit headers lead. Why that header is the parent of the tip: see [node trust](node_trust.md#the-tip-parent).
 
-Receipts and deposits being withdrawn count at the iCKB value the state read gave them at their deposit headers. That value comes from the receipts and the `state.poolDeposits` completion is given, rather than every candidate asking the node again which block created them. A wrong value can only get the transaction refused by the strict equality of iCKB Logic. A protocol input without a value is a builder bug and throws.
+Receipts and deposits being withdrawn count at the iCKB value the state read gave them at their deposit headers. That value comes from the receipts and the pool deposits completion is given, rather than every candidate asking the node again which block created them. A wrong value can only get the transaction refused by the strict equality of iCKB Logic. A protocol input without a value is a builder bug and throws.
 
 ## Who owns what
 

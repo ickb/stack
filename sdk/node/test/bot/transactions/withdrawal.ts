@@ -3,6 +3,7 @@ import type { CompleteTransactionResult } from "../../../../src/complete.ts";
 import { DAO } from "../../../../src/constants.ts";
 import { projectState } from "../../../../src/conversion/projection.ts";
 import { DAO_HEADER_INDEX_LIMIT, DAO_OUTPUT_LIMIT } from "../../../../src/dao.ts";
+import { broadcastBeforeOf, internalsOf } from "../../../../src/internal.ts";
 import type { DepositCell } from "../../../../src/logic.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
 
@@ -134,7 +135,9 @@ describe("buildTransaction withdrawal", () => {
       [first, second].map(({ cell }) => cell.outPoint.toHex()),
     );
     // The earliest requested claim (thirty minutes out) less the bot's fifteen-minute reserve.
-    expect(result.broadcastBefore?.epoch.eq(ccc.Epoch.from([0n, 15n, 240n]))).toBe(true);
+    expect(broadcastBeforeOf(result)?.epoch.eq(ccc.Epoch.from([0n, 15n, 240n]))).toBe(
+      true,
+    );
   });
 
   it("starts the chain at half the DAO output limit, a request and a marker each", async () => {
@@ -251,11 +254,13 @@ describe("buildTransaction withdrawal", () => {
       { length: DAO_HEADER_INDEX_LIMIT + 1 },
       (_, index) => testWithdrawal("00", index + 1),
     );
-    const { readyWithdrawals, pendingWithdrawals } = projectState(
-      botSystem(),
-      { ...l1AccountState().account, withdrawalGroups },
-      [],
-      botState().changeLock,
+    const { readyWithdrawals, pendingWithdrawals } = internalsOf(
+      projectState(
+        botSystem(),
+        { ...l1AccountState().account, withdrawalGroups },
+        [],
+        botState().changeLock,
+      ),
     );
     expect(readyWithdrawals).toHaveLength(DAO_HEADER_INDEX_LIMIT);
     expect(pendingWithdrawals).toHaveLength(1);

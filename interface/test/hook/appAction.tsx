@@ -1,3 +1,4 @@
+import { byte32FromByte } from "@ickb/testkit";
 import { skipToken } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -220,13 +221,29 @@ function registerActionAlternativeTests(): void {
     expect(collect.action).toBe("collect converted funds");
     expect(collect.disabled).toBe(false);
 
-    // Nothing to sign, something converting: the state's date still shows; without either,
-    // it waits.
+    // Nothing to sign, something converting: the positions' date still shows; without
+    // either, it waits. Dates count from the clock, here at zero.
+    const now = vi.spyOn(Date, "now").mockReturnValue(0);
+    const convertingState = {
+      ...l1State(),
+      hasConverting: true,
+      positions: [
+        {
+          txHash: byte32FromByte("31"),
+          direction: "ickb-to-ckb" as const,
+          amount: CKB,
+          progress: 0.5,
+          collectable: false,
+          createdAt: 0n,
+          readyAt: 180_000n,
+        },
+      ],
+    };
     queryMock.result = { data: nothingToSign, isFetching: false };
     const converting = await actionLayout({
       ...actionProps(),
       amount: 0n,
-      l1State: { ...l1State(), hasConverting: true, estimatedMaturity: 180_000n },
+      l1State: convertingState,
     });
     expect(converting.disabled).toBe(true);
     expect(converting.maturity).toBe("in 3 minutes");
@@ -236,11 +253,9 @@ function registerActionAlternativeTests(): void {
       data: activeTxInfo("11", { estimatedMaturity: 60_000n }),
       isFetching: false,
     };
-    const sooner = await actionLayout({
-      ...actionProps(),
-      l1State: { ...l1State(), hasConverting: true, estimatedMaturity: 180_000n },
-    });
+    const sooner = await actionLayout({ ...actionProps(), l1State: convertingState });
     expect(sooner.maturity).toBe("in 3 minutes");
+    now.mockRestore();
     queryMock.result = { data: nothingToSign, isFetching: false };
     const idle = await actionLayout({ ...actionProps(), amount: 0n, l1State: l1State() });
     expect(idle.maturity).toBe("...");
@@ -361,6 +376,8 @@ function registerActionAttemptTests(): void {
 
     const retrying =
       "Transaction 0xab sent. Waiting for network confirmation... First send: fetch failed";
+    // Dates count from the clock, here at zero.
+    const now = vi.spyOn(Date, "now").mockReturnValue(0);
     const confirming = await actionLayout({
       ...props,
       attempt: {
@@ -370,6 +387,7 @@ function registerActionAttemptTests(): void {
         frozenPreview: preview,
       },
     });
+    now.mockRestore();
     expect(confirming).toMatchObject({
       action: "confirming...",
       disabled: true,

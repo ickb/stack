@@ -16,7 +16,6 @@ describe("sdk package barrel", () => {
     for (const name of [
       "buildConversionTransaction",
       "commitTransaction",
-      "datesOf",
       "readHistory",
       "exchangeRatioAt",
       "quoteConversion",
@@ -38,6 +37,8 @@ describe("sdk package barrel", () => {
       "readRawState",
       "signerAccountLocks",
       "WALLET_LOCK_UP",
+      "internalsOf",
+      "withInternal",
     ]) {
       expect(sdk).not.toHaveProperty(name);
     }

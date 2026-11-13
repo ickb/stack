@@ -2,9 +2,10 @@ import { ccc } from "@ckb-ccc/core";
 import { buildBaseTransaction } from "../../../src/build.ts";
 import { completeFirstFundable } from "../../../src/complete.ts";
 import { sumCkb } from "../../../src/conversion/projection.ts";
-import type { State } from "../../../src/conversion/types.ts";
+import type { StateInternals } from "../../../src/conversion/types.ts";
 import { fitWithdrawalDeposits } from "../../../src/conversion/withdrawal_ring.ts";
 import { broadcastDeadline, DAO_OUTPUT_LIMIT } from "../../../src/dao.ts";
+import { withInternal } from "../../../src/internal.ts";
 import { deposit, receiptPhase2Capacity } from "../../../src/logic.ts";
 import { addMatch } from "../../../src/order/order.ts";
 
@@ -26,7 +27,7 @@ interface MatchOutcome {
   tx: ccc.Transaction;
 }
 
-function matchReason(match: TurnMatch, state: State): BotMatchReason {
+function matchReason(match: TurnMatch, state: StateInternals): BotMatchReason {
   if (match.partials.length > 0) {
     return "matched";
   }
@@ -47,7 +48,7 @@ function matchReason(match: TurnMatch, state: State): BotMatchReason {
  */
 export async function buildTransaction(
   runtime: Runtime,
-  state: State,
+  state: StateInternals,
 ): Promise<BuildTransactionResult> {
   const matched = matchOutcome(state);
   const { match } = matched;
@@ -102,16 +103,18 @@ export async function buildTransaction(
           state.lockUp,
         )
       : undefined;
-  return {
-    kind: "built",
-    tx,
-    plannedFee,
-    decision: decision(core, attempts, { tx, plannedFee }),
-    broadcastBefore,
-  };
+  return withInternal(
+    {
+      kind: "built" as const,
+      tx,
+      plannedFee,
+      decision: decision(core, attempts, { tx, plannedFee }),
+    },
+    { broadcastBefore },
+  );
 }
 
-function matchOutcome(state: State): MatchOutcome {
+function matchOutcome(state: StateInternals): MatchOutcome {
   const match = matchTurn({
     orders: state.orderBook,
     // What one transaction can spend, from the cells it is offered.
@@ -171,7 +174,11 @@ function withdrawalCores({
  * addresses, and the withdrawals' deposit headers go first, so a request never displaces
  * a collected withdrawal.
  */
-function buildCore(state: State, matched: MatchOutcome, core: Core): ccc.Transaction {
+function buildCore(
+  state: StateInternals,
+  matched: MatchOutcome,
+  core: Core,
+): ccc.Transaction {
   let tx = buildBaseTransaction(
     matched.tx.clone(),
     state,
@@ -193,7 +200,7 @@ function buildDecision({
   attempts,
   built,
 }: {
-  state: State;
+  state: StateInternals;
   matched: MatchOutcome;
   plan: RebalancePlan;
   core: Core;

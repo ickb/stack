@@ -1,6 +1,5 @@
 import { ccc } from "@ckb-ccc/ccc";
 import type { ickb } from "@ickb/sdk";
-import { byte32FromByte, headerLike, script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildTransactionPreview } from "../../src/action/transaction.ts";
 import {
@@ -63,7 +62,7 @@ describe("buildTransactionPreview", () => {
     const buildConversionTransaction = buildConversionTransactionMock();
     const config = walletConfigWith({ buildConversionTransaction });
 
-    await buildTransactionPreview(state({ ickbAvailable: 5n }), false, 5n, config);
+    await buildTransactionPreview(state({ ickbNative: 5n }), false, 5n, config);
 
     expect(buildConversionTransaction).toHaveBeenCalledWith(
       config.signer,
@@ -83,7 +82,7 @@ describe("buildTransactionPreview", () => {
       });
 
       await expect(
-        buildTransactionPreview(state({ ckbAvailable: 1n }), true, 1n, config),
+        buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, config),
       ).resolves.toMatchObject({
         conversionKind: kind,
       });
@@ -105,7 +104,7 @@ describe("buildTransactionPreview failure messages", () => {
 
       await expect(
         buildTransactionPreview(
-          state({ ckbAvailable: 1n, ckbConvertible: 1n }),
+          state({ ckbNative: 1n, ckbConvertible: 1n }),
           true,
           1n,
           config,
@@ -132,7 +131,7 @@ describe("buildTransactionPreview failure messages", () => {
       });
 
       await expect(
-        buildTransactionPreview(state({ ckbAvailable: 1n }), isCkb2Udt, 1n, config),
+        buildTransactionPreview(state({ ckbNative: 1n }), isCkb2Udt, 1n, config),
       ).resolves.toMatchObject({ error: message });
     }
   });
@@ -143,44 +142,27 @@ describe("buildTransactionPreview failure messages", () => {
     const config = walletConfigWith({ buildConversionTransaction });
 
     await expect(
-      buildTransactionPreview(state({ ckbAvailable: 1n }), true, 0n, config),
+      buildTransactionPreview(state({ ckbNative: 1n }), true, 0n, config),
     ).resolves.toEqual({ ok: false, error: "Nothing to do" });
     expect(buildConversionTransaction).not.toHaveBeenCalled();
   });
 
   it("asks the SDK for a collection when there is something to collect", async () => {
-    const receipt = {
-      cell: ccc.Cell.from({
-        outPoint: { txHash: byte32FromByte("ab"), index: 0n },
-        cellOutput: { capacity: 0n, lock: script("11") },
-        outputData: "0x",
-      }),
-      header: headerLike(),
-      ckbValue: 0n,
-      udtValue: 0n,
-    };
     const buildConversionTransaction = buildConversionTransactionMock(
       successfulPlan({ conversionKind: "collect-only" }),
     );
     const config = walletConfigWith({ buildConversionTransaction });
 
     await expect(
-      buildTransactionPreview(
-        state({ receipts: [receipt], hasCollectable: true }),
-        true,
-        0n,
-        config,
-      ),
+      buildTransactionPreview(state({ hasCollectable: true }), true, 0n, config),
     ).resolves.toMatchObject({ ok: true, conversionKind: "collect-only" });
     expect(buildConversionTransaction).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("buildTransactionPreview deadline", () => {
-  it("previews the SDK's result itself, deadline included, frozen", async () => {
-    const plan = successfulPlan({
-      broadcastBefore: { epoch: ccc.Epoch.from([7n, 0n, 1n]), tipMaxAgeMs: 1_800_000 },
-    });
+describe("buildTransactionPreview result", () => {
+  it("previews the SDK's result itself, with what it keeps for the send, frozen", async () => {
+    const plan = successfulPlan();
     const buildConversionTransaction = buildConversionTransactionMock(plan);
     const config = walletConfigWith({ buildConversionTransaction });
 
@@ -198,7 +180,7 @@ describe("buildTransactionPreview completion", () => {
       .mockResolvedValue([0, false]);
 
     const config = walletConfigWith({});
-    await buildTransactionPreview(state({ ckbAvailable: 1n }), true, 1n, config);
+    await buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, config);
 
     expect(completeFeeBy).not.toHaveBeenCalled();
   });
@@ -212,7 +194,7 @@ describe("buildTransactionPreview thrown failures", () => {
         .mockRejectedValue(new Error("planner failed")),
     });
     await expect(
-      buildTransactionPreview(state({ ckbAvailable: 1n }), true, 1n, plannerFailure),
+      buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, plannerFailure),
     ).resolves.toMatchObject({ error: "planner failed" });
   });
 
@@ -227,7 +209,7 @@ describe("buildTransactionPreview thrown failures", () => {
 
     await expect(
       buildTransactionPreview(
-        state({ ckbAvailable: 1n, ckbConvertible: 1n }),
+        state({ ckbNative: 1n, ckbConvertible: 1n }),
         true,
         1n,
         config,
@@ -244,7 +226,8 @@ describe("buildTransactionPreview thrown failures", () => {
         failedPlan("insufficient-ickb"),
       ),
     });
-    const held = state({ ickbAvailable: 10n, ickbConvertible: 5n });
+    // Ten iCKB held, four in the wallet and six to collect.
+    const held = state({ ickbNative: 4n, ickbCollectable: 6n, ickbConvertible: 5n });
 
     for (const amount of [6n, 10n]) {
       await expect(buildTransactionPreview(held, false, amount, config)).resolves.toEqual(
@@ -286,7 +269,7 @@ describe("buildTransactionPreview thrown failures", () => {
     });
     await expect(
       buildTransactionPreview(
-        state({ ...held, ckbAvailable: 10n, ckbConvertible: 5n }),
+        state({ ...held, ckbNative: 10n, ckbConvertible: 5n }),
         true,
         6n,
         ckb,

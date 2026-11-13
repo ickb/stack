@@ -2,11 +2,11 @@
 
 export { buildConversionTransaction } from "./build.ts";
 export { ICKB_UDT as UDT } from "./constants.ts";
-export { datesOf } from "./conversion/projection.ts";
 export type {
   ConversionDirection,
   ConversionKind,
   ConversionTransactionResult,
+  Position,
   State,
 } from "./conversion/types.ts";
 export type { BroadcastDeadline, LockUpPolicy } from "./dao.ts";

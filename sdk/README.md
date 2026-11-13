@@ -43,7 +43,7 @@ export const client = ccc.ClientPublicTestnet.open({
 
 ## Convert
 
-One read gives the whole picture: balances, Max, every position, the pool and the DAO rate, all plain fields. Then quote, build and commit, which signs, sends and watches it to its outcome:
+One read gives the whole picture: balances, Max, every ongoing conversion, the pool and the DAO rate, all plain fields. Then quote, build and commit, which signs, sends and watches it to its outcome:
 
 ```ts
 import { ccc } from "@ckb-ccc/core";
@@ -139,19 +139,25 @@ Every call takes what it reads from first, the signer then the state. Every outc
 
 An amount of zero collects what's ready without converting anything new: `state.hasCollectable` says whether there's anything.
 
-## Dates and history
+## Balances
 
-Every position knows when it was made and when it's ready. The history spans every address of the wallet:
+Each balance comes in three parts, for CKB and iCKB alike: `ckbNative` is in the wallet, `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero, and `ckbConverting` is still converting. Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee.
+
+## Positions and history
+
+Every ongoing conversion is one position: its direction, the amount put in, an estimated progress and when it's ready. Each one leaves once all of it is collected. The history spans every address of the wallet, one entry per conversion:
 
 ```ts
 import { ccc } from "@ckb-ccc/core";
 import { ickb } from "@ickb/sdk";
 
-export async function datesAndHistory(signer: ccc.Signer): Promise<void> {
+export async function positionsAndHistory(signer: ccc.Signer): Promise<void> {
   const state = await ickb.readState(signer);
-  for (const position of [...state.pendingOrders, ...state.pendingWithdrawals]) {
-    const { createdAt, readyAt } = ickb.datesOf(state, position);
-    console.log("Made", new Date(Number(createdAt)), "ready", new Date(Number(readyAt)));
+  // Each ongoing conversion once, newest first; progress and readyAt are estimates.
+  for (const { direction, amount, progress, readyAt } of state.positions) {
+    const done = `${(progress * 100).toFixed(0)}%`;
+    const ready = new Date(Number(readyAt));
+    console.log(direction, ccc.fixedPointToString(amount), done, "ready", ready);
   }
 
   // Newest first, across every address of the wallet; a break stops the reads.
@@ -161,7 +167,7 @@ export async function datesAndHistory(signer: ccc.Signer): Promise<void> {
 }
 ```
 
-Dates are unix ms: a `readyAt` at or before `state.tip.timestamp` means ready now.
+Dates are unix ms. A position marked `collectable` has a part the next transaction collects, an amount of zero included.
 
 ## Good to know
 

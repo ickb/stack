@@ -117,19 +117,19 @@ export default function Action({
 
 /**
  * The "Ready:" value: when everything is collectable, the previewed conversion and what is
- * already converting alike, so the latest of the two dates. The state dates what is
+ * already converting alike, so the latest of their dates. The positions date what is
  * converting when the preview has nothing to sign, so it shows whenever something is.
+ * Counted from the clock: the SDK keeps the chain's time to itself, and its dates are
+ * unix milliseconds.
  */
 function maturityLabel(preview: TxInfo | undefined, state: L1StateType): string {
-  const tip = state.tip.timestamp;
+  const now = BigInt(Date.now());
+  const converting = ccc.numMax(0n, ...state.positions.map(({ readyAt }) => readyAt));
   if (preview?.ok === true) {
-    return timeUntilMaturity(
-      ccc.numMax(preview.estimatedMaturity, state.estimatedMaturity),
-      tip,
-    );
+    return timeUntilMaturity(ccc.numMax(preview.estimatedMaturity, converting), now);
   }
   return preview !== undefined && state.hasConverting
-    ? timeUntilMaturity(state.estimatedMaturity, tip)
+    ? timeUntilMaturity(converting, now)
     : "...";
 }
 

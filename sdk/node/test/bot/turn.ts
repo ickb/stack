@@ -510,7 +510,7 @@ describe("readBotState", () => {
       capacityCell.cellOutput.capacity + nativeUdtCell.cellOutput.capacity,
     );
     expect(state.ickbAvailable).toBe(11n);
-    expect(state.ckbBalance).toBe(state.ckbAvailable);
+    expect([...state.availableOrders, ...state.pendingOrders]).toEqual([]);
     expect(state.cells).toEqual([capacityCell, nativeUdtCell]);
     expect(state.feeRate).toBe(1n);
   });

@@ -18,8 +18,8 @@ import { verifiedClient } from "./utils/verified_client.ts";
  * plans with, under the wallet's withdrawal timing rules.
  *
  * @remarks The signer's locks are asked again on every call, so a wallet that adds an
- * address is scanned whole at the next read. Its recommended lock is the state's
- * `changeLock`, which owns every output a conversion of this state creates.
+ * address is scanned whole at the next read. Its recommended lock, kept with the state, owns
+ * every output a conversion of this state creates.
  */
 export async function readState(signer: ccc.Signer): Promise<State> {
   const locks = await signerAccountLocks(signer);

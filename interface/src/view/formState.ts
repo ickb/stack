@@ -18,7 +18,11 @@ export function formAssets(
       ? { name: "CKB" }
       : {
           name: "CKB",
-          balance: balanceDisplay(state.ckbNative, state.ckbAvailable, state.ckbBalance),
+          balance: balanceDisplay(
+            state.ckbNative,
+            state.ckbCollectable,
+            state.ckbConverting,
+          ),
           max: state.ckbConvertible,
         };
   const ickbAsset: AssetDisplay =
@@ -28,8 +32,8 @@ export function formAssets(
           name: "iCKB",
           balance: balanceDisplay(
             state.ickbNative,
-            state.ickbAvailable,
-            state.ickbBalance,
+            state.ickbCollectable,
+            state.ickbConverting,
           ),
           max: state.ickbConvertible,
         };
@@ -62,13 +66,13 @@ export function amountQuoteText(
  */
 function balanceDisplay(
   native: bigint,
-  bound: bigint,
-  balance: bigint,
+  collectable: bigint,
+  converting: bigint,
 ): NonNullable<AssetDisplay["balance"]> {
   return {
     available: native,
-    locked: balance - native,
-    status: balance !== native && balance === bound ? "collectable" : "converting",
+    locked: collectable + converting,
+    status: collectable !== 0n && converting === 0n ? "collectable" : "converting",
   };
 }
 

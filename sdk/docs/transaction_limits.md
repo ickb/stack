@@ -31,7 +31,7 @@ That's 2,048 in all. A test in `sdk/node/test/bot/input_shares.ts` fails the gat
 
 Each share takes the largest first: cells by capacity, iCKB cells by their iCKB, receipts and withdrawals by CKB, orders by their value at the exchange ratio. Anyone can send cells, or mint order groups under the lock of a user, so dust sorts last: it can't crowd value out of a share. Without shares, every rebuild from the same state would build the same over-limit transaction, which the node would refuse for good.
 
-`state.cells` and `state.receipts` are the offered ones: completion spends every one of them, nothing else. The balances still count everything the account owns, so `ckbBalance - ckbAvailable` stays exactly the converting positions. Only the two Maxes, `ckbConvertible` and `ickbConvertible`, count the shares alone. For an account with thousands of cells a Max can be well below the balance. Each conversion compacts its share. An amount between the Max and the available balance fails at completion as `insufficient-capacity` or `insufficient-ickb`.
+The state's internal `cells` and `receipts` are the offered ones: completion spends every one of them, nothing else. The balances still count everything the account owns, so `ckbConverting` stays exactly what is converting. Only the two Maxes, `ckbConvertible` and `ickbConvertible`, count the shares alone. For an account with thousands of cells a Max can be well below the balance. Each conversion compacts its share. An amount between the Max and the available balance fails at completion as `insufficient-capacity` or `insufficient-ickb`.
 
 ## Outputs per conversion
 

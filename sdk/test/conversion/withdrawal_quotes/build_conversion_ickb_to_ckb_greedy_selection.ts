@@ -1,6 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
+import { broadcastBeforeOf } from "../../../src/internal.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
@@ -48,8 +49,6 @@ describe("buildConversionTransaction", () => {
         poolDeposits: [laterHigherGain, earlier],
         ckbAvailable: 0n,
         ickbAvailable: ICKB_DEPOSIT_CAP,
-        // What is already converting, a day out, does not date this conversion.
-        estimatedMaturity: 24n * 60n * 60n * 1000n,
       }),
       ICKB_TO_CKB,
       ICKB_DEPOSIT_CAP,
@@ -60,11 +59,11 @@ describe("buildConversionTransaction", () => {
       conversionKind: DIRECT_PLUS_ORDER,
       // The claim, half an hour out, is later than the remainder order's one bot turn.
       estimatedMaturity: 30n * 60n * 1000n,
-      // The claim, one epoch past the tip, less the wallet's reserve of three eighths.
-      broadcastBefore: {
-        epoch: ccc.Epoch.from([1n, 5n, 8n]),
-        tipMaxAgeMs: 30 * 60 * 1000,
-      },
+    });
+    // The claim, one epoch past the tip, less the wallet's reserve of three eighths.
+    expect(broadcastBeforeOf(result)).toEqual({
+      epoch: ccc.Epoch.from([1n, 5n, 8n]),
+      tipMaxAgeMs: 30 * 60 * 1000,
     });
     if (!result.ok) {
       throw new Error("Expected a conversion");

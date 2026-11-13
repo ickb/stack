@@ -1,6 +1,7 @@
 import { projectState, sumCkb } from "../../../src/conversion/projection.ts";
-import type { State } from "../../../src/conversion/types.ts";
+import type { StateInternals } from "../../../src/conversion/types.ts";
 import { BOT_LOCK_UP } from "../../../src/dao.ts";
+import { internalsOf } from "../../../src/internal.ts";
 import { readyDeposits } from "../../../src/logic.ts";
 import { readRawState } from "../../../src/state.ts";
 import { ckbFromUdt } from "../../../src/udt.ts";
@@ -29,14 +30,14 @@ export interface BotTurnContext {
  * statistic nothing can verify, so the cap bounds what a node can make the bot pay and
  * what it can make the match gate refuse.
  */
-export async function readBotState(runtime: Runtime): Promise<State> {
+export async function readBotState(runtime: Runtime): Promise<StateInternals> {
   const { system, account } = await readRawState(
     runtime.client,
     runtime.accountLocks,
     BOT_LOCK_UP,
     runtime.maxFeeRate,
   );
-  return projectState(system, account, [], runtime.accountLocks[0]);
+  return internalsOf(projectState(system, account, [], runtime.accountLocks[0]));
 }
 
 /**
@@ -108,7 +109,7 @@ async function commitBuiltTransaction({
 }
 
 /** Builds the state summary a turn journals as `bot.state.read`. */
-function summarizeBotState(state: State): BotStateSummary {
+function summarizeBotState(state: StateInternals): BotStateSummary {
   const { tip, exchangeRatio, feeRate } = state;
   const pendingCkb = sumCkb(state.pendingWithdrawals);
   return {

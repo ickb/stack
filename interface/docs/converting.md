@@ -2,7 +2,7 @@
 
 ## Dates
 
-The app describes conversions by when funds return: direct deposits and withdrawals have a claim date, orders depend on a bot. One [estimated date](../../sdk/docs/pool_maturity_estimates.md) covers the converting funds of the wallet plus the new request. A position list or completed-history index would add protocol bookkeeping without another action the user needs here.
+The app describes conversions by when funds return: direct deposits and withdrawals have a claim date, orders depend on a bot. One [estimated date](../../sdk/docs/pool_maturity_estimates.md) covers the converting funds of the wallet plus the new request: the latest `readyAt` of the SDK positions and the preview's date. It counts from the device clock, since the SDK keeps the chain's time to itself and its dates are unix ms; a clock that's off moves the label by as much. A position list or completed-history index would add protocol bookkeeping without another action the user needs here.
 
 ## Quotes and order price
 

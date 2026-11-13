@@ -5,8 +5,9 @@ import {
   StubClient,
   headerLike as testHeaderLike,
 } from "@ickb/testkit";
-import type { State } from "../../../../src/conversion/types.ts";
+import type { State, StateInternals } from "../../../../src/conversion/types.ts";
 import { WALLET_LOCK_UP } from "../../../../src/dao.ts";
+import { withInternal } from "../../../../src/internal.ts";
 import { Ratio } from "../../../../src/order/ratio.ts";
 import { ckbFromUdt, ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
 import { headerHash } from "../../../../src/utils/verified_client.ts";
@@ -38,14 +39,17 @@ export function transactionWithOutputs(count: number, lock: ccc.Script): ccc.Tra
   return tx;
 }
 
+/** A test state: its public fields and its internals flat, the internals under the key too. */
+export type TestState = State & StateInternals;
+
 /**
  * A state of an empty account at `baseTip`, one to one, with every field the test names
  * replaced: totals and `hasCollectable` are not derived from the positions, so a test sets
- * the ones it reads.
+ * the ones it reads. It carries itself as its internals, so the build reads the same fields.
  */
-export function state(overrides: Partial<State> = {}): State {
+export function state(overrides: Partial<TestState> = {}): TestState {
   const exchangeRatio = overrides.exchangeRatio ?? ratio;
-  return {
+  const flat: TestState = {
     tip: baseTip,
     feeRate: 1n,
     exchangeRatio,
@@ -67,13 +71,16 @@ export function state(overrides: Partial<State> = {}): State {
     hasCollectable: false,
     ckbNative: 0n,
     ickbNative: 0n,
+    ckbCollectable: 0n,
+    ickbCollectable: 0n,
+    ckbConverting: 0n,
+    ickbConverting: 0n,
     ckbAvailable: 0n,
     ickbAvailable: 0n,
     ckbConvertible: 0n,
     ickbConvertible: 0n,
-    ckbBalance: 0n,
-    ickbBalance: 0n,
-    estimatedMaturity: 0n,
+    positions: [],
     ...overrides,
   };
+  return withInternal(flat, flat);
 }

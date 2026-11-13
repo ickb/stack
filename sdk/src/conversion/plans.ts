@@ -8,7 +8,7 @@ import {
   type ConversionOrderEstimate,
 } from "./estimate.ts";
 import { sumUdt } from "./projection.ts";
-import type { State } from "./types.ts";
+import type { StateInternals } from "./types.ts";
 import {
   fitWithdrawalDeposits,
   ringSurplusDepositFilter,
@@ -50,7 +50,10 @@ const MAX_PLANNED_REQUESTS = (DAO_OUTPUT_LIMIT - 4) / 2;
  * is discounted 10%, and an order costs 0.01% at any size; the cap's CKB value grows with
  * the DAO rate, so the order stays cheaper until the cap is worth 820,000 CKB.
  */
-export function ckbToIckbConversionPlans(state: State, amount: bigint): ConversionPlan[] {
+export function ckbToIckbConversionPlans(
+  state: StateInternals,
+  amount: bigint,
+): ConversionPlan[] {
   const { depositCapacity } = state;
   const depositQuotient = depositCapacity === 0n ? 0n : amount / depositCapacity;
   const maxDeposits = Number(ccc.numMin(depositQuotient, BigInt(MAX_PLANNED_DEPOSITS)));
@@ -72,7 +75,10 @@ export function ckbToIckbConversionPlans(state: State, amount: bigint): Conversi
  * The prefix shape keeps ring classification frozen: a prefix of surplus deposits stays
  * surplus with the same anchors pinned.
  */
-export function ickbToCkbConversionPlans(state: State, amount: bigint): ConversionPlan[] {
+export function ickbToCkbConversionPlans(
+  state: StateInternals,
+  amount: bigint,
+): ConversionPlan[] {
   const { tip, lockUp, poolDeposits } = state;
   const ready = readyDeposits(poolDeposits, tip, lockUp);
   const isSurplus = ringSurplusDepositFilter(poolDeposits, ready);
@@ -100,7 +106,7 @@ export function ickbToCkbConversionPlans(state: State, amount: bigint): Conversi
  * fill. Collections and the bot's own transactions are not conversions and mint none.
  */
 function ckbToIckbConversionPlan(
-  state: State,
+  state: StateInternals,
   amount: bigint,
   depositCount: number,
 ): ConversionPlan | undefined {
@@ -116,14 +122,14 @@ function ckbToIckbConversionPlan(
   return {
     depositCount,
     selectedDeposits: [],
-    // The conversion's own date: what the wallet already has converting is the state's.
+    // The conversion's own date: what the wallet already has converting dates its positions.
     estimatedMaturity: ccc.numMax(state.tip.timestamp, estimate.maturity),
     order: { amounts, estimate },
   };
 }
 
 function ickbToCkbConversionPlan(
-  state: State,
+  state: StateInternals,
   amount: bigint,
   selectedDeposits: DepositCell[],
 ): ConversionPlan | undefined {

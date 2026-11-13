@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { internalsOf } from "../../../src/internal.ts";
 import { readState } from "../../../src/state.ts";
 import { CKB_RESERVE } from "../../src/shared/reserve.ts";
 import { readStimulusState } from "../../src/stimulus/state.ts";
@@ -42,11 +43,13 @@ describe("readStimulusState", () => {
     expect(state.ckbNative).toBe(1500n * CKB);
     // Plain CKB plus the two collectable groups' cells; live groups count only toward the
     // total. One turn draws from what one transaction converts, less the reserve.
-    expect(state.ckbAvailable).toBe(1500n * CKB + fulfilled.ckbValue + refused.ckbValue);
+    expect(state.ckbNative + state.ckbCollectable).toBe(
+      1500n * CKB + fulfilled.ckbValue + refused.ckbValue,
+    );
     expect(state.budgets.ckb).toBe(state.ckbConvertible - CKB_RESERVE);
     expect(state.budgets.ickb).toBe(state.ickbConvertible);
     // The largest first: the refused order still holds its 100 CKB.
-    expect(state.availableOrders).toEqual([refused, fulfilled]);
+    expect(internalsOf(state).availableOrders).toEqual([refused, fulfilled]);
   });
 
   it("clamps the CKB budget at zero", async () => {

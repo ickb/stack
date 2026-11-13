@@ -3,6 +3,7 @@ import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildBaseTransaction } from "../../../src/build.ts";
 import { projectState } from "../../../src/conversion/projection.ts";
+import { internalsOf } from "../../../src/internal.ts";
 import type { OrderGroup } from "../../../src/order/cells.ts";
 import { ICKB_DEPOSIT_CAP, ickbValue } from "../../../src/udt.ts";
 import {
@@ -41,7 +42,7 @@ describe("projectState", () => {
       withdrawalGroups: [],
     };
 
-    const projected = projectState(state(), account, orders, script("11"));
+    const projected = internalsOf(projectState(state(), account, orders, script("11")));
 
     expect(projected.availableOrders).toHaveLength(128);
     expect(projected.pendingOrders).toHaveLength(255);
@@ -51,7 +52,7 @@ describe("projectState", () => {
     // Orders past the cap are pending value, not spendable now.
     expect(projected.ckbAvailable).toBe(11n * 128n);
     expect(projected.ickbAvailable).toBe(13n * 128n);
-    expect(projected.ckbBalance).toBe(11n * 383n);
+
     // Each melted order spends its order cell and its master.
     const tx = buildBaseTransaction(ccc.Transaction.default(), projected);
     expect(tx.inputs).toHaveLength(2 * 128);
@@ -93,15 +94,48 @@ describe("projectState", () => {
 
     // A buy at par fails the bot's whole-fill rule, so it is collected.
     const liquidCkb = nativeCkb + nativeUdt.cellOutput.capacity;
-    expect(projected).toEqual({
+    const ckbConvertible = internalsOf(projected).ckbConvertible;
+    // An app sees these alone; the rest is the SDK's.
+    expect(Object.keys(projected)).toEqual([
+      "exchangeRatio",
+      "ckbNative",
+      "ickbNative",
+      "ckbCollectable",
+      "ickbCollectable",
+      "ckbConverting",
+      "ickbConverting",
+      "ckbConvertible",
+      "ickbConvertible",
+      "hasCollectable",
+      "positions",
+      "poolIckb",
+      "poolCkb",
+      "apyPercent",
+    ]);
+    expect(projected).toMatchObject({
+      exchangeRatio: currentSystem.exchangeRatio,
+      ckbNative: liquidCkb,
+      ickbNative: 7n,
+      ckbCollectable: 41n + 11n + 31n,
+      ickbCollectable: 43n + 37n,
+      ckbConverting: 17n,
+      ickbConverting: 0n,
+      ckbConvertible,
+      // Below every share, the iCKB Max is everything available.
+      ickbConvertible: 7n + 43n + 37n,
+      hasCollectable: true,
+      poolIckb: 0n,
+      poolCkb: 0n,
+      apyPercent: currentSystem.apyPercent,
+    });
+    // The fixture system carries more than a read's: only the internals' own fields count.
+    expect(internalsOf(projected)).toMatchObject({
       tip: currentSystem.tip,
       feeRate: currentSystem.feeRate,
       exchangeRatio: currentSystem.exchangeRatio,
       depositCapacity: currentSystem.depositCapacity,
       orderBook: currentSystem.orderBook,
       poolDeposits: currentSystem.poolDeposits,
-      poolIckb: 0n,
-      poolCkb: 0n,
       apyPercent: currentSystem.apyPercent,
       lockUp: currentSystem.lockUp,
       changeLock: script("11"),
@@ -112,16 +146,10 @@ describe("projectState", () => {
       availableOrders: [matchable],
       pendingOrders: [],
       hasCollectable: true,
-      ckbNative: liquidCkb,
-      ickbNative: 7n,
       ckbAvailable: liquidCkb + 41n + 11n + 31n,
       ickbAvailable: 7n + 43n + 37n,
-      ckbConvertible: projected.ckbConvertible,
-      // Below every share, the iCKB Max is everything available.
+      ckbConvertible,
       ickbConvertible: 7n + 43n + 37n,
-      ckbBalance: liquidCkb + 41n + 11n + 31n + 17n,
-      ickbBalance: 7n + 43n + 37n,
-      estimatedMaturity: 5000n,
     });
   });
 
@@ -182,7 +210,10 @@ describe("projectState", () => {
     );
 
     // Working capital covers it on an empty book: ten minutes from the tip.
-    expect(projected.availableOrders).toEqual([refused]);
-    expect(projected.estimatedMaturity).toBe(1000n + 600_000n);
+    expect(internalsOf(projected).availableOrders).toEqual([refused]);
+    expect(projected.positions.map(({ readyAt }) => readyAt)).toEqual([
+      1000n + 600_000n,
+      1000n,
+    ]);
   });
 });

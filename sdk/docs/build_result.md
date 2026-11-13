@@ -8,19 +8,17 @@ A built conversion carries:
 
 - `tx`: the completed transaction, funded from the cells of its state read. It never looks for more inputs while trying candidates.
 - `plannedFee`: the fee completion priced, the limit the [send](signing_and_broadcast.md) refuses to exceed.
-- `estimatedMaturity`: when this conversion alone is collectable, from the tip: its direct claims plus its order estimate, or the tip for a collection.
+- `estimatedMaturity`: when this conversion alone is collectable, in unix ms from the tip: its direct claims plus its order estimate, or the tip for a collection. What is already converting is dated by the positions.
 - `conversionKind`: `order`, `direct-plus-order`, or `collect-only` for a collection.
 - `orderOccupiedCapacity`: the CKB the minted order and master cells take beyond the amount, which collecting the order returns. Zero for a collection.
 - `conversionFee`: the CKB the minted order gives up, its own amount priced as `quoteConversion` prices `ckbFee`. The direct part pays none, so a direct-plus-order conversion pays less than the quote of its whole amount, which is only the estimate before the build. Zero for a collection.
-- `broadcastBefore`: the deadline to send it by when it requests withdrawals, else undefined.
+  Every field is present on every result: one with nothing to say holds zero.
 
-Every field is present on every result: one with nothing to say holds zero or undefined.
-
-Pass the whole result to `commitTransaction`, so the deadline can't get lost on the way.
+A result that requests withdrawals also carries the deadline to send it by, under the SDK's own key ([public fields and internals](state_read.md#public-fields-and-internals)): no app reads it. Pass the whole result, or a spread copy, to `commitTransaction`, so the deadline can't get lost on the way.
 
 ## Who owns the outputs
 
-Every cell it creates for the user, the conversion outputs plus the change, belongs to `state.changeLock`. That's the recommended lock of the signer, read once with the state: the build and completion take it from there rather than asking the signer again. Max was sized for the cells of that lock, so it still holds. A recommendation that changes between the read and the build can't send the outputs of one transaction to one lock, its change to another.
+Every cell it creates for the user, the conversion outputs plus the change, belongs to the change lock the state keeps. That's the recommended lock of the signer, read once with the state: the build and completion take it from there rather than asking the signer again. Max was sized for the cells of that lock, so it still holds. A recommendation that changes between the read and the build can't send the outputs of one transaction to one lock, its change to another.
 
 The stack assumes every user-owned cell has a [lock whose signature binds the whole transaction](https://github.com/ickb/contracts/blob/master/ICKB-Audit-Report.md#authorization-boundary), as standard sighash wallets do. An output lock doesn't run when the output is created, so it can't protect the recipient of a new output. A raw `ccc.Script` is safe only when its lock gives the same input, output and recipient binding: a delegated-signature or OTX-style integration needs its own check.
 

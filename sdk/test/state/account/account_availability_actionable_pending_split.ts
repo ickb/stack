@@ -10,8 +10,13 @@ import {
   sumCkb,
   sumUdt,
 } from "../../../src/conversion/projection.ts";
-import type { AccountState, State } from "../../../src/conversion/types.ts";
+import type {
+  AccountState,
+  State,
+  StateInternals,
+} from "../../../src/conversion/types.ts";
 import { DAO_HEADER_INDEX_LIMIT } from "../../../src/dao.ts";
+import { internalsOf } from "../../../src/internal.ts";
 import type { OrderGroup } from "../../../src/order/cells.ts";
 import {
   CELL_INPUT_SERIALIZED_SIZE,
@@ -40,8 +45,19 @@ const EMPTY_ACCOUNT: AccountState = {
   withdrawalGroups: [],
 };
 
-function project(account: Partial<AccountState>, orders: OrderGroup[] = []): State {
-  return projectState(state(), { ...EMPTY_ACCOUNT, ...account }, orders, script("11"));
+/** The projection's public fields and its internals, side by side. */
+function project(
+  account: Partial<AccountState>,
+  orders: OrderGroup[] = [],
+): State & StateInternals {
+  const projected = projectState(
+    state(),
+    { ...EMPTY_ACCOUNT, ...account },
+    orders,
+    script("11"),
+  );
+  // The public fields last: the fixture system lends the internals its own.
+  return { ...internalsOf(projected), ...projected };
 }
 
 describe("projectState account values", () => {
@@ -94,11 +110,12 @@ describe("projectState account values", () => {
     expect(projection.ickbNative).toBe(7n);
     expect(projection.ckbAvailable).toBe(liquidCkb + 41n + 11n + 23n);
     expect(projection.ickbAvailable).toBe(7n + 43n + 29n);
+    // What the wallet showed beside its native figures: the available less the native.
+    expect(projection.ckbCollectable).toBe(41n + 11n + 23n);
+    expect(projection.ickbCollectable).toBe(43n + 29n);
     // The withdrawal's iCKB is not the account's: only the pending order's counts.
-    expect(projection.ckbBalance).toBe(
-      projection.ckbAvailable + 17n + pendingOrder.ckbValue,
-    );
-    expect(projection.ickbBalance).toBe(projection.ickbAvailable + pendingOrder.udtValue);
+    expect(projection.ckbConverting).toBe(17n + pendingOrder.ckbValue);
+    expect(projection.ickbConverting).toBe(pendingOrder.udtValue);
   });
 
   it("keeps ready as many matured withdrawals as the deployed script addresses, receipts aside", () => {
@@ -116,7 +133,7 @@ describe("projectState account values", () => {
     expect(projection.readyWithdrawals).toHaveLength(DAO_HEADER_INDEX_LIMIT);
     expect(projection.pendingWithdrawals).toHaveLength(1);
     expect(projection.ckbAvailable).toBe(41n + 11n * BigInt(DAO_HEADER_INDEX_LIMIT));
-    expect(projection.ckbBalance).toBe(41n + 11n * BigInt(matured.length));
+    expect(projection.ckbConverting).toBe(11n);
   });
 
   it("derives native iCKB from xUDT cells and counts their capacity as CKB", () => {
@@ -133,7 +150,8 @@ describe("projectState account values", () => {
     expect(projection.ickbAvailable).toBe(7n);
     expect(projection.ckbNative).toBe(liquidCkb);
     expect(projection.ckbAvailable).toBe(liquidCkb);
-    expect(projection.ckbBalance).toBe(liquidCkb);
+    expect(projection.ckbCollectable).toBe(0n);
+    expect(projection.ckbConverting).toBe(0n);
   });
 
   it("budgets a collectable order whatever its matchability", () => {
@@ -151,8 +169,8 @@ describe("projectState account values", () => {
     expect(projection.pendingOrders).toEqual([]);
     expect(projection.ckbAvailable).toBe(31n);
     expect(projection.ickbAvailable).toBe(37n);
-    expect(projection.ckbBalance).toBe(31n);
-    expect(projection.ickbBalance).toBe(37n);
+    expect(projection.ckbConverting).toBe(0n);
+    expect(projection.ickbConverting).toBe(0n);
   });
 
   it("has something to collect from any of its three sources, and nothing from liquid cells", () => {
@@ -350,8 +368,8 @@ describe("projectState account values", () => {
     });
 
     expect(projection.ckbAvailable).toBe(nativeUdt.cellOutput.capacity + 11n);
-    expect(projection.ckbBalance).toBe(nativeUdt.cellOutput.capacity + 11n + 17n);
+    expect(projection.ckbConverting).toBe(17n);
     expect(projection.ickbAvailable).toBe(7n);
-    expect(projection.ickbBalance).toBe(7n);
+    expect(projection.ickbConverting).toBe(0n);
   });
 });

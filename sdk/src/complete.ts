@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { ICKB_UDT, ickbDepGroup } from "./constants.ts";
-import type { State } from "./conversion/types.ts";
+import type { StateInternals } from "./conversion/types.ts";
 import { exceedsDaoOutputLimit, pushHeaderDep } from "./dao.ts";
 import { addChange, inputBalance, type ProtocolCell } from "./udt.ts";
 import { verifiedClient } from "./utils/verified_client.ts";
@@ -47,7 +47,7 @@ export interface CompletedTransaction {
  */
 export async function completeTransaction(
   txLike: ccc.TransactionLike,
-  { signer, state }: { signer: ccc.Signer; state: State },
+  { signer, state }: { signer: ccc.Signer; state: StateInternals },
 ): Promise<CompleteTransactionResult> {
   const { feeRate, changeLock } = state;
   const tx = ccc.Transaction.from(txLike).clone();
