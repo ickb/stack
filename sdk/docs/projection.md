@@ -30,12 +30,12 @@ One transaction completes at most 256 matured withdrawals. It collects at most 1
 
 `state.positions` lists the account's ongoing conversions, newest first: one per conversion, not one per cell. The parts the account holds (its order, its direct withdrawal requests, its receipts) are grouped by the transaction that created them. A position leaves once all its parts are collected. An app should show what a user did, a conversion, rather than its parts: a wallet listing the parts showed the direct part of one conversion as a separate withdrawal.
 
-- **`amount`:** what the held parts took, in the source unit: an order what its mint offered, a request its deposit's iCKB, a receipt its deposits' whole capacity. Once some parts are collected, the rest is what remains.
-- **`progress`:** from 0 to 1, an estimate. An order by the fill its cell shows: the share of its value, at its own ratio, already on its output side. A direct withdrawal linearly in time from its request to its claim, 0 when the scan saw a request newer than the read. A receipt is done. The parts are weighted by their amount, and a position worth nothing reads 1. An order the bot refuses is collected as it stands, so its progress is the fill it got.
+- **`amount`:** what its transaction took in its direction at the account's locks, in the source unit, summed as the [history](history.md) sums it: an order what its mint offered, a request its deposit's iCKB, a receipt its deposits' whole capacity. `readState` reads that transaction, cache first, so a conversion's amount doesn't drop to its order's once the next transaction collects its receipt.
+- **`progress`:** from 0 to 1, an estimate. An order by the fill its cell shows: the share of its value, at its own ratio, already on its output side. A direct withdrawal linearly in time from its request to its claim, 0 when the scan saw a request newer than the read. A receipt is done, and so is a part already collected. The parts are weighted by their amount, and a position worth nothing reads 1. An order the bot refuses is collectable as it stands, so its progress shows the fill it got rather than 1.
 - **`collectable`:** some part can be collected now; collecting takes those, and the rest stays.
 - **`createdAt`**, **`readyAt`:** the conversion's block time, and when its last part is expected collectable.
 
-Only a transaction built outside the SDK holds parts of both directions. It shows as two positions sharing its hash, since one amount can't mix two units.
+Only a transaction built outside the SDK holds parts of both directions. It shows as two positions sharing its hash, since one amount can't mix two units, and the history skips it.
 
 ## When an order is collected
 

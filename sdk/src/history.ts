@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { ORDER } from "./constants.ts";
-import type { ConversionDirection } from "./conversion/types.ts";
+import type { ConversionDirection, Position } from "./conversion/types.ts";
 import { decodeReceiptData, depositedCkb, isReceipt } from "./logic.ts";
 import { mintOrderOf } from "./order/order.ts";
 import { depositBlockNumberOf, isOwned, isOwner, OwnerCell } from "./owned_owner.ts";
@@ -50,24 +50,66 @@ export async function* readHistory(signer: ccc.Signer): AsyncGenerator<HistoryEn
     ),
   );
   for await (const { txHash, blockNumber } of newestFirst(streams)) {
-    const [response, header] = await Promise.all([
-      cacheFirstTransaction(client, txHash),
+    const [transaction, header] = await Promise.all([
+      indexedTransaction(client, txHash),
       headerByNumber(client, blockNumber),
     ]);
-    if (response === undefined) {
-      throw new Error(`Transaction ${txHash} is indexed but not found`);
-    }
-    const conversion = conversionOf(response.transaction, locks, blockNumber);
-    if (conversion !== undefined) {
-      const { direction, amount, requests } = conversion;
+    const parts = partsAt(transaction, locks);
+    const [direction, ...others] = new Set(parts.map((part) => part.direction));
+    // Nothing made there, or parts of both directions, a dual-ratio order included: no
+    // conversion the SDK builds.
+    if (direction !== undefined && others.length === 0) {
       yield {
         txHash,
         timestamp: header.timestamp,
         direction,
-        amount: amount + (await requestedIckb(client, requests)),
+        amount: await amountOf(client, parts),
       };
     }
   }
+}
+
+/**
+ * The positions at their transactions' whole amounts, summed as the history sums a
+ * conversion, one cached body read each: the parts a transaction made that the account no
+ * longer holds were collected, so they count done, and a position keeps its amount and
+ * progress as its receipts are collected (sdk/docs/projection.md).
+ */
+export async function wholePositions(
+  client: ccc.Client,
+  locks: readonly ccc.Script[],
+  positions: readonly Position[],
+): Promise<Position[]> {
+  return Promise.all(
+    positions.map(async (position) => {
+      const parts = partsAt(await indexedTransaction(client, position.txHash), locks);
+      const amount = await amountOf(
+        client,
+        parts.filter((part) => part.direction === position.direction),
+      );
+      const held = position.amount;
+      // Nothing collected, or a transaction that took nothing: as projected.
+      return amount > held
+        ? {
+            ...position,
+            amount,
+            progress:
+              (position.progress * Number(held) + Number(amount - held)) / Number(amount),
+          }
+        : position;
+    }),
+  );
+}
+
+async function indexedTransaction(
+  client: ccc.Client,
+  txHash: ccc.Hex,
+): Promise<ccc.Transaction> {
+  const response = await cacheFirstTransaction(client, txHash);
+  if (response === undefined) {
+    throw new Error(`Transaction ${txHash} is indexed but not found`);
+  }
+  return response.transaction;
 }
 
 /**
@@ -134,33 +176,36 @@ function isNewer(left: IndexRecord, right: IndexRecord): boolean {
   );
 }
 
-/**
- * The conversion the transaction made at the account's locks, a foreign output never
- * counted: its direction and the amount its receipts and order took, beside the withdrawal
- * requests, whose iCKB needs their deposit headers. None when it made nothing there or
- * parts of both directions, a dual-ratio order included: no conversion the SDK builds.
- */
-function conversionOf(
-  transaction: ccc.Transaction,
-  locks: readonly ccc.Script[],
-  blockNumber: ccc.Num,
-): { direction: ConversionDirection; amount: bigint; requests: ccc.Cell[] } | undefined {
+/** One part a transaction made at the account; a withdrawal request is valued later. */
+interface Part {
+  direction: ConversionDirection;
+  amount: bigint;
+  request?: ccc.Cell;
+}
+
+/** The parts the transaction made at the account's locks, a foreign output never counted. */
+function partsAt(transaction: ccc.Transaction, locks: readonly ccc.Script[]): Part[] {
   const txHash = transaction.hash();
   const outputs = [...transaction.outputCells].map(({ cellOutput, outputData }, index) =>
     ccc.Cell.from({ outPoint: { txHash, index }, cellOutput, outputData }),
   );
-  const parts = outputs
+  return outputs
     .filter((cell) => locks.some((lock) => cell.cellOutput.lock.eq(lock)))
-    .flatMap((cell) => partsOf(cell, outputs, transaction, blockNumber));
-  const [direction, ...others] = new Set(parts.map((part) => part.direction));
-  if (direction === undefined || others.length > 0) {
-    return undefined;
-  }
-  return {
-    direction,
-    amount: parts.reduce((sum, part) => sum + part.amount, 0n),
-    requests: parts.flatMap((part) => part.request ?? []),
-  };
+    .flatMap((cell) => partsOf(cell, outputs, transaction));
+}
+
+/**
+ * The amount the parts took: what the receipts and orders took, and the withdrawal
+ * requests' iCKB, which needs their deposit headers.
+ */
+async function amountOf(client: ccc.Client, parts: readonly Part[]): Promise<bigint> {
+  return (
+    parts.reduce((sum, part) => sum + part.amount, 0n) +
+    (await requestedIckb(
+      client,
+      parts.flatMap((part) => part.request ?? []),
+    ))
+  );
 }
 
 /**
@@ -171,8 +216,7 @@ function partsOf(
   cell: ccc.Cell,
   outputs: readonly ccc.Cell[],
   transaction: ccc.Transaction,
-  blockNumber: ccc.Num,
-): Array<{ direction: ConversionDirection; amount: bigint; request?: ccc.Cell }> {
+): Part[] {
   if (isReceipt(cell)) {
     return [
       {
@@ -187,8 +231,9 @@ function partsOf(
       ? [{ direction: "ickb-to-ckb", amount: 0n, request }]
       : [];
   }
-  // Only a master has a mint naming it, so any other cell finds none.
-  const mint = mintOrderOf(transaction, cell.outPoint, blockNumber);
+  // Only a master has a mint naming it, so any other cell finds none. The block only dates
+  // the order, never its amounts, and a cached body may lack it.
+  const mint = mintOrderOf(transaction, cell.outPoint, 0n);
   if (mint === undefined) {
     return [];
   }

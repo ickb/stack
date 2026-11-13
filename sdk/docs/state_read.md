@@ -4,7 +4,7 @@ What `readState` reads, under which timing rules, plus the pool figures it adds.
 
 ## The call
 
-`readState(signer)` is the one public read. It asks the signer for its locks on every call, the recommended one first, so the next read scans an address the wallet adds. It reads under `WALLET_LOCK_UP`, keeps the recommended lock with the internals, then projects the result ([the projection](projection.md)).
+`readState(signer)` is the one public read. It asks the signer for its locks on every call, the recommended one first, so the next read scans an address the wallet adds. It reads under `WALLET_LOCK_UP`, keeps the recommended lock with the internals, then projects the result ([the projection](projection.md)) and reads each position's transaction for its whole amount ([positions](projection.md#positions)).
 
 Underneath, the internal `readRawState(client, locks, lockUp, maxFeeRate?)` reads the account, the iCKB pool and the order book in one go. The bot calls it directly, with the locks of its own keys, `BOT_LOCK_UP` and its fee cap, then works from the internals alone:
 

@@ -162,12 +162,15 @@ export interface Position {
   /** The conversion's transaction. */
   txHash: ccc.Hex;
   direction: ConversionDirection;
-  /** What the held parts took, in the source unit: CKB in shannons, or iCKB. */
+  /**
+   * What its transaction took in this direction, in the source unit: CKB in shannons, or
+   * iCKB. Parts already collected count too, so it stays put as they are.
+   */
   amount: bigint;
   /**
    * How far it is, from 0 to 1, estimated: an order by the fill its cell shows, a direct
-   * withdrawal linearly in time from its request to its claim, a receipt done; the parts
-   * weighted by their amount.
+   * withdrawal linearly in time from its request to its claim, a receipt or a part already
+   * collected done; the parts weighted by their amount.
    */
   progress: number;
   /** Whether some part can be collected now: collecting takes those, the rest stays. */

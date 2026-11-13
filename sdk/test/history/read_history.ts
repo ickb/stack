@@ -8,7 +8,8 @@ import {
 } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
 import { DAO, ICKB_LOGIC, ORDER, OWNED_OWNER } from "../../src/constants.ts";
-import { readHistory, type HistoryEntry } from "../../src/history.ts";
+import type { Position } from "../../src/conversion/types.ts";
+import { readHistory, wholePositions, type HistoryEntry } from "../../src/history.ts";
 import { encodeReceiptData } from "../../src/logic.ts";
 import { Info } from "../../src/order/info.ts";
 import { Ratio } from "../../src/order/ratio.ts";
@@ -442,5 +443,67 @@ describe("readHistory", () => {
     await expect(all(signer)).rejects.toThrow(
       `Transaction ${lost.hash()} is indexed but not found`,
     );
+  });
+});
+
+describe("wholePositions", () => {
+  it("keeps a conversion's amount and progress once its receipt is collected", async () => {
+    const tx = conversion(USER, "aa");
+    const { signer } = history(new Map(), [tx]);
+    const receipt = ccc.fixedPointFrom(2 * 1082);
+    const position = (amount: bigint, progress: number): Position => ({
+      txHash: tx.hash(),
+      direction: "ckb-to-ickb",
+      amount,
+      progress,
+      collectable: true,
+      createdAt: 5000n,
+      readyAt: 5000n,
+    });
+    // Before: the receipt held, done, beside the order a quarter filled.
+    const before = position(receipt + ORDER_CKB, 0.9);
+    // After the next transaction collected the receipt: only the order is held.
+    const after = position(ORDER_CKB, 0.25);
+
+    const [whole, collected] = await wholePositions(
+      signer.client,
+      [USER, SECOND],
+      [before, after],
+    );
+
+    expect(whole).toBe(before);
+    expect(collected).toEqual({
+      ...after,
+      amount: receipt + ORDER_CKB,
+      progress:
+        (0.25 * Number(ORDER_CKB) + Number(receipt)) / Number(receipt + ORDER_CKB),
+    });
+  });
+
+  it("sums only the position's direction and the account's outputs", async () => {
+    // A receipt and an iCKB-to-CKB order with a request: its two positions share a hash.
+    const tx = conversion(USER, "ab", {
+      requests: [DEPOSIT_AMOUNT],
+      order: "ickb-to-ckb",
+    });
+    const { signer } = history(new Map(), [tx]);
+    const sell: Position = {
+      txHash: tx.hash(),
+      direction: "ickb-to-ckb",
+      amount: ORDER_ICKB,
+      progress: 0,
+      collectable: false,
+      createdAt: 5000n,
+      readyAt: 9000n,
+    };
+
+    await expect(wholePositions(signer.client, [USER], [sell])).resolves.toEqual([
+      // The request was collected; the foreign receipt and the account's are not its own.
+      {
+        ...sell,
+        amount: DEPOSIT_AMOUNT + ORDER_ICKB,
+        progress: Number(DEPOSIT_AMOUNT) / Number(DEPOSIT_AMOUNT + ORDER_ICKB),
+      },
+    ]);
   });
 });

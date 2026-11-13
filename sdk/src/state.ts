@@ -2,6 +2,7 @@ import type { ccc } from "@ckb-ccc/core";
 import { projectState } from "./conversion/projection.ts";
 import type { AccountState, State, SystemState } from "./conversion/types.ts";
 import { assertFresh, tipMaxAgeMs, WALLET_LOCK_UP, type LockUpPolicy } from "./dao.ts";
+import { wholePositions } from "./history.ts";
 import { findDeposits, receiptsFrom } from "./logic.ts";
 import type { OrderGroup } from "./order/cells.ts";
 import { findOrders } from "./order/order.ts";
@@ -32,7 +33,13 @@ export async function readState(signer: ccc.Signer): Promise<State> {
     locks,
     WALLET_LOCK_UP,
   );
-  return projectState(system, account, userOrders, locks[0]);
+  const state = projectState(system, account, userOrders, locks[0]);
+  state.positions = await wholePositions(
+    verifiedClient(signer.client),
+    locks,
+    state.positions,
+  );
+  return state;
 }
 
 /**
