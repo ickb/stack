@@ -62,8 +62,10 @@ export default function Form({
     <div className="grid w-full min-w-0 grid-cols-3 grid-rows-[1.75rem_3rem_2.75rem_minmax(3.5rem,auto)_1.75rem] items-center justify-items-center gap-y-1.5 overflow-hidden leading-relaxed font-bold tracking-wider uppercase sm:gap-y-2">
       {availableDisplay(a)}
       {/* The name stays centred in its column; its control, "max", or "faucet" under CKB
-          on testnet while there is no CKB to convert, sits just under it. */}
-      <span className="relative text-2xl text-ickb-text normal-case">
+          on testnet while there is no CKB to convert, sits just under it. From sm the name
+          and both balances share a baseline: centred, the small figures sat 3px above the
+          name's. A phone stacks figure over word, so it keeps them centred. */}
+      <span className="relative text-2xl text-ickb-text normal-case sm:self-baseline">
         {a.name}
         {a.name === "CKB" && (a.max ?? 0n) === 0n
           ? faucetLink(chain)
@@ -133,7 +135,7 @@ export default function Form({
         {quoteLine}
       </span>
       {availableDisplay(b)}
-      <span className="relative text-2xl whitespace-nowrap text-ickb-text normal-case">
+      <span className="relative text-2xl whitespace-nowrap text-ickb-text normal-case sm:self-baseline">
         {b.name}
         {b.name === "CKB" ? faucetLink(chain) : undefined}
       </span>
@@ -149,7 +151,7 @@ function availableDisplay({ name, balance }: AssetDisplay): JSX.Element {
 
   return (
     <span
-      className="whitespace-nowrap text-ickb-text"
+      className="whitespace-nowrap text-ickb-text sm:self-baseline"
       aria-label={`${name} in wallet: ${ccc.fixedPointToString(balance.available)}`}
     >
       {display(balance.available, "in wallet", false)}
@@ -215,7 +217,7 @@ function lockedBalanceDisplay({ name, balance }: AssetDisplay): JSX.Element {
 
   return (
     <span
-      className="whitespace-nowrap text-ickb-muted"
+      className="whitespace-nowrap text-ickb-muted sm:self-baseline"
       aria-label={`${name} ${balance.status}: ${ccc.fixedPointToString(balance.locked)}`}
     >
       {display(
