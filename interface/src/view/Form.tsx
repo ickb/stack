@@ -203,7 +203,7 @@ function maxButton(
       }}
       aria-label={`Use maximum ${asset.name}: ${ccc.fixedPointToString(max)}`}
     >
-      max
+      MAX
     </button>
   );
 }
