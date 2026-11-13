@@ -91,15 +91,19 @@ async function buildCollectOnlyConversion(
   if (!done.ok) {
     return buildFailure(done);
   }
-  // A collection requests no withdrawal, so it carries no send deadline.
-  return {
-    ...done,
-    // A collection takes only what is ready: it is done at the tip.
-    estimatedMaturity: state.tip.timestamp,
-    conversionKind: "collect-only",
-    orderOccupiedCapacity: 0n,
-    conversionFee: 0n,
-  };
+  return withInternal(
+    {
+      ...done,
+      // A collection takes only what is ready: it is done at the tip.
+      estimatedMaturity: state.tip.timestamp,
+      conversionKind: "collect-only" as const,
+      orderOccupiedCapacity: 0n,
+      conversionFee: 0n,
+    },
+    // A collection requests no withdrawal, so it carries no send deadline.
+    // Stryker disable next-line ObjectLiteral: an empty object reads as the same absent deadline; the type wants the field spelled out.
+    { broadcastBefore: undefined },
+  );
 }
 
 /**

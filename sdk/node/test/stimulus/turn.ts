@@ -293,6 +293,8 @@ describe("runStimulusTurn", () => {
     });
     // The send refuses a fee above the one completion planned, the one journaled.
     expect(commitMock.mock.calls[0]?.[1].plannedFee).toBe(PLANNED_FEE);
+    // An order requests no withdrawal; the send still finds the key, or it would throw.
+    expect(broadcastBeforeOf(commitMock.mock.calls[0]?.[1] ?? {})).toBeUndefined();
     expect(log).not.toHaveProperty("skip");
     const sent = sentTx();
     // The base carries the fulfilled order's two melt inputs before the mint.

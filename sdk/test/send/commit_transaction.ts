@@ -28,10 +28,7 @@ describe("commitTransaction steps", () => {
   it("broadcasts once, then reads the status until it commits", async () => {
     const { signer, signed, node, request, send, mark } = commitFixture();
     node.status = "pending";
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
 
     await expect(first(steps)).resolves.toEqual(SENT);
     await expect(after(steps)).resolves.toEqual(PENDING);
@@ -49,10 +46,7 @@ describe("commitTransaction steps", () => {
 
   it("reads 10 s after the previous step, holding no timer between steps", async () => {
     const { signer, request } = commitFixture();
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
     await first(steps);
     expect(vi.getTimerCount()).toBe(0);
 
@@ -75,10 +69,7 @@ describe("commitTransaction steps", () => {
 
   it("waits at most the interval when the wall clock steps back between steps", async () => {
     const { signer, request } = commitFixture();
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
     await first(steps);
 
     vi.setSystemTime(Date.now() - 3_600_000);
@@ -91,10 +82,7 @@ describe("commitTransaction steps", () => {
 
   it("starts nothing before the first step and stops on the caller's break", async () => {
     const { signer, signed, request, send, prepareTransaction } = commitFixture();
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
     await vi.advanceTimersByTimeAsync(STEP_MS);
     expect(prepareTransaction).not.toHaveBeenCalled();
 
@@ -120,10 +108,7 @@ describe("commitTransaction steps", () => {
       const { signer, node } = commitFixture();
       node.status = "rejected";
       node.reason = reason;
-      const steps = commitTransaction(signer, {
-        tx: ccc.Transaction.default(),
-        plannedFee: 0n,
-      });
+      const steps = commitTransaction(signer, built());
       await first(steps);
 
       await expect(after(steps)).resolves.toEqual({
@@ -139,10 +124,7 @@ describe("commitTransaction steps", () => {
   it("reports a failed or unreadable status read as pending, and reads again", async () => {
     const { signer, node, request } = commitFixture();
     node.status = "pending";
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
     await first(steps);
 
     request.mockRejectedValueOnce(LOST);
@@ -173,10 +155,7 @@ describe("commitTransaction steps", () => {
 describe("commitTransaction status record", () => {
   it("reads a malformed record as no status, and a reason that isn't a string as none", async () => {
     const { signer, request } = commitFixture();
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
     await first(steps);
 
     for (const result of [
@@ -209,10 +188,7 @@ describe("commitTransaction broadcast", () => {
     const { signer, send } = commitFixture();
     const again = new TypeError("socket hang up");
     send.mockRejectedValueOnce(LOST).mockRejectedValueOnce(again);
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
 
     await expect(first(steps)).resolves.toEqual({ ...SENT, cause: LOST });
     await expect(after(steps)).resolves.toEqual({ ...PENDING, cause: again });
@@ -225,10 +201,7 @@ describe("commitTransaction broadcast", () => {
   it("takes a duplicate naming this transaction as acknowledged", async () => {
     const { signer, signed, send } = commitFixture();
     send.mockRejectedValueOnce(duplicatedTransaction(TX_HASH));
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
 
     await expect(first(steps)).resolves.toEqual(SENT);
     await expect(after(steps)).resolves.toEqual(PENDING);
@@ -241,10 +214,7 @@ describe("commitTransaction broadcast", () => {
       const { signer, signed, send } = commitFixture();
       const refusal = new ccc.ErrorClientBase({ code, message: "refused", data: "" });
       send.mockRejectedValueOnce(refusal);
-      const steps = commitTransaction(signer, {
-        tx: ccc.Transaction.default(),
-        plannedFee: 0n,
-      });
+      const steps = commitTransaction(signer, built());
 
       await expect(first(steps)).resolves.toEqual({ ...SENT, cause: refusal });
       await expect(after(steps)).resolves.toEqual({
@@ -278,10 +248,7 @@ describe("commitTransaction broadcast", () => {
     async ({ failure }) => {
       const { signer, send } = commitFixture();
       send.mockRejectedValueOnce(failure);
-      const steps = commitTransaction(signer, {
-        tx: ccc.Transaction.default(),
-        plannedFee: 0n,
-      });
+      const steps = commitTransaction(signer, built());
 
       await expect(first(steps)).resolves.toMatchObject({ status: "sent" });
       await expect(after(steps)).resolves.toEqual(PENDING);
@@ -295,10 +262,7 @@ describe("commitTransaction broadcast", () => {
       new ccc.ErrorClientBase({ code: -1111, message: "", data: "" }),
     );
     node.status = "pending";
-    const steps = commitTransaction(signer, {
-      tx: ccc.Transaction.default(),
-      plannedFee: 0n,
-    });
+    const steps = commitTransaction(signer, built());
     await first(steps);
 
     await expect(after(steps)).resolves.toEqual(PENDING);
@@ -311,13 +275,7 @@ describe("commitTransaction broadcast", () => {
 describe("commitTransaction broadcast deadline", () => {
   it("ends expired, sending nothing, once the tip reached the deadline", async () => {
     const { signer, send } = commitFixture();
-    const steps = commitTransaction(
-      signer,
-      withInternal(
-        { tx: ccc.Transaction.default(), plannedFee: 0n },
-        { broadcastBefore: REACHED },
-      ),
-    );
+    const steps = commitTransaction(signer, built(REACHED));
 
     await expect(first(steps)).resolves.toEqual({
       ok: false,
@@ -331,13 +289,7 @@ describe("commitTransaction broadcast deadline", () => {
   it("sends again before the deadline and abandons it once the tip reaches it", async () => {
     const { signer, node, send } = commitFixture();
     send.mockRejectedValue(LOST);
-    const steps = commitTransaction(
-      signer,
-      withInternal(
-        { tx: ccc.Transaction.default(), plannedFee: 0n },
-        { broadcastBefore: BEFORE },
-      ),
-    );
+    const steps = commitTransaction(signer, built(BEFORE));
     await first(steps);
 
     await expect(after(steps)).resolves.toEqual({ ...PENDING, cause: LOST });
@@ -356,13 +308,7 @@ describe("commitTransaction broadcast deadline", () => {
     const { signer, signed, node, send } = commitFixture();
     send.mockRejectedValueOnce(LOST);
     const stale = { ...BEFORE, tipMaxAgeMs: STEP_MS - 1 };
-    const steps = commitTransaction(
-      signer,
-      withInternal(
-        { tx: ccc.Transaction.default(), plannedFee: 0n },
-        { broadcastBefore: stale },
-      ),
-    );
+    const steps = commitTransaction(signer, built(stale));
     await first(steps);
 
     const { cause } = await after(steps);
@@ -383,10 +329,7 @@ describe("commitTransaction signing", () => {
     ] as const) {
       const { signer, send, signOnlyTransaction } = commitFixture();
       signOnlyTransaction.mockRejectedValueOnce(refusal);
-      const steps = commitTransaction(signer, {
-        tx: ccc.Transaction.default(),
-        plannedFee: 0n,
-      });
+      const steps = commitTransaction(signer, built());
 
       const step = await first(steps);
       expect(step).toEqual({
@@ -401,19 +344,46 @@ describe("commitTransaction signing", () => {
     }
   });
 
+  it("throws before the wallet prompt on a result the build didn't return", async () => {
+    const { signer, prepareTransaction, signOnlyTransaction } = commitFixture();
+
+    await expect(
+      first(commitTransaction(signer, { tx: ccc.Transaction.default(), plannedFee: 0n })),
+    ).rejects.toThrow("build result missing");
+    expect(prepareTransaction).not.toHaveBeenCalled();
+    expect(signOnlyTransaction).not.toHaveBeenCalled();
+  });
+
+  it("commits a spread copy of a build result", async () => {
+    const { signer } = commitFixture();
+    const spread = { ...built(), action: "kept by the app" };
+
+    await expect(first(commitTransaction(signer, spread))).resolves.toEqual(SENT);
+  });
+
   it("throws before the wallet prompt on a client that isn't JSON-RPC", async () => {
     const { signer, prepareTransaction, signOnlyTransaction } = commitFixture();
     Reflect.deleteProperty(signer.client, "requestor");
 
-    await expect(
-      first(commitTransaction(signer, { tx: ccc.Transaction.default(), plannedFee: 0n })),
-    ).rejects.toThrow("The SDK needs a JSON-RPC client");
+    await expect(first(commitTransaction(signer, built()))).rejects.toThrow(
+      "The SDK needs a JSON-RPC client",
+    );
     expect(prepareTransaction).not.toHaveBeenCalled();
     expect(signOnlyTransaction).not.toHaveBeenCalled();
   });
 });
 
 type Steps = AsyncGenerator<CommitStep, void, undefined>;
+
+/** An empty transaction as the build returns it, with its send deadline if any. */
+function built(
+  broadcastBefore?: BroadcastDeadline,
+): Parameters<typeof commitTransaction>[1] {
+  return withInternal(
+    { tx: ccc.Transaction.default(), plannedFee: 0n },
+    { broadcastBefore },
+  );
+}
 
 /** The first step, which no wait precedes. */
 async function first(steps: Steps): Promise<CommitStep> {

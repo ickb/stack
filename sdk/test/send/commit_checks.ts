@@ -573,10 +573,8 @@ describe("commitTransaction broadcast deadline", () => {
     await expect(
       firstStep(
         signer,
-        withInternal(
-          { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
-          { broadcastBefore: deadline(TIP_EPOCH.add([0n, 1n, 2n])) },
-        ),
+        { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
+        deadline(TIP_EPOCH.add([0n, 1n, 2n])),
       ),
     ).resolves.toEqual(SENT);
     await expect(
@@ -591,10 +589,8 @@ describe("commitTransaction broadcast deadline", () => {
     await expect(
       firstStep(
         signer,
-        withInternal(
-          { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
-          { broadcastBefore: { epoch: TIP_EPOCH.add([0n, 1n, 2n]), tipMaxAgeMs: 1 } },
-        ),
+        { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
+        { epoch: TIP_EPOCH.add([0n, 1n, 2n]), tipMaxAgeMs: 1 },
       ),
     ).rejects.toThrow("ms old");
     expect(send).not.toHaveBeenCalled();
@@ -605,8 +601,11 @@ describe("commitTransaction broadcast deadline", () => {
 async function firstStep(
   signer: ccc.Signer,
   built: Parameters<typeof commitTransaction>[1],
+  broadcastBefore?: BroadcastDeadline,
 ): Promise<CommitStep | undefined> {
-  return (await commitTransaction(signer, built).next()).value ?? undefined;
+  // Carried as the build carries it, so the send finds the key.
+  const result = withInternal(built, { broadcastBefore });
+  return (await commitTransaction(signer, result).next()).value ?? undefined;
 }
 
 function duplicatedTransaction(txHash: ccc.Hex): ccc.ErrorClientDuplicatedTransaction {

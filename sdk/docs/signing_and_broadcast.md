@@ -1,6 +1,6 @@
 # Signing and Broadcast
 
-`commitTransaction(signer, { tx, plannedFee })` signs locally, checks the result, sends it, then watches it to its outcome, one step per `next()` ([confirmation](confirmation.md)). It takes the build result whole, as `buildConversionTransaction` returns it or a spread copy, so passing it on can't drop the deadline the result carries under the SDK's own key. A hand-built `{ tx, plannedFee }` has none.
+`commitTransaction(signer, { tx, plannedFee })` signs locally, checks the result, sends it, then watches it to its outcome, one step per `next()` ([confirmation](confirmation.md)). It takes the build result whole, as `buildConversionTransaction` returns it or a spread copy, so passing it on can't drop the deadline the result carries under the SDK's own key. One without that key, such as a hand-built `{ tx, plannedFee }`, throws "build result missing" before the signer is asked: sent without it, a result that requests withdrawals would skip its deadline check unseen.
 
 Nothing is sent unless every check below passes. Before the send a commit can end in one of two steps a caller has its own next step for, `not-signed` or `expired`; otherwise its first step is `sent`. A failed check throws: it's a defect, a node or signer answer that can't be trusted. The status reads need a JSON-RPC client, so a client without one throws before the wallet asks.
 

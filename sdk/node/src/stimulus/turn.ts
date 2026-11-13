@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/core";
 import { buildBaseTransaction, buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction, type CompletionFailure } from "../../../src/complete.ts";
 import type { ConversionKind } from "../../../src/conversion/types.ts";
-import { internalsOf } from "../../../src/internal.ts";
+import { internalsOf, withInternal } from "../../../src/internal.ts";
 import { quoteOrder } from "../../../src/order/conversion.ts";
 import { mint } from "../../../src/order/order.ts";
 import { commitTransaction } from "../../../src/send/commit_transaction.ts";
@@ -68,7 +68,7 @@ export interface StimulusLog {
 }
 
 type Built =
-  // A conversion's carries its build's send deadline, as the build result does.
+  // Each carries its send deadline under the SDK's key, as the build result does.
   { tx: ccc.Transaction; plannedFee: bigint; action: Action } | { skip: Skip };
 
 /** Runs one turn, writes its log line, and leaves the exit code set. */
@@ -159,12 +159,16 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
   if (!done.ok) {
     return { skip: { reason: "unfundable", failure: done } };
   }
-  return {
-    tx: done.tx,
-    plannedFee: done.plannedFee,
+  return withInternal(
+    {
+      tx: done.tx,
+      plannedFee: done.plannedFee,
+      action: { order: { outputs: [orderOutput, orderOutput + 1] } },
+    },
     // An order requests no withdrawal, so it carries no send deadline.
-    action: { order: { outputs: [orderOutput, orderOutput + 1] } },
-  };
+    // Stryker disable next-line ObjectLiteral: an empty object reads as the same absent deadline; the type wants the field spelled out.
+    { broadcastBefore: undefined },
+  );
 }
 
 async function buildConversion(

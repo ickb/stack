@@ -37,9 +37,11 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  * priced. That fee is measured from verified values, a phase-2 DAO input proven in its
  * request block with `get_transaction_proof`, and the status is read with raw
  * `get_transaction`, so the client must be JSON-RPC; another client throws before the
- * signer is asked. A build result that requests withdrawals carries the deadline they must
- * be broadcast before, out of an app's sight, and the commit ends `expired` once a fresh
- * tip reaches it: pass the whole result, or a spread copy, to keep it. Until the broadcast, only the signature is caught: preparing
+ * signer is asked. A build result carries, out of an app's sight, the deadline its
+ * withdrawal requests must be broadcast before, if any, and the commit ends `expired` once a
+ * fresh tip reaches it. So pass the whole result, or a spread copy: one without that key,
+ * such as a hand-built `{ tx, plannedFee }`, throws "build result missing" before the
+ * signer is asked. Until the broadcast, only the signature is caught: preparing
  * the transaction reads nodes and services, and it and every check throw as defects.
  * After the broadcast nothing throws, since the outcome exists on chain: a failed read
  * is a `pending` step with its `cause`, retried at the next step.

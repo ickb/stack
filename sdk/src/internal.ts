@@ -37,8 +37,15 @@ export function internalsOf(state: State): StateInternals {
   return internals;
 }
 
-/** The send deadline a build result carries; none on a result made outside the build. */
+/**
+ * The send deadline a build result carries. A result made outside the build has none to
+ * check, so it is a defect, as a state without its internals is.
+ */
 export function broadcastBeforeOf(built: object): BuildInternals["broadcastBefore"] {
   // eslint-disable-next-line no-restricted-syntax -- only withInternal sets the key, which no module outside the SDK can name.
-  return (built as { [INTERNAL]?: BuildInternals })[INTERNAL]?.broadcastBefore;
+  const internals = (built as { [INTERNAL]?: BuildInternals })[INTERNAL];
+  if (internals === undefined) {
+    throw new Error("build result missing");
+  }
+  return internals.broadcastBefore;
 }

@@ -3,6 +3,7 @@ import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction } from "../../../src/complete.ts";
+import { broadcastBeforeOf } from "../../../src/internal.ts";
 import { baseTip, state } from "../../transaction/base/support/sdk_core_support.ts";
 import {
   spentOutPoints,
@@ -135,6 +136,8 @@ describe("buildConversionTransaction", () => {
       // A collection mints no order, so it pays no conversion fee.
       conversionFee: 0n,
     });
+    // A collection requests no withdrawal; the send still finds the key, or it would throw.
+    expect(broadcastBeforeOf(result)).toBeUndefined();
     if (!result.ok) {
       throw new Error("Expected a collection");
     }
