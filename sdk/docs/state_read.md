@@ -25,7 +25,9 @@ Rejected:
 - **`Symbol.for`:** the global registry hands the key to any code, so a hand-made state, or one from another SDK copy with internals of another shape, would pass the check.
 - **The key in the public type:** API Extractor would then require exporting the internals' type, the surface this keeps out.
 
-The tradeoff: only an own enumerable symbol field survives, so a spread copy keeps it but a copy built from string keys drops it: JSON, `structuredClone`, a worker message, and TanStack Query's structural sharing, which rebuilds a refetched plain object from its string keys (5.107.1). Build from the object `readState` returned, or a spread of it: the interface's preview closes over the read itself.
+The tradeoff: only an own enumerable symbol field survives, so a spread copy keeps it but a copy built from string keys drops it: JSON, `structuredClone`, a worker message. A state must reach the build as `readState` returned it, or a spread of it, never deep-copied.
+
+TanStack Query's structural sharing rebuilds a refetched plain object from its string keys (5.107.1), so a state also carries an own enumerable `Symbol.toStringTag`, `"ickb.State"`: such a library then sees no plain object and keeps it whole, and a spread still copies both symbol fields.
 
 ## Lock-up presets
 

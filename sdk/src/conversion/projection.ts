@@ -164,6 +164,10 @@ export function projectState(
       poolIckb: sumUdt(system.poolDeposits),
       poolCkb: sumCkb(system.poolDeposits),
       apyPercent: system.apyPercent,
+      // Not a plain object to libraries that rebuild one from its string keys, such as
+      // TanStack Query's structural sharing, which would drop the internals; a spread
+      // copies it (sdk/docs/state_read.md).
+      [Symbol.toStringTag]: "ickb.State",
     },
     internals,
   );

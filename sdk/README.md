@@ -131,7 +131,7 @@ function unhandled(outcome: never): never {
 }
 ```
 
-Every call takes what it reads from first, the signer then the state. Every outcome an app should handle comes back as a value with its `reason`, so one exhaustive `switch` is the whole error handling:
+Every call takes what it reads from first, the signer then the state. Pass the state as `readState` returned it, or a spread of it: a deep copy, such as JSON or `structuredClone`, loses what the build needs ([reading the state](docs/state_read.md#public-fields-and-internals)). Every outcome an app should handle comes back as a value with its `reason`, so one exhaustive `switch` is the whole error handling:
 
 - **quote:** `unrepresentable`, an amount no order can express (zero included).
 - **build:** `insufficient-ckb`, `insufficient-ickb`, `insufficient-capacity`, or `amount-too-small` with the `minimum` that works.
