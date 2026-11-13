@@ -22,7 +22,7 @@ export interface Ratio extends ExchangeRatio {
   /** Creates a copy of this ratio. */
   clone(): Ratio;
   /** Compares effective CKB-to-UDT prices, returning their numeric ordering. */
-  compare(other: Ratio): number;
+  compare(other: ExchangeRatio): number;
   /** Returns whether another value has the same scales. */
   eq(other: ExchangeRatio): boolean;
   /** Returns the CKB hash of the serialized ratio. */
@@ -101,7 +101,7 @@ const RatioImplementation = class Ratio extends RatioBase {
   }
 
   /** Compares two populated ratios by effective CKB-to-UDT price. */
-  public compare(other: Ratio): number {
+  public compare(other: ExchangeRatio): number {
     return compareBigInt(this.ckbScale * other.udtScale, other.ckbScale * this.udtScale);
   }
 };

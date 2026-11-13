@@ -145,7 +145,7 @@ export function ickbAccountingRatio(header: ccc.ClientBlockHeader): ExchangeRati
  * @remarks Includes the standard deposit's 82 CKB occupied capacity spread
  * over the 100,000 iCKB reference amount.
  */
-export function exchangeRatioAt(header: ccc.ClientBlockHeader): Ratio {
+export function exchangeRatioAt(header: ccc.ClientBlockHeader): ExchangeRatio {
   return Ratio.from({
     ckbScale: AR_0,
     udtScale: header.dao.ar + depositCapacityDelta,

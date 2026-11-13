@@ -5,11 +5,15 @@ import { assertFresh, tipMaxAgeMs, WALLET_LOCK_UP, type LockUpPolicy } from "./d
 import { findDeposits, receiptsFrom } from "./logic.ts";
 import type { OrderGroup } from "./order/cells.ts";
 import { findOrders } from "./order/order.ts";
-import type { Ratio } from "./order/ratio.ts";
 import { withdrawalGroupsFrom } from "./owned_owner.ts";
 import { ckbFromUdt, exchangeRatioAt, ICKB_DEPOSIT_CAP, isUdt } from "./udt.ts";
 import { signerAccountLocks } from "./utils/signer.ts";
-import { findCells, isPlainCapacityCell, unique } from "./utils/utils.ts";
+import {
+  findCells,
+  isPlainCapacityCell,
+  unique,
+  type ExchangeRatio,
+} from "./utils/utils.ts";
 import { verifiedClient } from "./utils/verified_client.ts";
 
 /**
@@ -144,11 +148,11 @@ async function readLockCells(
 }
 
 /** An order the market can fill at a gain: priced past the DAO ratio on its matchable side. */
-function isPastPar(group: OrderGroup, exchangeRatio: Ratio): boolean {
+function isPastPar(group: OrderGroup, exchangeRatio: ExchangeRatio): boolean {
   const { order } = group;
   const { info } = order.data;
   return (
     (order.isCkb2UdtMatchable() && info.ckbToUdt.compare(exchangeRatio) < 0) ||
-    (order.isUdt2CkbMatchable() && exchangeRatio.compare(info.udtToCkb) < 0)
+    (order.isUdt2CkbMatchable() && info.udtToCkb.compare(exchangeRatio) > 0)
   );
 }
