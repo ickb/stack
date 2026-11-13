@@ -167,7 +167,7 @@ export async function positionsAndHistory(signer: ccc.Signer): Promise<void> {
 }
 ```
 
-Dates are unix ms. A position marked `collectable` has a part the next transaction collects, an amount of zero included.
+Dates are unix ms. A position marked `collectable` has a part that can be collected now, an amount of zero included; what one transaction can't take, a later one does.
 
 ## Good to know
 
