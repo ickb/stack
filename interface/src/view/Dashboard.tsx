@@ -32,7 +32,7 @@ function AddressLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="max-w-full min-w-0 overflow-hidden rounded text-center text-ellipsis whitespace-nowrap text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action"
+      className="max-w-full min-w-0 overflow-hidden rounded text-center font-medium text-ellipsis whitespace-nowrap text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action"
       title={address}
     >
       {/* U+FE0E asks for the arrow's text glyph: without it Linux fell back to a colour emoji tile. */}
