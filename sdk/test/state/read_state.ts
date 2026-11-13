@@ -1,9 +1,11 @@
 import { ccc } from "@ckb-ccc/core";
 import type { cccA } from "@ckb-ccc/core/advanced";
-import { script, type StubCell } from "@ickb/testkit";
+import { committedTransactionResponse, script, type StubCell } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
+import { DAO, OWNED_OWNER } from "../../src/constants.ts";
 import { WALLET_LOCK_UP } from "../../src/dao.ts";
 import { internalsOf } from "../../src/internal.ts";
+import { encodeOwnerData } from "../../src/owned_owner.ts";
 import { readState } from "../../src/state.ts";
 import { signerAccountLocks } from "../../src/utils/signer.ts";
 import { hash, headerLike } from "../transaction/base/support/sdk_core_support.ts";
@@ -81,6 +83,58 @@ describe("readState", () => {
       second,
       added,
     ]);
+  });
+});
+
+describe("readState, a withdrawal request held", () => {
+  it("reads the request's deposit header once, for the account and its position", async () => {
+    const lock = script("11");
+    // The request, from a deposit in block 3, and its owner marker, outputs of one body.
+    const marker = { capacity: ccc.fixedPointFrom(61), lock, type: OWNED_OWNER };
+    const markerData = encodeOwnerData({ ownedDistance: -1n });
+    const tx = ccc.Transaction.from({
+      outputs: [
+        { capacity: ccc.fixedPointFrom(100082), lock: OWNED_OWNER, type: DAO },
+        marker,
+      ],
+      outputsData: [ccc.mol.Uint64LE.encode(3n), markerData],
+    });
+    const owner = ccc.Cell.from({
+      outPoint: { txHash: tx.hash(), index: 1n },
+      cellOutput: marker,
+      outputData: markerData,
+    });
+    const reads: bigint[] = [];
+    const anchored = anchoredAt(
+      headerLike(10n, { timestamp: BigInt(Date.now()) }),
+      new Map([3n, 4n].map((number) => [number, headerLike(number)])),
+    );
+    const client = new FeeRateStubClient({
+      ...anchored,
+      getHeaderByNumber: async (number): ReturnType<ccc.Client["getHeaderByNumber"]> => {
+        reads.push(ccc.numFrom(number));
+        return anchored.getHeaderByNumber?.(number);
+      },
+      cells: ({ script: key }: cccA.JsonRpcIndexerSearchKey): readonly StubCell[] =>
+        ccc.Script.from({
+          codeHash: key.code_hash,
+          hashType: key.hash_type,
+          args: key.args,
+        }).eq(lock)
+          ? [{ cell: owner, blockNumber: 4n }]
+          : [],
+      getTransaction: async (txHash): ReturnType<ccc.Client["getTransaction"]> => {
+        await Promise.resolve();
+        return ccc.hexFrom(txHash) === tx.hash()
+          ? committedTransactionResponse(tx)
+          : undefined;
+      },
+    });
+
+    const state = await readState(new AddressStubSigner(client, lock, []));
+
+    expect(state.positions).toHaveLength(1);
+    expect(reads.filter((number) => number === 3n)).toHaveLength(1);
   });
 });
 

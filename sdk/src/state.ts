@@ -28,17 +28,14 @@ import { verifiedClient } from "./utils/verified_client.ts";
  */
 export async function readState(signer: ccc.Signer): Promise<State> {
   const locks = await signerAccountLocks(signer);
+  const client = verifiedClient(signer.client);
   const { system, userOrders, account } = await readRawState(
-    signer.client,
+    client,
     locks,
     WALLET_LOCK_UP,
   );
   const state = projectState(system, account, userOrders, locks[0]);
-  state.positions = await wholePositions(
-    verifiedClient(signer.client),
-    locks,
-    state.positions,
-  );
+  state.positions = await wholePositions(client, locks, state.positions);
   return state;
 }
 
@@ -48,9 +45,10 @@ export async function readState(signer: ccc.Signer): Promise<State> {
  * positive fee rate cap that replaces CCC's ceiling.
  *
  * @remarks Every read goes through `verifiedClient` and the tip's parent is bounded by the
- * policy's slack, so a caller passes a plain client. Every read is complete and uncapped: a large
- * book or pool costs a slower read, never a partial or failed one. Each account lock is
- * enumerated by one uncached unfiltered exact-lock scan and classified client-side.
+ * policy's slack, so a caller passes a plain client, or its own verified one to share its
+ * reads, as `readState` does with the position reads. Every read is complete and uncapped: a
+ * large book or pool costs a slower read, never a partial or failed one. Each account lock
+ * is enumerated by one uncached unfiltered exact-lock scan and classified client-side.
  */
 export async function readRawState(
   plainClient: ccc.Client,
