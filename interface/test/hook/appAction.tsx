@@ -142,7 +142,7 @@ function registerActionPreviewTests(): void {
     expect(layout(errored.result.current)).toMatchObject({
       action: "Retry wallet data",
       isDone: true,
-      message: "⚠️ Unable to load wallet data: RPC down",
+      message: "⚠\u{FE0E} Unable to load wallet data: RPC down",
     });
     layout(errored.result.current).onAction?.();
     expect(retryState).toHaveBeenCalledTimes(1);
@@ -388,7 +388,7 @@ function registerActionAttemptTests(): void {
     expect(failed).toMatchObject({
       action: requestConversion,
       disabled: false,
-      message: `⚠️ ${failure}`,
+      message: `⚠\u{FE0E} ${failure}`,
     });
   });
 

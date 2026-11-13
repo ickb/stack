@@ -102,8 +102,12 @@ export function confirmPreviewMessage(preview: {
   return `${intent} Confirm the transaction in your wallet.`;
 }
 
-function failureMessage(failure: string): string {
-  return `⚠️ ${failure}`;
+/**
+ * A failure as the status line shows it, after a warning sign. U+FE0E asks for the sign's
+ * text glyph, in the line's own colour: the emoji form was a yellow tile off the palette.
+ */
+export function failureMessage(failure: string): string {
+  return `⚠\u{FE0E} ${failure}`;
 }
 
 function isAvailabilityMessage(message: string): boolean {

@@ -2,6 +2,7 @@ import type { ccc } from "@ckb-ccc/ccc";
 
 import { useEffect, useState, type JSX } from "react";
 import { ActionLayout } from "../action/ActionLayout.tsx";
+import { failureMessage } from "../action/actionStatus.ts";
 import App from "../app/App.tsx";
 import type { QuoteState } from "../app/queries.ts";
 import { errorMessageOf, type RootConfig, type WalletConfig } from "../shared/utils.ts";
@@ -113,7 +114,9 @@ export default function WalletConfigGate({
               // Stryker disable next-line ArithmeticOperator: see above.
               setAttempt((count) => count + 1);
             }}
-            message={`⚠️ Unable to connect to ${walletName}: ${errorMessageOf(current.error)}`}
+            message={failureMessage(
+              `Unable to connect to ${walletName}: ${errorMessageOf(current.error)}`,
+            )}
             fee="..."
             maturity="..."
           />

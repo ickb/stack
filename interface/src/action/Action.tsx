@@ -7,6 +7,7 @@ import { ActionLayout } from "./ActionLayout.tsx";
 import {
   actionLabel,
   actionMessage,
+  failureMessage,
   timeUntilMaturity,
   unavailableConversionMessage,
 } from "./actionStatus.ts";
@@ -172,7 +173,7 @@ function missingStateActionLayout(
       onAction={hasStateError ? retryState : undefined}
       message={
         hasStateError
-          ? `⚠️ Unable to load wallet data: ${errorMessageOf(stateError)}`
+          ? failureMessage(`Unable to load wallet data: ${errorMessageOf(stateError)}`)
           : "Loading wallet data..."
       }
       fee="..."

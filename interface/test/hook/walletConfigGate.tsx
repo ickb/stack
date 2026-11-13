@@ -75,7 +75,7 @@ describe("hook-based wallet config gate", () => {
       action: "Retry wallet data",
       disabled: false,
       isDone: true,
-      message: "⚠️ Unable to connect to JoyID: denied",
+      message: "⚠\u{FE0E} Unable to connect to JoyID: denied",
     });
 
     // The retry's read is pending: the gate shows the connect step, not the old error.

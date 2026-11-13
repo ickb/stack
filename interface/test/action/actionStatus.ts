@@ -17,10 +17,10 @@ const requestConversion = "request conversion";
 describe("action status", () => {
   it("shows the last attempt's failure as recorded", () => {
     expect(actionMessage(activeTxInfo(), { ...flags(), failure: walletRejected })).toBe(
-      "⚠️ wallet rejected",
+      "⚠\u{FE0E} wallet rejected",
     );
     expect(actionMessage(activeTxInfo(), { ...flags(), failure: noRequestMessage })).toBe(
-      `⚠️ ${noRequestMessage}`,
+      `⚠\u{FE0E} ${noRequestMessage}`,
     );
   });
 
@@ -38,7 +38,9 @@ describe("action status", () => {
     expect(
       actionMessage(txInfo, { ...flags(), amount: 0n, isTxPreviewFetching: true }),
     ).toBe("Checking converted funds...");
-    expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe("⚠️ bad preview");
+    expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe(
+      "⚠\u{FE0E} bad preview",
+    );
     // The preview lags the typed amount, so an availability error is worded for the screen.
     expect(actionMessage(failedTxInfo(noCollectionMessage), flags())).toBe(
       `${noRequestMessage}.`,
@@ -93,7 +95,7 @@ describe("action status", () => {
     );
     expect(
       actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "Bad amount" }),
-    ).toBe("⚠️ Bad amount");
+    ).toBe("⚠\u{FE0E} Bad amount");
     expect(
       actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "" }),
     ).toBe("Finish entering the amount.");
