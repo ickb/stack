@@ -88,7 +88,8 @@ describe("view components", () => {
     elementProps<{ onClick: () => void }>(walletButton).onClick();
     expect(openWallet).toHaveBeenCalledTimes(1);
     expect(openWallet).toHaveBeenCalledWith();
-    expect(renderToStaticMarkup(dashboard)).toContain("ckt1qxy2kg...xqd5v3my");
+    // The arrow carries its text-presentation selector, so it never renders as an emoji tile.
+    expect(renderToStaticMarkup(dashboard)).toContain("ckt1qxy2kg...xqd5v3my ↗\u{FE0E}");
     // The wallet button is enabled unless the caller says otherwise.
     expect(renderToStaticMarkup(dashboard)).not.toContain('disabled=""');
     expect(
