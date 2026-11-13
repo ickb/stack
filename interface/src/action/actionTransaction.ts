@@ -4,7 +4,7 @@ import { errorMessageOf, type SendableTx, type WalletConfig } from "../shared/ut
 import { confirmPreviewMessage } from "./actionStatus.ts";
 
 const expiredMessage =
-  "The withdrawal timing changed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
+  "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
 
 /** The fresh state a send was built from, with the transaction it built. */
 export type RefreshedTransactionPreview = L1StateType & { readonly txInfo: SendableTx };
@@ -119,7 +119,7 @@ function failureMessage(
 ): string {
   return {
     expired: expiredMessage,
-    abandoned: `The withdrawal deadline passed before the network took the transaction, so it is no longer sent. An earlier copy may still land. Hash: ${txHash}`,
+    abandoned: `The conversion's deadline passed before the network took the transaction, so it is no longer sent. An earlier copy may still land. Hash: ${txHash}`,
     rejected: `Transaction rejected: ${cause?.message ?? "the node gave no reason"}. Hash: ${txHash}`,
   }[reason];
 }

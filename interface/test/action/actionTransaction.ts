@@ -177,11 +177,11 @@ describe("transact commit steps", () => {
     {
       step: { ok: false, reason: "expired", txHash },
       failure:
-        "The withdrawal timing changed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",
+        "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",
     },
     {
       step: { ok: false, reason: "abandoned", txHash, cause: new Error("fetch failed") },
-      failure: `The withdrawal deadline passed before the network took the transaction, so it is no longer sent. An earlier copy may still land. Hash: ${txHash}`,
+      failure: `The conversion's deadline passed before the network took the transaction, so it is no longer sent. An earlier copy may still land. Hash: ${txHash}`,
     },
     {
       step: { ok: false, reason: "rejected", txHash, cause: new Error("dead input") },

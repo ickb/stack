@@ -13,8 +13,8 @@ From the click to the last step of the commit, the app is busy: the draft stays 
 - **sent or pending:** the message shows the hash and that it waits for confirmation. On `sent` a cause is what the first send got instead of a clear acceptance, a transport failure or a refusal, shown as such; the next step settles it. On `pending` a cause is a read or a send that failed, shown as a retry.
 - **committed:** the app invalidates the account query, then clears the request.
 - **declined signature:** the preview is released and the draft returns as it was. Nothing was sent, so nothing shows or resets.
-- **expired:** the withdrawal timing changed while the wallet was open. Nothing was sent; the preview is released to rebuild.
-- **abandoned:** the withdrawal deadline passed before the network took the transaction, so it's no longer sent. An earlier copy may still land.
+- **expired:** the conversion's deadline passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
+- **abandoned:** the conversion's deadline passed before the network took the transaction, so it's no longer sent. An earlier copy may still land.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
 
 ## Failure messages
