@@ -31,7 +31,6 @@ export const Dashboard = dashboardModule.Dashboard;
 export const QuotePage = quotePageModule.QuotePage;
 export const WalletAppView = walletAppViewModule.WalletAppView;
 export const LandingPage = landingPageModule.LandingPage;
-export const TestnetHint = landingPageModule.TestnetHint;
 export const WalletConfigGate = walletConfigGateModule.default;
 export const WalletGate = walletGateModule.WalletGate;
 export const appName = interfaceConfigModule.appName;

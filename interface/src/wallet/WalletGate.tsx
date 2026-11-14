@@ -4,7 +4,7 @@ import { createRootConfig } from "../app/interfaceConfig.ts";
 import { useQuoteState } from "../app/queries.ts";
 import { buttonClass, chainFromClient, walletLabel } from "../shared/utils.ts";
 import { saveSelectedChain } from "./cccConnection.ts";
-import { LandingPage, TestnetHint } from "./LandingPage.tsx";
+import { LandingPage } from "./LandingPage.tsx";
 import WalletConfigGate from "./WalletConfigGate.tsx";
 
 /**
@@ -32,12 +32,7 @@ export function WalletGate(): JSX.Element {
   }, [client, close]);
 
   if (signer === undefined) {
-    return (
-      <>
-        <LandingPage {...{ open, setClient, rootConfig, ...draft, quoteStateQuery }} />
-        {chain === "testnet" ? <TestnetHint /> : null}
-      </>
-    );
+    return <LandingPage {...{ open, setClient, rootConfig, ...draft, quoteStateQuery }} />;
   }
 
   if (chainFromClient(signer.client) !== chain) {

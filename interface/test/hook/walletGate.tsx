@@ -1,9 +1,8 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { StubClient } from "@ickb/testkit";
 import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { childElements, elementProps, firstElement } from "../support/react.ts";
+import { elementProps } from "../support/react.ts";
 import { inAct, renderHook } from "../support/renderHook.ts";
 import {
   connectionInfoKey,
@@ -20,7 +19,6 @@ import {
   mainnetClient,
   SwitchingWalletNetwork,
   testnetClient,
-  TestnetHint,
   WalletConfigGate,
   WalletGate,
   type ActionLayout,
@@ -33,13 +31,8 @@ describe("hook-based wallet gate", () => {
   it("selects wallet gate branches from connector and signer state", async () => {
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckt" });
     const { result, rerender, unmount } = await renderHook(() => WalletGate(), undefined);
-    const landing = firstElement(childElements(result.current));
+    const landing = result.current;
     expect(landing.type).toBe(LandingPage);
-    // Testnet adds the faucet hint under the landing page; mainnet has none.
-    expect(childElements(result.current).map(({ type }) => type)).toEqual([
-      LandingPage,
-      TestnetHint,
-    ]);
     // The draft starts empty, converting CKB to iCKB.
     expect(elementProps<LandingProps>(landing)).toMatchObject({
       isCkb2Udt: true,
@@ -53,8 +46,8 @@ describe("hook-based wallet gate", () => {
 
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckb" });
     await rerender(undefined);
-    const mainnetLanding = firstElement(childElements(result.current));
-    expect(childElements(result.current)).toHaveLength(1);
+    const mainnetLanding = result.current;
+    expect(mainnetLanding.type).toBe(LandingPage);
     expect(elementProps<LandingProps>(mainnetLanding).rootConfig.chain).toBe("mainnet");
     expect(globalThis.localStorage.getItem(selectedChainKey)).toBe("mainnet");
     expect(connectorMock.ccc.close).toHaveBeenCalledTimes(2);
@@ -162,8 +155,6 @@ describe("hook-based wallet gate", () => {
       vi.runAllTimers();
     });
     expect(props.open).not.toHaveBeenCalled();
-    // The hint's wording and look, pinned as the layout is (docs/layout.md).
-    expect(renderToStaticMarkup(<TestnetHint />)).toMatchSnapshot("testnet hint markup");
     await unmount();
   });
 
@@ -200,7 +191,7 @@ describe("hook-based wallet gate", () => {
       },
     });
     const gate = await renderHook(() => WalletGate(), undefined);
-    expect(firstElement(childElements(gate.result.current)).type).toBe(LandingPage);
+    expect(gate.result.current.type).toBe(LandingPage);
     await gate.unmount();
 
     const props = landingProps("mainnet", { data: quoteState() });

@@ -88,20 +88,3 @@ export function LandingPage({
     />
   );
 }
-
-export function TestnetHint(): JSX.Element {
-  return (
-    <p className="text-sm leading-relaxed text-ickb-muted">
-      Need testnet CKB?{" "}
-      <a
-        href="https://faucet.nervos.org/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action"
-      >
-        Faucet
-      </a>{" "}
-      before starting a conversion.
-    </p>
-  );
-}

@@ -13,7 +13,6 @@ Markup snapshots pin the look itself (the classes, inline positions, connector t
 - the chart;
 - the action section;
 - the form states;
-- the testnet hint;
 - the network tabs;
 - the connector props.
 
