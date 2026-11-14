@@ -443,7 +443,6 @@ function registerWalletViewTests(): void {
       setIsCkb2Udt: vi.fn<(value: boolean) => void>(),
       text: "1",
       setText: vi.fn<(value: string) => void>(),
-      quoteState: quoteState(),
       exchangeRatio: quoteState().exchangeRatio,
       isFrozen: false,
       actionParams: actionProps(),

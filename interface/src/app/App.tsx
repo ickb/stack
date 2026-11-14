@@ -79,7 +79,6 @@ export default function App({
         setIsCkb2Udt,
         text,
         setText,
-        quoteState,
         // The wallet's own sampled ratio quotes the form once the account state is in.
         exchangeRatio: l1State?.exchangeRatio ?? quoteState?.exchangeRatio,
         isFrozen,

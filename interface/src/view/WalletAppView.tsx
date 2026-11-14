@@ -1,7 +1,7 @@
 import type { ickb } from "@ickb/sdk";
 import type { JSX } from "react";
 import Action from "../action/Action.tsx";
-import { objectIdentityKey, type L1StateType, type QuoteState } from "../app/queries.ts";
+import { objectIdentityKey, type L1StateType } from "../app/queries.ts";
 import RateChart from "../chart/RateChart.tsx";
 import type { WalletConfig } from "../shared/utils.ts";
 import { Dashboard } from "./Dashboard.tsx";
@@ -16,7 +16,6 @@ export function WalletAppView({
   setIsCkb2Udt,
   text,
   setText,
-  quoteState,
   exchangeRatio,
   isFrozen,
   actionParams,
@@ -30,7 +29,6 @@ export function WalletAppView({
   setIsCkb2Udt: (value: boolean) => void;
   text: string;
   setText: (value: string) => void;
-  quoteState?: QuoteState;
   exchangeRatio?: ickb.ExchangeRatio;
   isFrozen: boolean;
   actionParams: ActionParams;
@@ -56,12 +54,7 @@ export function WalletAppView({
         />
       }
       chart={
-        <RateChart
-          chain={walletConfig.chain}
-          isCkb2Udt={isCkb2Udt}
-          amount={amount}
-          quoteState={quoteState}
-        />
+        <RateChart chain={walletConfig.chain} isCkb2Udt={isCkb2Udt} amount={amount} />
       }
     />
   );

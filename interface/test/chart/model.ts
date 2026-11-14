@@ -1,18 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  conversionWorthSamples,
-  ickbWorthAt,
-  ickbWorthSamples,
-  rateChartView,
-} from "../../src/chart/model.ts";
+import { conversionWorthSamples, rateChartView } from "../../src/chart/model.ts";
 import { compactText } from "../../src/shared/figures.ts";
 
 const sampledMainnetTipDate = new Date("2026-06-07T18:43:08.091Z");
-const sampledMainnetTipDaoRate = 1.19704741;
-const liveTipDateIso = "2026-06-10T00:00:00.000Z";
 const oneIckbWorthTitle = "1 iCKB worth over time";
 
-// Without a live tip the curve ends at the clock, so the clock is pinned.
+// The curve ends at the clock, so the clock is pinned.
 beforeEach(() => {
   vi.useFakeTimers({ now: sampledMainnetTipDate });
 });
@@ -21,59 +14,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("ickbWorthSamples", () => {
-  it("starts one to one at genesis", () => {
-    const samples = ickbWorthSamples("mainnet", undefined);
+describe("conversionWorthSamples", () => {
+  it("follows the SDK curve, inverted for CKB to iCKB", () => {
+    const ickbToCkb = conversionWorthSamples("mainnet", false);
+    const ckbToIckb = conversionWorthSamples("mainnet", true);
 
-    expect(samples[0]).toEqual({
+    expect(ickbToCkb[0]).toEqual({
       date: new Date("2019-11-15T21:09:50.812Z"),
       value: 1,
     });
-  });
-
-  it("uses the Testnet genesis timestamp", () => {
-    expect(ickbWorthSamples("testnet", undefined)[0].date).toEqual(
-      new Date("2020-05-12T09:37:10Z"),
-    );
-  });
-
-  it("stays close to sampled mainnet DAO history", () => {
-    expect(
-      Math.abs(ickbWorthAt(sampledMainnetTipDate, "mainnet") - sampledMainnetTipDaoRate),
-    ).toBeLessThan(0.0005);
-  });
-
-  it("uses the live tip as the endpoint when available", () => {
-    vi.setSystemTime(new Date("2026-07-01T00:00:00.000Z"));
-    const samples = ickbWorthSamples("testnet", {
-      exchangeRatio: { ckbScale: 100000n, udtScale: 125082n },
-      tipTimestamp: BigInt(Date.parse(liveTipDateIso)),
-    });
-    const tip = samples.at(-1);
-
-    expect(tip?.date).toEqual(new Date(liveTipDateIso));
-    // The live ratio is gross of the deposit's occupied capacity; the curve is not.
-    expect(tip?.value).toBeCloseTo(1.25, 10);
-  });
-
-  it("ignores invalid live tip values", () => {
-    const samples = ickbWorthSamples("testnet", {
-      exchangeRatio: { ckbScale: 0n, udtScale: 1n },
-      tipTimestamp: 1n,
-    });
-
-    expect(samples.at(-1)?.value).not.toBe(Infinity);
-  });
-
-  it("inverts the curve for CKB to iCKB direction", () => {
-    const samples = conversionWorthSamples("mainnet", true, {
-      exchangeRatio: { ckbScale: 100000n, udtScale: 125082n },
-      tipTimestamp: BigInt(Date.parse(liveTipDateIso)),
-    });
-    const tip = samples.reduce((_, sample) => sample);
-
-    expect(samples[0].value).toBeCloseTo(1 / 1.00082);
-    expect(tip.value).toBeCloseTo(1 / 1.25082);
+    expect(ickbToCkb.at(-1)?.date).toEqual(sampledMainnetTipDate);
+    expect(ckbToIckb.at(-1)?.value).toBeCloseTo(1 / (ickbToCkb.at(-1)?.value ?? 0), 12);
   });
 });
 

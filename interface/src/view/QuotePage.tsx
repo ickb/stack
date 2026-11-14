@@ -40,7 +40,7 @@ export function QuotePage({
         />
       }
       action={action}
-      chart={<RateChart {...{ chain, isCkb2Udt, amount, quoteState }} />}
+      chart={<RateChart {...{ chain, isCkb2Udt, amount }} />}
     />
   );
 }

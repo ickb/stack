@@ -1,5 +1,4 @@
 import type { JSX } from "react";
-import type { QuoteState } from "../app/queries.ts";
 import type { RootConfig } from "../shared/utils.ts";
 import {
   chartHeight,
@@ -15,14 +14,12 @@ interface RateChartProps {
   readonly chain: RootConfig["chain"];
   readonly isCkb2Udt: boolean;
   readonly amount: bigint;
-  readonly quoteState?: QuoteState;
 }
 
 export default function RateChart({
   chain,
   isCkb2Udt,
   amount,
-  quoteState,
 }: RateChartProps): JSX.Element {
   const {
     sourceSymbol,
@@ -37,7 +34,7 @@ export default function RateChart({
     maxY,
     points,
     tip,
-  } = rateChartView({ chain, isCkb2Udt, amount, quoteState });
+  } = rateChartView({ chain, isCkb2Udt, amount });
 
   return (
     <figure className="grid h-full grid-rows-[2rem_minmax(0,1fr)_4.5rem] sm:grid-rows-[2rem_minmax(0,1fr)_3.25rem]">
