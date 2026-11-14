@@ -32,7 +32,9 @@ export function WalletGate(): JSX.Element {
   }, [client, close]);
 
   if (signer === undefined) {
-    return <LandingPage {...{ open, setClient, rootConfig, ...draft, quoteStateQuery }} />;
+    return (
+      <LandingPage {...{ open, setClient, rootConfig, ...draft, quoteStateQuery }} />
+    );
   }
 
   if (chainFromClient(signer.client) !== chain) {
