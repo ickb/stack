@@ -83,21 +83,28 @@
             <a href="https://github.com/ickb/contracts/tree/master/scripts"
               >iCKB L1 scripts</a
             >
-            are the on-chain rules for deposits, minting, and withdrawals. People with
-            deep Nervos L1 experience reviewed them, a
+            are the on-chain rules for deposits, minting, and withdrawals. They have
+            <a href="https://github.com/ickb/contracts#security"
+              >no admin keys and no upgrades</a
+            >: their code sits in cells nobody can spend, so nobody can change it, not
+            even its author.
+          </p>
+          <p>
+            People with deep Nervos L1 experience reviewed them, a
             <a href="https://scalebit.xyz/reports/20240911-ICKB-Final-Audit-Report.pdf"
               >Scalebit audit</a
             >
-            checked them, and a later
-            <a
-              href="https://github.com/ickb/contracts/blob/master/20260501-ICKB-Audit-Report.md"
+            checked them, and a
+            <a href="https://github.com/ickb/contracts/blob/master/ICKB-Audit-Report.md"
               >security review</a
             >
-            checked the release binaries.
-          </p>
-          <p>
-            The contract repo also has the tests used in that review. That does not remove
-            risk, but it makes the core rules public and testable.
+            tests the exact binaries on chain: fuzzing, exhaustive search, and a replay of
+            every iCKB transaction on mainnet and testnet up to the blocks it names. No
+            accepted transaction broke a protocol invariant. Found something that looks
+            wrong?
+            <a href="https://github.com/ickb/contracts/blob/master/SECURITY.md"
+              >Report it in private</a
+            >.
           </p>
           <p>
             This web app is separate from the contracts. Review its
