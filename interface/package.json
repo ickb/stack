@@ -38,7 +38,7 @@
     "oxc-transform-react": "^0.158.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.3.7"
+    "vite": "^8.3.8"
   },
   "dependencies": {
     "@ckb-ccc/ccc": "catalog:",
