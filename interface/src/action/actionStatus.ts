@@ -1,3 +1,5 @@
+import { ccc } from "@ckb-ccc/ccc";
+import { groupDigits } from "../shared/figures.ts";
 import type { SendableTx, TxInfo } from "../shared/utils.ts";
 import { noCollectionMessage, noRequestMessage } from "./transaction.ts";
 
@@ -66,7 +68,7 @@ function previewMessage(
 }
 
 function transactionIntentMessage(
-  txInfo: Pick<SendableTx, "conversionKind">,
+  txInfo: Pick<SendableTx, "conversionKind" | "orderOccupiedCapacity">,
   hasCollectable: boolean,
   hasConverting: boolean,
 ): string {
@@ -77,7 +79,11 @@ function transactionIntentMessage(
       ? "Collects what is ready, the rest keeps converting."
       : "Collects everything that was converting.";
   }
-  return [conversionIntentText(txInfo.conversionKind), collectableNotice(hasCollectable)]
+  return [
+    conversionIntentText(txInfo.conversionKind),
+    cellSpaceText(txInfo.orderOccupiedCapacity),
+    collectableNotice(hasCollectable),
+  ]
     .filter((text) => text !== "")
     .join(" ");
 }
@@ -106,6 +112,14 @@ export function failureMessage(failure: string): string {
 
 function isAvailabilityMessage(message: string): boolean {
   return message === noCollectionMessage || message === noRequestMessage;
+}
+
+/**
+ * The balance row counts an order's cells as converting, so a 2,000 CKB order read 2,295 CKB
+ * converting and then 295 CKB collectable; this names that part before signing.
+ */
+function cellSpaceText(occupied: bigint): string {
+  return `Includes ${groupDigits(ccc.fixedPointToString(occupied))} CKB of cell space, returned when collected.`;
 }
 
 function collectableNotice(hasCollectable: boolean): string {

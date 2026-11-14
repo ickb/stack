@@ -42,17 +42,14 @@ describe("view components", () => {
         isDone={false}
         onAction={onAction}
         message="Preview ready"
-        maturity="in 3 days"
         fee="0.001 CKB"
-        cellSpace="295 CKB"
+        maturity="Ready"
       />,
     );
 
     expect(markup).toContain("request conversion");
     expect(markup).toContain("Preview ready");
-    expect(markup).toContain("in 3 days");
     expect(markup).toContain("0.001 CKB");
-    expect(markup).toContain("295 CKB");
     expect(markup).not.toContain("invisible");
     expect(markup).not.toContain("ickb-line-clamp-2");
     expect(markup).toContain("motion-reduce:animate-none");
@@ -62,10 +59,11 @@ describe("view components", () => {
         disabled={true}
         isDone={true}
         message=""
+        fee="..."
+        maturity="..."
       />,
     );
-    // Every row is there before a preview, holding its place.
-    expect(idle.match(/<dd[^>]*>\.\.\.<\/dd>/gu)).toHaveLength(3);
+    expect(idle).toContain("Status");
     // The layout itself, classes and progress timing, is pinned (docs/layout.md).
     expect({ markup, idle }).toMatchSnapshot("action layout markup");
   });

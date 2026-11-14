@@ -160,7 +160,6 @@ function registerActionPreviewTests(): void {
     expect(props.disabled).toBe(false);
     expect(props.isDone).toBe(true);
     expect(props.fee).toBe("0.00000001 CKB");
-    expect(props.cellSpace).toBe("295 CKB");
 
     await click(props);
     expect(onAction).toHaveBeenCalledTimes(1);
@@ -249,7 +248,6 @@ function registerActionAlternativeTests(): void {
     expect(converting.disabled).toBe(true);
     expect(converting.maturity).toBe("in 3 minutes");
     expect(converting.fee).toBe("...");
-    expect(converting.cellSpace).toBe("...");
     // A conversion due sooner than what is converting shows the later date: everything.
     queryMock.result = {
       data: activeTxInfo("11", { estimatedMaturity: 60_000n }),
@@ -361,8 +359,6 @@ function registerActionAttemptTests(): void {
         ...activeTxInfo(),
         plannedFee: 9n,
         estimatedMaturity: 120_001n,
-        // Grouped like the balances.
-        orderOccupiedCapacity: 129_500_000_000n,
         conversionKind: "direct-plus-order" as const,
       },
     };
@@ -399,7 +395,6 @@ function registerActionAttemptTests(): void {
       message: retrying,
       fee: "0.00000009 CKB",
       maturity: "in 3 minutes",
-      cellSpace: "1,295 CKB",
     });
     expect(txPreviewQueryOptions().enabled).toBe(false);
 

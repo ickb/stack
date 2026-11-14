@@ -1,3 +1,4 @@
+import { ccc } from "@ckb-ccc/ccc";
 import { describe, expect, it } from "vitest";
 import {
   actionLabel,
@@ -54,18 +55,22 @@ describe("action status", () => {
     ).toBe(`${noCollectionMessage}.`);
     expect(
       actionMessage(
-        { ...txInfo, conversionKind: "order" },
+        {
+          ...txInfo,
+          conversionKind: "order",
+          orderOccupiedCapacity: ccc.fixedPointFrom(1295),
+        },
         { ...flags(), hasCollectable: true },
       ),
     ).toBe(
-      "Converts when a bot fills it, estimated below. Also collects converted funds.",
+      "Converts when a bot fills it, estimated below. Includes 1,295 CKB of cell space, returned when collected. Also collects converted funds.",
     );
     // Nothing to collect adds no notice, not even its separator.
     expect(actionMessage(txInfo, flags())).toBe(
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below.",
+      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected.",
     );
     expect(actionMessage(txInfo, { ...flags(), hasCollectable: true })).toBe(
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Also collects converted funds.",
+      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
     );
     const collectOnly = { ...txInfo, conversionKind: "collect-only" as const };
     expect(
@@ -86,7 +91,7 @@ describe("action status", () => {
         { ...flags(), hasCollectable: true },
       ),
     ).toBe(
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Also collects converted funds.",
+      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
     );
     expect(
       actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "Bad amount" }),

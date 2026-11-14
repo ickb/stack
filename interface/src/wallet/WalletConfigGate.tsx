@@ -101,6 +101,8 @@ export default function WalletConfigGate({
             disabled={true}
             isDone={false}
             message={`${walletName} may ask you to authorize this connection.`}
+            fee="..."
+            maturity="..."
           />
         ) : (
           <ActionLayout
@@ -115,6 +117,8 @@ export default function WalletConfigGate({
             message={failureMessage(
               `Unable to connect to ${walletName}: ${errorMessageOf(current.error)}`,
             )}
+            fee="..."
+            maturity="..."
           />
         )
       }
