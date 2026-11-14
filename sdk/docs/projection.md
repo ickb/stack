@@ -32,7 +32,7 @@ One transaction completes at most 256 matured withdrawals. It collects at most 1
 
 - **`amount`:** what its transaction took in its direction at the account's locks, in the source unit, summed as the [history](history.md) sums it: an order what its mint offered, a request its deposit's iCKB, a receipt its deposits' whole capacity. `readState` reads that transaction, cache first, so a conversion's amount doesn't drop to its order's once the next transaction collects its receipt.
 - **`progress`:** from 0 to 1, an estimate. An order by the fill its cell shows: the share of its value, at its own ratio, already on its output side. A direct withdrawal linearly in time from its request to its claim, 0 when the scan saw a request newer than the read. A receipt is done, and so is a part already collected. The parts are weighted by their amount, and a position worth nothing reads 1. An order the bot refuses is collectable as it stands, so its progress shows the fill it got rather than 1.
-- **`collectable`:** some part can be collected now; collecting takes those, and the rest stays.
+- **`collectable`:** `"none"`, `"some"` or `"all"` of its parts can be collected now; collecting takes those, and the rest stays. Collecting part of a conversion is allowed on purpose: its parts are separate cells, and holding the ready ones back would tie most of a CKB-to-iCKB conversion, its receipts, to the bot filling the order for its remainder.
 - **`createdAt`**, **`readyAt`:** the conversion's block time, and when its last part is expected collectable.
 
 Only a transaction built outside the SDK holds parts of both directions. It shows as two positions sharing its hash, since one amount can't mix two units, and the history skips it.

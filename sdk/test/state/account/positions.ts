@@ -91,7 +91,7 @@ function positions(
 }
 
 describe("projectState positions", () => {
-  it("makes one position of a conversion's parts, newest first, collectable once any part is", () => {
+  it("makes one position of a conversion's parts, newest first, collectable as its parts are", () => {
     // One conversion: an order the bot fills and a withdrawal request halfway to its claim.
     const created = header(200n);
     const filling = sell("71", { ckbScale: 2n, udtScale: 1n }, created);
@@ -114,9 +114,18 @@ describe("projectState positions", () => {
       byte: "72",
       requestHeader: later,
     });
+    // An earlier one whose withdrawal can be claimed: all of it collectable.
+    const claimable = withdrawalValue({
+      ckbValue: 1n,
+      udtValue: U,
+      isReady: true,
+      maturityUnix: 100n,
+      byte: "70",
+      requestHeader: header(100n),
+    });
 
     expect(
-      positions({ withdrawalGroups: [halfway, waiting] }, [filling, refused]),
+      positions({ withdrawalGroups: [halfway, waiting, claimable] }, [filling, refused]),
     ).toEqual([
       {
         txHash: hash("72"),
@@ -124,7 +133,7 @@ describe("projectState positions", () => {
         amount: 2n * U,
         // The refused order unfilled, the request halfway to its claim.
         progress: 0.25,
-        collectable: true,
+        collectable: "some",
         createdAt: 300n,
         readyAt: 1700n,
       },
@@ -134,10 +143,19 @@ describe("projectState positions", () => {
         amount: 4n * U,
         // Weighted by amount: the request's 3U halfway, the unfilled order's U at zero.
         progress: 0.375,
-        collectable: false,
+        collectable: "none",
         createdAt: 200n,
         // The order's fill estimate, one turn out, is later than the claim.
         readyAt: TIP.timestamp + 600_000n,
+      },
+      {
+        txHash: hash("70"),
+        direction: "ickb-to-ckb",
+        amount: U,
+        progress: 1,
+        collectable: "all",
+        createdAt: 100n,
+        readyAt: 100n,
       },
     ]);
   });

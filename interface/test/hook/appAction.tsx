@@ -233,7 +233,7 @@ function registerActionAlternativeTests(): void {
           direction: "ickb-to-ckb" as const,
           amount: CKB,
           progress: 0.5,
-          collectable: false,
+          collectable: "none" as const,
           createdAt: 0n,
           readyAt: 180_000n,
         },

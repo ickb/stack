@@ -173,8 +173,12 @@ export interface Position {
    * collected done; the parts weighted by their amount.
    */
   progress: number;
-  /** Whether some part can be collected now: collecting takes those, the rest stays. */
-  collectable: boolean;
+  /**
+   * How much of it can be collected now: `"some"` while other parts still convert, as when
+   * a direct withdrawal waits beside an order a bot already filled. Collecting takes the
+   * collectable parts; the rest stays.
+   */
+  collectable: "none" | "some" | "all";
   /** The conversion's block time, in unix milliseconds. */
   createdAt: bigint;
   /** When its last part is expected collectable, in unix milliseconds. */

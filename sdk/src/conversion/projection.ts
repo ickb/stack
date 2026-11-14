@@ -327,12 +327,21 @@ function positionsOf(parts: readonly Part[], tip: bigint): Position[] {
         direction,
         amount,
         progress: amount === 0n ? 1 : weighted / Number(amount),
-        collectable: group.some((part) => part.readyAt <= tip),
+        collectable: collectableOf(group, tip),
         createdAt,
         readyAt: ccc.numMax(firstReadyAt, ...rest.map((part) => part.readyAt)),
       };
     })
     .toSorted((left, right) => compareBigInt(right.createdAt, left.createdAt));
+}
+
+/** How many of a position's parts are collectable at the tip: none, some or all. */
+function collectableOf(parts: readonly Part[], tip: bigint): Position["collectable"] {
+  const ready = parts.filter((part) => part.readyAt <= tip).length;
+  if (ready === 0) {
+    return "none";
+  }
+  return ready === parts.length ? "all" : "some";
 }
 
 /** `part / whole` as a number, 1 for an empty whole: nothing is left to do. */

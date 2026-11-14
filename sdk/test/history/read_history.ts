@@ -456,7 +456,7 @@ describe("wholePositions", () => {
       direction: "ckb-to-ickb",
       amount,
       progress,
-      collectable: true,
+      collectable: "all",
       createdAt: 5000n,
       readyAt: 5000n,
     });
@@ -492,7 +492,7 @@ describe("wholePositions", () => {
       direction: "ickb-to-ckb",
       amount: ORDER_ICKB,
       progress: 0,
-      collectable: false,
+      collectable: "none",
       createdAt: 5000n,
       readyAt: 9000n,
     };
