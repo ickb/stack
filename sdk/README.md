@@ -172,7 +172,7 @@ Dates are unix ms. A position marked `collectable` has a part that can be collec
 ## Good to know
 
 - **Nodes aren't trusted:** every header and transaction the SDK reads is checked against its hash. The send checks the inputs, the body and the fee before anything goes out.
-- **Throws are bugs:** a node that can't answer, an answer that fails a check, or misuse such as a negative amount. An abort throws the reason of its signal.
+- **Throws are bugs:** a node that can't answer, an answer that fails a check, or misuse such as a negative amount.
 - **Every conversion has an order:** the most direct plan first, plus a limit order the bot fills for at least part of the amount, at a 0.01% fee.
 - **Transactions tidy up:** each one also collects receipts, matured withdrawals and orders the bot won't fill. It always stays within what one transaction can carry.
 
