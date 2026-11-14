@@ -56,7 +56,6 @@ export function state(overrides: Partial<TestState> = {}): TestState {
     depositCapacity: ckbFromUdt(ICKB_DEPOSIT_CAP, exchangeRatio),
     orderBook: [],
     poolDeposits: [],
-    poolIckb: 0n,
     poolCkb: 0n,
     apyPercent: 0,
     lockUp: WALLET_LOCK_UP,

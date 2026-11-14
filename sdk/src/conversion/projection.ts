@@ -161,7 +161,6 @@ export function projectState(
         ],
         tip,
       ),
-      poolIckb: sumUdt(system.poolDeposits),
       poolCkb: sumCkb(system.poolDeposits),
       apyPercent: system.apyPercent,
     },

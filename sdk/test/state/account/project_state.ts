@@ -5,7 +5,6 @@ import { buildBaseTransaction } from "../../../src/build.ts";
 import { projectState } from "../../../src/conversion/projection.ts";
 import { internalsOf } from "../../../src/internal.ts";
 import type { OrderGroup } from "../../../src/order/cells.ts";
-import { ICKB_DEPOSIT_CAP, ickbValue } from "../../../src/udt.ts";
 import {
   makeOrderGroup,
   projectionOrderGroup,
@@ -108,7 +107,6 @@ describe("projectState", () => {
       "ickbConvertible",
       "hasCollectable",
       "positions",
-      "poolIckb",
       "poolCkb",
       "apyPercent",
     ]);
@@ -124,7 +122,6 @@ describe("projectState", () => {
       // Below every share, the iCKB Max is everything available.
       ickbConvertible: 7n + 43n + 37n,
       hasCollectable: true,
-      poolIckb: 0n,
       poolCkb: 0n,
       apyPercent: currentSystem.apyPercent,
     });
@@ -153,23 +150,15 @@ describe("projectState", () => {
     });
   });
 
-  it("totals the pool's iCKB and CKB, a deposit above the soft cap at its discount", () => {
-    // At genesis's accumulated rate a CKB of free capacity is worth an iCKB.
-    const tip = headerLike(0n, {
-      timestamp: 1000n,
-      dao: { c: 0n, ar: 10n ** 16n, s: 0n, u: 0n },
+  it("totals the CKB the pool deposits hold and passes the APY through", () => {
+    const system = state({
+      tip: headerLike(0n, { timestamp: 1000n }),
+      poolDeposits: [
+        projectionReadyDeposit(1n, 0n, { ckbValue: 100n, id: "e1" }),
+        projectionReadyDeposit(1n, 0n, { ckbValue: 64n, id: "e2" }),
+      ],
+      apyPercent: 2.03,
     });
-    // Valued as the scan values them: iCKB at the deposit header, above the cap less 10%.
-    const deposit = (
-      free: bigint,
-      id: string,
-    ): ReturnType<typeof projectionReadyDeposit> =>
-      projectionReadyDeposit(ickbValue(free, tip), 0n, { ckbValue: free + 82n, id });
-    const atCap = deposit(ICKB_DEPOSIT_CAP, "e1");
-    const aboveCap = deposit(2n * ICKB_DEPOSIT_CAP, "e2");
-    expect(aboveCap.udtValue).toBe(ICKB_DEPOSIT_CAP + (9n * ICKB_DEPOSIT_CAP) / 10n);
-
-    const system = state({ tip, poolDeposits: [atCap, aboveCap], apyPercent: 2.03 });
     const projected = projectState(
       system,
       { capacityCells: [], nativeUdtCells: [], receipts: [], withdrawalGroups: [] },
@@ -177,8 +166,7 @@ describe("projectState", () => {
       script("11"),
     );
 
-    expect(projected.poolIckb).toBe(atCap.udtValue + aboveCap.udtValue);
-    expect(projected.poolCkb).toBe(3n * ICKB_DEPOSIT_CAP + 164n);
+    expect(projected.poolCkb).toBe(164n);
     expect(projected.apyPercent).toBe(system.apyPercent);
   });
 

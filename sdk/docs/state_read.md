@@ -39,10 +39,7 @@ A policy option on `readState` was left out. Under `WALLET_LOCK_UP` a direct wit
 
 ## Pool and APY
 
-`state.poolIckb` and `state.poolCkb` total the pool deposits the read already valued. They take no read of their own:
-
-- **`poolIckb`:** the iCKB each deposit is worth at its deposit header, a deposit above the soft cap at its 10% discount on the excess.
-- **`poolCkb`:** the CKB each deposit holds, capacity plus DAO interest to the tip.
+`state.poolCkb` totals the CKB the pool deposits hold, capacity plus DAO interest to the tip, from the deposits the read already valued: it takes no read of its own. Apps show it as the TVL. The state carries no iCKB total of the pool: no app showed one, and the CKB figure is the value locked.
 
 `state.apyPercent` is the nominal yearly DAO rate in percent. It comes from the live tip header and its parent, the header the state is priced at:
 

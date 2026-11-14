@@ -109,7 +109,6 @@ export function state(overrides: Partial<ickb.State> = {}): ickb.State {
     ickbConvertible: 0n,
     hasCollectable: false,
     positions: [],
-    poolIckb: 0n,
     poolCkb: 0n,
     apyPercent: 0,
     ...overrides,

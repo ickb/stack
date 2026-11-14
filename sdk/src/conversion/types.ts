@@ -142,8 +142,6 @@ export interface State {
   hasCollectable: boolean;
   /** The account's ongoing conversions, newest first: each leaves once all of it is collected. */
   positions: Position[];
-  /** The iCKB the pool deposits are worth, the soft-cap discount included. */
-  poolIckb: bigint;
   /** The CKB the pool deposits hold: their capacity plus the DAO interest to the read. */
   poolCkb: bigint;
   /**
