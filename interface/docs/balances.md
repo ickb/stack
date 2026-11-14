@@ -26,4 +26,4 @@ The status of a preview that mints an order names that capacity (the SDK `orderO
 
 For iCKB-to-CKB requests below the normal order threshold, the SDK can build a discounted dust order when it finds actionable terms. When none exist, it asks for a larger amount. A dust order can help recover the CKB capacity backing a small iCKB cell.
 
-Its order fee is about ten times the fee rate in shannons (0.0001 CKB at the 1,000 floor), above the default fee. So the form quote overstates its output by that difference. The status doesn't name those terms: for the 0.003 iCKB remainder of a 100,000 iCKB withdrawal, naming them spent a sentence on a negligible part. The preview already shows the transaction fee.
+Its order fee is about ten times the fee rate in shannons (0.0001 CKB at the 1,000 floor), above the default fee. So the form quote overstates its output by that difference. The status doesn't name those terms: for the 0.003 iCKB remainder of a 100,000 iCKB withdrawal, naming them spent a sentence on a negligible part. The preview's Fee counts it, as the order's conversion fee.

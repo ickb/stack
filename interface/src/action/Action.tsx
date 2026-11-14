@@ -109,7 +109,13 @@ export default function Action({
       isDone={isActionDone}
       onAction={onAction}
       message={messageText}
-      fee={isValid ? `${ccc.fixedPointToString(preview.plannedFee)} CKB` : "..."}
+      // Everything the conversion costs, the same sum as NervDAO's Fee: what the order gives
+      // up to a bot plus the network fee.
+      fee={
+        isValid
+          ? `${ccc.fixedPointToString(preview.conversionFee + preview.plannedFee)} CKB`
+          : "..."
+      }
       maturity={maturity}
     />
   );

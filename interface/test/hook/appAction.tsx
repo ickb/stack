@@ -358,6 +358,8 @@ function registerActionAttemptTests(): void {
       txInfo: {
         ...activeTxInfo(),
         plannedFee: 9n,
+        // Fee shows the sum of both.
+        conversionFee: 30n,
         estimatedMaturity: 120_001n,
         conversionKind: "direct-plus-order" as const,
       },
@@ -393,7 +395,7 @@ function registerActionAttemptTests(): void {
       disabled: true,
       isDone: false,
       message: retrying,
-      fee: "0.00000009 CKB",
+      fee: "0.00000039 CKB",
       maturity: "in 3 minutes",
     });
     expect(txPreviewQueryOptions().enabled).toBe(false);

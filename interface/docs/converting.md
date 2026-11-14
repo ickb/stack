@@ -8,6 +8,8 @@ The app describes conversions by when funds return: direct deposits and withdraw
 
 Form quotes use `conversionQuote` in [`src/view/formState.ts`](../src/view/formState.ts), at the SDK [default order fee](../../sdk/src/order/conversion.ts). So every order from the app asks the same price, apart from a [dust order](balances.md#dust-orders). None can buy priority: a [bot fills by price](../../sdk/node/docs/matching.md), at equal price in an order of its choosing, only while it holds the other side. So no order is promised eventual service. An order the bot wouldn't take whole comes back with the next transaction ([collection](#collection)). The intent line says "when a bot fills it" for that reason.
 
+The preview's Fee is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. NervDAO's Fee is the same sum, so the word means one thing in both apps.
+
 The completed preview shows the actual plan: a standing order, alone or beside direct deposits or withdrawals. Every conversion mints one ([always an order](../../sdk/docs/transaction_completion.md#always-an-order)). Its rounded output can differ from the form quote. The SDK chooses the [first fundable direct-first plan](../../sdk/docs/transaction_completion.md#the-plan-walk), not the plan with the earliest estimated completion.
 
 ## Collection
