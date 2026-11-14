@@ -58,7 +58,7 @@ export function SwitchingWalletNetwork({
     <div className="flex flex-col space-y-4">
       <p>Switching wallet network...</p>
       <button
-        className={buttonClass}
+        className={`${buttonClass} px-4`}
         onClick={() => {
           open();
         }}

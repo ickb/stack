@@ -20,7 +20,7 @@ Phones compact from 100,000 ("123.45K") to fit a third of the card. The constant
 
 An order holds its own cell space beside the amount it converts: a 2,000 CKB order showed 2,295 CKB converting, then 295 CKB collectable. Nothing on screen said why.
 
-The status of a preview that mints an order names that capacity (the SDK `orderOccupiedCapacity`). It also says collection returns it. The balance figures still count it, since the wallet holds it.
+The preview's Cell space row names that capacity (the SDK `orderOccupiedCapacity`), with a note that collection returns it. A row rather than a sentence of the status: there it read as one more caveat, and on a phone it wrapped the status past its section. The balance figures still count it, since the wallet holds it.
 
 ## Dust orders
 

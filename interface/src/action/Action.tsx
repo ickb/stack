@@ -2,6 +2,7 @@ import { ccc } from "@ckb-ccc/ccc";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type JSX } from "react";
 import type { L1StateType } from "../app/queries.ts";
+import { groupDigits } from "../shared/figures.ts";
 import { errorMessageOf, type TxInfo, type WalletConfig } from "../shared/utils.ts";
 import { ActionLayout } from "./ActionLayout.tsx";
 import {
@@ -109,8 +110,15 @@ export default function Action({
       isDone={isActionDone}
       onAction={onAction}
       message={messageText}
-      fee={isValid ? `${ccc.fixedPointToString(preview.plannedFee)} CKB` : "..."}
       maturity={maturity}
+      fee={isValid ? `${ccc.fixedPointToString(preview.plannedFee)} CKB` : "..."}
+      // The balance row counts an order's cells as converting, so a 2,000 CKB order read
+      // 2,295 CKB converting and then 295 CKB collectable; this names that part before signing.
+      cellSpace={
+        isValid
+          ? `${groupDigits(ccc.fixedPointToString(preview.orderOccupiedCapacity))} CKB`
+          : "..."
+      }
     />
   );
 }
@@ -176,8 +184,6 @@ function missingStateActionLayout(
           ? failureMessage(`Unable to load wallet data: ${errorMessageOf(stateError)}`)
           : "Loading wallet data..."
       }
-      fee="..."
-      maturity="..."
     />
   );
 }

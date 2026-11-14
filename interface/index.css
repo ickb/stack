@@ -60,6 +60,15 @@ html {
     inset 0 -1px 0 color-mix(in oklch, var(--color-ickb-bg) 76%, transparent);
 }
 
+/* A phone wraps the action's status into five lines where a desktop takes one: at 16.25rem
+   the confirm message overflowed a 360px phone's section and scrolled. The page scrolls
+   there anyway, so the sections grow instead. */
+@media (width < 40rem) {
+  .ickb-wallet-card {
+    --ickb-wallet-row: 18rem;
+  }
+}
+
 .ickb-copy-section {
   @apply grid gap-5 border-t pt-8 text-ickb-muted lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8;
   border-color: color-mix(in oklch, var(--color-ickb-border) 74%, transparent);
@@ -103,17 +112,30 @@ html {
 }
 
 .ickb-wallet-title-section {
-  justify-content: center;
+  /* The title block sizes to its content rather than taking a full section row: a third
+     section's height there left half of it empty and pushed the button below the fold of a
+     short wide window. */
+  height: auto;
+  padding-block: 2.25rem 2rem;
   gap: 1.25rem;
 }
 
 .ickb-wallet-header-mount {
-  /* Reserves the landing tabs' height (buttonClass's min-h-12), centring the wide connected
-     row in it, so the title holds still between the two. Reserving the 1.75rem row alone
-     moved the title 10px as the tabs came and went. A phone's two-row header is taller. */
+  /* Reserves the taller of the landing tabs (buttonClass's min-h-12) and the connected
+     header, centring the other in it, so the title and the sections below hold still
+     between the two. Reserving the 1.75rem row alone moved the title 10px as the tabs came
+     and went. */
   display: grid;
   align-content: center;
   min-height: 3rem;
+}
+
+/* Below 34rem the connected header stacks the wallet and the address: two text-sm rows and
+   the grid's 1.25rem gap, 3.82rem on a high-resolution phone, so 3rem moved the title 7px. */
+@media (width < 34rem) {
+  .ickb-wallet-header-mount {
+    min-height: 4rem;
+  }
 }
 
 .ickb-app-mount {

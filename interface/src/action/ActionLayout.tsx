@@ -1,31 +1,38 @@
 import { useId, type JSX } from "react";
 import { buttonClass } from "../shared/utils.ts";
 
+/**
+ * The button on top, the preview's rows at the bottom, the status between them taking the
+ * height left: a status of any length moves neither the button nor the rows. Every row is
+ * always there, "..." until a preview for this draft exists.
+ */
 export function ActionLayout({
   action,
   disabled,
   isDone,
   onAction,
   message,
-  fee,
-  maturity,
+  maturity = "...",
+  fee = "...",
+  cellSpace = "...",
 }: Readonly<{
   action: string;
   disabled: boolean;
   isDone: boolean;
   onAction?: () => void;
   message: string;
-  fee: string;
-  maturity: string;
+  maturity?: string;
+  fee?: string;
+  cellSpace?: string;
 }>): JSX.Element {
   const messageId = useId();
   const hasMessage = message !== "";
 
   return (
-    <span className="grid w-full min-w-0 grid-cols-2 items-center justify-items-center gap-y-1">
+    <span className="grid h-full w-full min-w-0 grid-rows-[auto_1fr_auto] gap-y-2 sm:py-2">
       <Progress isDone={isDone}>
         <button
-          className={`${buttonClass} col-span-2 px-8`}
+          className={`${buttonClass} px-2 sm:px-8`}
           onClick={onAction}
           disabled={disabled}
           aria-describedby={hasMessage ? messageId : undefined}
@@ -36,21 +43,42 @@ export function ActionLayout({
       <span
         id={messageId}
         aria-live="polite"
-        className={`col-span-2 flex min-h-12 max-w-full items-center px-3 py-1.5 text-center text-sm leading-tight break-words text-ickb-muted ${hasMessage ? "" : "invisible"}`}
+        className="flex max-w-full items-center justify-center px-3 text-center text-sm leading-tight break-words text-ickb-muted"
       >
-        {hasMessage ? message : "Status"}
+        {message}
       </span>
-      <span className="col-span-2 grid w-full grid-cols-1 items-center justify-items-center gap-4.5 text-center min-[34rem]:grid-cols-2">
-        <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap">
-          <span className="leading-relaxed font-bold tracking-wider">Ready:</span>{" "}
-          <span title={maturity}>{maturity}</span>
-        </span>
-        <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap">
-          <span className="leading-relaxed font-bold tracking-wider">Fee:</span>{" "}
-          <span title={fee}>{fee}</span>
-        </span>
-      </span>
+      {/* Label on the left, value on the right: the values share one right edge, so their
+          units line up. The labels give way first, a value is never cut. */}
+      <dl className="mx-auto grid w-full max-w-md grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 px-1 leading-relaxed">
+        <PreviewRow label="Ready:" value={maturity} />
+        <PreviewRow label="Fee:" value={fee} />
+        <PreviewRow label="Cell space:" value={cellSpace}>
+          returned when collected
+        </PreviewRow>
+      </dl>
     </span>
+  );
+}
+
+/**
+ * A preview row. A note, if any, says what the label means on its own line under the row,
+ * in the form's small word style: beside the label it wrapped in a phone's narrow column.
+ */
+function PreviewRow({
+  label,
+  value,
+  children,
+}: Readonly<{ label: string; value: string; children?: string }>): JSX.Element {
+  return (
+    <>
+      <dt className="font-bold tracking-wider text-ickb-text">{label}</dt>
+      <dd className="text-right whitespace-nowrap tabular-nums">{value}</dd>
+      {children === undefined ? undefined : (
+        <dd className="col-span-2 -mt-1 text-xs leading-tight font-medium text-ickb-muted">
+          {children}
+        </dd>
+      )}
+    </>
   );
 }
 
@@ -62,7 +90,7 @@ function Progress({
   isDone: boolean;
 }>): JSX.Element {
   return (
-    <span className="col-span-full flex min-h-14 w-full flex-col">
+    <span className="flex w-full flex-col">
       <span className="pb-1">{children}</span>
       <span
         className={`flex h-1.5 w-full flex-row overflow-hidden rounded-full bg-ickb-action/10 ${isDone ? "invisible" : ""}`}

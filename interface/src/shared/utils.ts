@@ -37,9 +37,13 @@ export type SendableTx = Readonly<
  */
 export type TxInfo = SendableTx | Readonly<{ ok: false; error: string }>;
 
-/** The main button's look, shared by every button that reads as an action. */
+/**
+ * The main button's look, shared by every button that reads as an action. Small text below
+ * sm: in a 360px phone's card, "collect converted funds" wrapped at the base size. Each
+ * caller sets its own side padding, since stylesheet order, not class order, picks between two px utilities.
+ */
 export const buttonClass =
-  "flex min-h-12 w-full cursor-pointer items-center justify-center rounded border-2 border-ickb-action px-4 text-center leading-relaxed font-bold tracking-wider text-ickb-action uppercase transition-colors duration-150 hover:bg-ickb-action/10 active:bg-ickb-action/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action disabled:cursor-default disabled:opacity-50";
+  "flex min-h-12 w-full cursor-pointer items-center justify-center rounded border-2 border-ickb-action text-center text-sm leading-relaxed font-bold tracking-wider text-ickb-action uppercase transition-colors duration-150 sm:text-base hover:bg-ickb-action/10 active:bg-ickb-action/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action disabled:cursor-default disabled:opacity-50";
 
 /**
  * The app's label for the client's network: mainnet by its `ckb` address prefix, testnet
