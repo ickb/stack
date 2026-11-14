@@ -39,12 +39,14 @@ export function internalsOf(state: State): StateInternals {
 
 /**
  * The send deadline a build result carries. A result made outside the build has none to
- * check, so it is a defect, as a state without its internals is.
+ * check, so it is a defect, as a state without its internals is. A state spread over a
+ * result replaces the result's internals under the shared key with its own, which hold no
+ * deadline field, so the field's presence, not the key's, marks a build result.
  */
 export function broadcastBeforeOf(built: object): BuildInternals["broadcastBefore"] {
   // eslint-disable-next-line no-restricted-syntax -- only withInternal sets the key, which no module outside the SDK can name.
-  const internals = (built as { [INTERNAL]?: BuildInternals })[INTERNAL];
-  if (internals === undefined) {
+  const internals = (built as { [INTERNAL]?: Partial<BuildInternals> })[INTERNAL];
+  if (internals === undefined || !("broadcastBefore" in internals)) {
     throw new Error("build result missing");
   }
   return internals.broadcastBefore;

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BroadcastDeadline } from "../../src/dao.ts";
 import { withInternal } from "../../src/internal.ts";
 import { commitTransaction, type CommitStep } from "../../src/send/commit_transaction.ts";
-import { hash, headerLike } from "../transaction/base/support/sdk_core_support.ts";
+import { hash, headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
 
 const TX_HASH = hash("81");
 const PREPARED_HASH = hash("82");
@@ -349,6 +349,16 @@ describe("commitTransaction signing", () => {
 
     await expect(
       first(commitTransaction(signer, { tx: ccc.Transaction.default(), plannedFee: 0n })),
+    ).rejects.toThrow("build result missing");
+    expect(prepareTransaction).not.toHaveBeenCalled();
+    expect(signOnlyTransaction).not.toHaveBeenCalled();
+  });
+
+  it("throws before the wallet prompt on a state spread over a build result", async () => {
+    const { signer, prepareTransaction, signOnlyTransaction } = commitFixture();
+
+    await expect(
+      first(commitTransaction(signer, { ...built(REACHED), ...state() })),
     ).rejects.toThrow("build result missing");
     expect(prepareTransaction).not.toHaveBeenCalled();
     expect(signOnlyTransaction).not.toHaveBeenCalled();

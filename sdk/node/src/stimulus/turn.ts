@@ -166,7 +166,6 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
       action: { order: { outputs: [orderOutput, orderOutput + 1] } },
     },
     // An order requests no withdrawal, so it carries no send deadline.
-    // Stryker disable next-line ObjectLiteral: an empty object reads as the same absent deadline; the type wants the field spelled out.
     { broadcastBefore: undefined },
   );
 }
