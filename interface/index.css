@@ -107,8 +107,12 @@ html {
 }
 
 .ickb-wallet-header-mount {
-  /* Reserves the wide header's one row before it mounts; a taller mount pushed the title up. */
-  min-height: 1.75rem;
+  /* Reserves the landing tabs' height (buttonClass's min-h-12), centring the wide connected
+     row in it, so the title holds still between the two. Reserving the 1.75rem row alone
+     moved the title 10px as the tabs came and went. A phone's two-row header is taller. */
+  display: grid;
+  align-content: center;
+  min-height: 3rem;
 }
 
 .ickb-app-mount {
