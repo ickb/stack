@@ -63,10 +63,12 @@ html {
 }
 
 .ickb-copy-section {
+  @apply grid gap-5 border-t pt-8 text-ickb-muted lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8;
   border-color: color-mix(in oklch, var(--color-ickb-border) 74%, transparent);
 }
 
 .ickb-copy-section h2 {
+  @apply text-2xl font-medium text-ickb-text/85 sm:text-3xl;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -76,6 +78,7 @@ html {
 }
 
 .ickb-copy-section a {
+  @apply text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action;
   text-decoration-line: underline;
   text-decoration-color: color-mix(in oklch, var(--color-ickb-action) 45%, transparent);
   text-decoration-thickness: 1px;
