@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { DAO, ICKB_LOGIC, ICKB_UDT } from "./constants.ts";
+import { CHAINS, DAO, ICKB_LOGIC, ICKB_UDT, type SupportedChain } from "./constants.ts";
 import { isDaoDeposit } from "./dao.ts";
 import { Ratio } from "./order/ratio.ts";
 import { CheckedUint128LE } from "./utils/codec.ts";
@@ -150,6 +150,56 @@ export function exchangeRatioAt(header: ccc.ClientBlockHeader): ExchangeRatio {
     ckbScale: AR_0,
     udtScale: header.dao.ar + depositCapacityDelta,
   });
+}
+
+/** One point of `ickbWorthHistory`: about what one iCKB was worth in CKB at `time`. */
+export interface IckbWorthPoint {
+  time: Date;
+  ckbPerIckb: number;
+}
+
+/**
+ * About what one iCKB was worth in CKB from the chain's genesis to now, in 36 evenly
+ * spaced points, one to one at genesis: a chart of why iCKB is worth holding.
+ *
+ * @remarks For display only, like `state.apyPercent`. It reads nothing: it follows the
+ * DAO accumulated rate from CKB's issuance schedule (33.6B CKB at genesis; primary
+ * issuance 4.2B a year halving every four years; secondary 1.344B a year, shared by the
+ * DAO in proportion to the CKB supply), as if every CKB were issued smoothly. In November
+ * 2026 it stays within 0.06% of testnet's live rate. A history read from past headers
+ * would be exact but cost 36 header reads for a chart where the difference is invisible.
+ * The standard deposit's occupied capacity is left out, so genesis reads one to one.
+ */
+export function ickbWorthHistory(
+  chain: SupportedChain,
+): [IckbWorthPoint, IckbWorthPoint, ...IckbWorthPoint[]] {
+  const start = CHAINS[chain].genesisTime;
+  const end = Math.max(start, Date.now());
+  const at = (index: number): IckbWorthPoint => {
+    const time = start + ((end - start) * index) / 35;
+    return { time: new Date(time), ckbPerIckb: accumulatedDaoRate(time - start) };
+  };
+  return [at(0), at(1), ...Array.from({ length: 34 }, (_, index) => at(index + 2))];
+}
+
+/** The DAO accumulated rate, relative to genesis, `elapsed` ms after genesis. */
+function accumulatedDaoRate(elapsed: number): number {
+  const secondary = 1_344_000_000;
+  let years = elapsed / (365 * 24 * 60 * 60 * 1000);
+  let supply = 33_600_000_000;
+  let primary = 4_200_000_000;
+  let rate = 1;
+  // Within each four-year halving period issuance is constant, so the DAO's share of it
+  // compounds as (supply after / supply before) ^ (secondary / issuance).
+  while (years > 0) {
+    const span = Math.min(years, 4);
+    const issuance = primary + secondary;
+    rate *= ((supply + issuance * span) / supply) ** (secondary / issuance);
+    supply += issuance * span;
+    primary /= 2;
+    years -= span;
+  }
+  return rate;
 }
 
 /** A receipt or iCKB deposit with the iCKB value the state read gave it. */

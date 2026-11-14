@@ -95,8 +95,10 @@ describe("fixed scripts", () => {
     );
   });
 
-  it("names the genesis hashes of CKB's mainnet and testnet specs", () => {
-    expect(CHAINS.mainnet.genesisHash).toBe(genesisHeader("mainnet").hash);
-    expect(CHAINS.testnet.genesisHash).toBe(genesisHeader("testnet").hash);
+  it("names the genesis hashes and times of CKB's mainnet and testnet specs", () => {
+    for (const chain of ["mainnet", "testnet"] as const) {
+      expect(CHAINS[chain].genesisHash).toBe(genesisHeader(chain).hash);
+      expect(BigInt(CHAINS[chain].genesisTime)).toBe(genesisHeader(chain).timestamp);
+    }
   });
 });

@@ -2,6 +2,7 @@
 
 export { buildConversionTransaction } from "./build.ts";
 export { ICKB_UDT as UDT } from "./constants.ts";
+export type { SupportedChain } from "./constants.ts";
 export type {
   ConversionDirection,
   ConversionKind,
@@ -16,6 +17,7 @@ export type { QuoteConversionResult } from "./order/conversion.ts";
 export { commitTransaction } from "./send/commit_transaction.ts";
 export type { CommitStep } from "./send/commit_transaction.ts";
 export { readState } from "./state.ts";
-export { exchangeRatioAt } from "./udt.ts";
+export { exchangeRatioAt, ickbWorthHistory } from "./udt.ts";
+export type { IckbWorthPoint } from "./udt.ts";
 export { CACHE_SIZES } from "./utils/utils.ts";
 export type { ExchangeRatio } from "./utils/utils.ts";

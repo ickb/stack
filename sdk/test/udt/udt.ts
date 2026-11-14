@@ -7,7 +7,7 @@ import {
   headerLike as testHeaderLike,
 } from "@ickb/testkit";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAO, ICKB_LOGIC, ICKB_UDT } from "../../src/constants.ts";
 import { DAO_DEPOSIT_DATA } from "../../src/dao.ts";
 import { encodeReceiptData } from "../../src/logic.ts";
@@ -17,6 +17,7 @@ import {
   exchangeRatioAt,
   ickbAccountingRatio,
   ickbValue,
+  ickbWorthHistory,
   inputBalance,
   isUdt,
   minimumXudtCellCapacity,
@@ -249,6 +250,39 @@ describe("iCKB conversion", () => {
           expect(amount - back).toBeLessThanOrEqual(maxLoss);
         },
       ),
+    );
+  });
+});
+
+describe("ickbWorthHistory", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("runs from one to one at genesis to now in 36 points", () => {
+    const now = new Date("2026-06-07T18:43:08.091Z");
+    vi.useFakeTimers({ now });
+    const points = ickbWorthHistory("mainnet");
+
+    expect(points).toHaveLength(36);
+    expect(points[0]).toEqual({
+      time: new Date("2019-11-15T21:09:50.812Z"),
+      ckbPerIckb: 1,
+    });
+    expect(points.at(-1)?.time).toEqual(now);
+    // Mainnet's accumulated rate at that time, from its header: 1.19704741.
+    expect(Math.abs((points.at(-1)?.ckbPerIckb ?? 0) - 1.19704741)).toBeLessThan(0.0005);
+  });
+
+  it("starts each chain at its own genesis", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-14T18:20:00Z") });
+    const testnet = ickbWorthHistory("testnet");
+
+    expect(testnet[0].time).toEqual(new Date("2020-05-12T09:37:10Z"));
+    // Testnet's live rate that day was 1.19550 CKB per iCKB, net of the occupied capacity.
+    expect(Math.abs((testnet.at(-1)?.ckbPerIckb ?? 0) - 1.1955)).toBeLessThan(0.001);
+    expect(ickbWorthHistory("mainnet").at(-1)?.ckbPerIckb).toBeGreaterThan(
+      testnet.at(-1)?.ckbPerIckb ?? Infinity,
     );
   });
 });

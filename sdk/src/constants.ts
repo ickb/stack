@@ -48,13 +48,14 @@ export const ICKB_UDT = Object.freeze(
 export type SupportedChain = "mainnet" | "testnet";
 
 /**
- * Each network's genesis block hash, as CKB's mainnet.toml and testnet.toml specs give it,
- * and its iCKB dep group: the group carries every iCKB script's code cell, xUDT's and iCKB
- * Logic's included, so one group dep resolves them all.
+ * Each network's genesis block hash and timestamp (Unix ms), as CKB's mainnet.toml and
+ * testnet.toml specs give them, and its iCKB dep group: the group carries every iCKB
+ * script's code cell, xUDT's and iCKB Logic's included, so one group dep resolves them all.
  */
 export const CHAINS = {
   mainnet: {
     genesisHash: "0x92b197aa1fba0f63633922c61c92375c9c074a93e85963554f5499fe1450d0e5",
+    genesisTime: Date.parse("2019-11-15T21:09:50.812Z"),
     depGroup: {
       txHash: "0x621a6f38de3b9f453016780edac3b26bfcbfa3e2ecb47c2da275471a5d3ed165",
       index: 0,
@@ -62,6 +63,7 @@ export const CHAINS = {
   },
   testnet: {
     genesisHash: "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+    genesisTime: Date.parse("2020-05-12T09:37:10Z"),
     depGroup: {
       txHash: "0xf7ece4fb33d8378344cab11fcd6a4c6f382fd4207ac921cf5821f30712dcd311",
       index: 0,
@@ -69,7 +71,7 @@ export const CHAINS = {
   },
 } as const satisfies Record<
   SupportedChain,
-  { genesisHash: ccc.Hex; depGroup: ccc.OutPointLike }
+  { genesisHash: ccc.Hex; genesisTime: number; depGroup: ccc.OutPointLike }
 >;
 
 /** The iCKB dep group of the chain whose genesis block has `genesisHash`. */
