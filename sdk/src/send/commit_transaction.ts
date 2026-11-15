@@ -105,26 +105,25 @@ export async function* commitTransaction(
   }
 
   const { cache } = signer.client;
+  let answer = await broadcast(signer.client, signed, txHash);
   // Set before the call, so a mark that failed partway is still cleared on a rejection. A
   // field, since TypeScript keeps a local narrowed to its initial false across the closure.
   // Stryker disable next-line ObjectLiteral: an absent field reads as false too.
   const marks = { made: false };
   // Marks the send as CCC's sendTransaction does, so a CCC send or a build over the same
-  // client keeps off its inputs, once a node answer shows it holds it. The cache is advisory,
-  // trusted only to refuse a build, and the outcome exists on chain whatever it holds, so a
-  // cache that throws leaves this send unmarked rather than throwing after the broadcast.
+  // client keeps off its inputs, once a node answer holds it: an accepted send, or a pending,
+  // proposed or committed status. The cache is advisory, trusted only to refuse a build, and
+  // the outcome exists on chain whatever it holds, so a cache that throws leaves this send
+  // unmarked rather than throwing after the broadcast.
   const mark = async (): Promise<void> => {
-    if (marks.made) {
+    if (marks.made || answer.cause !== undefined) {
       return;
     }
     marks.made = true;
     await settled(async () => cache.markTransactions(signed));
   };
 
-  let answer = await broadcast(signer.client, signed, txHash);
-  if (answer.cause === undefined) {
-    await mark();
-  }
+  await mark();
   let yieldedAt = Date.now();
   yield { ok: true, status: "sent", txHash, cause: answer.cause };
 
@@ -136,9 +135,9 @@ export async function* commitTransaction(
       await requestor.request("get_transaction", [txHash, "0x1"]),
     );
     if (status === "committed") {
-      // Even once committed: a CCC cache that offered an input would otherwise keep offering
-      // it, spent, until the page reloads.
-      await mark();
+      // Held too, so it gets marked: a CCC cache that offered an input would otherwise keep
+      // offering it, spent, until the page reloads.
+      answer = {};
       return { ok: true, status, txHash };
     }
     if (status === "rejected") {
@@ -148,7 +147,6 @@ export async function* commitTransaction(
     if (status === "pending" || status === "proposed") {
       // The node holds it, which acknowledges it as an accepted broadcast would.
       answer = {};
-      await mark();
       return { ok: true, status: "pending", txHash };
     }
     if (status !== "unknown") {
@@ -167,9 +165,6 @@ export async function* commitTransaction(
       return { ok: false, reason: "abandoned", txHash, cause: answer.cause };
     }
     answer = await broadcast(signer.client, signed, txHash);
-    if (answer.cause === undefined) {
-      await mark();
-    }
     return { ok: true, status: "pending", txHash, cause: answer.cause };
   };
 
@@ -183,6 +178,7 @@ export async function* commitTransaction(
     } catch (error) {
       step = { ok: true, status: "pending", txHash, cause: asError(error) };
     }
+    await mark();
     if (marks.made && !step.ok) {
       // A rejection after marking, the only failed end that can follow one: CCC has no call
       // that takes back the marks of one send (ccc#378), so the whole cache goes, or its
