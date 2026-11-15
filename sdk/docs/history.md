@@ -7,7 +7,7 @@
 
 The parts are summed because an app shows a conversion, not its parts: summing them in the app showed the direct part of one conversion as a separate withdrawal. A transaction that made none of these for the account, or parts of both directions (a dual-ratio order among them), is skipped: the SDK builds no such conversion, and an app couldn't label it. A `for await` that breaks stops the reads, so a page of history costs only that page.
 
-The list includes the conversions still ongoing, which `state.positions` shows under the same `txHash`. An app that lists only completed ones skips those entries at render, against the state it draws the positions from. The read takes no state for this on purpose: a list filtered against a state read at another time would show a conversion sent in between as completed until both refresh.
+The list includes the conversions still ongoing, which `state.positions` shows under the same `txHash`. An app that lists only completed ones skips those entries at render, against the state it draws the positions from, and reads the history after that state, so the history holds nothing the state hasn't seen: read first, it would show a conversion sent in between as completed. The read takes no state for this on purpose, so the app decides when to read it. An entry's `timestamp` is when the conversion was requested; the history lists no collections, so a completed list is ordered by request.
 
 ## One scan
 
