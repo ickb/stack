@@ -23,6 +23,9 @@ const conversionFailureMessages: Record<
   // out. It never says to lower the amount: at the displayed minimum there is nothing to
   // lower, an iCKB-to-CKB order's cells cost the same at any amount.
   "insufficient-capacity": "Not enough spare CKB for the cells and the fee",
+  // A send not yet confirmed, this app's or another's through the same CCC client, spends
+  // an input: the amount is not the problem, so the message names no amount.
+  "inputs-pending": "Another transaction is confirming; try again shortly",
 };
 
 /**
@@ -52,6 +55,7 @@ export async function buildTransactionPreview(
       return txInfoWithError(
         !isCkb2Udt &&
           result.reason !== "amount-too-small" &&
+          result.reason !== "inputs-pending" &&
           state.ickbConvertible < amount &&
           amount <= state.ickbNative + state.ickbCollectable
           ? tooBigForOneMessage

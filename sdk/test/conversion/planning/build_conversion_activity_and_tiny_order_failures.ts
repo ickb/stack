@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { script } from "@ickb/testkit";
+import { script, StubClient } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction } from "../../../src/complete.ts";
@@ -146,6 +146,29 @@ describe("buildConversionTransaction", () => {
       placeholderWithdrawal.owned.cell.outPoint.toHex(),
       placeholderWithdrawal.owner.cell.outPoint.toHex(),
     ]);
+  });
+
+  it("returns inputs-pending when the signer's cache marks an input unusable", async () => {
+    const cache = new ccc.ClientCacheMemory();
+    const signer = new ccc.SignerCkbScriptReadonly(
+      new StubClient({ cache }),
+      script("11"),
+    );
+    const collectable = state({
+      readyWithdrawals: [placeholderWithdrawal],
+      hasCollectable: true,
+    });
+    // An input recorded but not marked is no pending spend.
+    await cache.recordCells(placeholderWithdrawal.owned.cell);
+    await expect(
+      buildConversionTransaction(signer, collectable, CKB_TO_ICKB, 0n),
+    ).resolves.toMatchObject({ ok: true });
+
+    // The second of the two inputs, so every input is checked, not only the first.
+    await cache.markUnusable(placeholderWithdrawal.owner.cell.outPoint);
+    await expect(
+      buildConversionTransaction(signer, collectable, CKB_TO_ICKB, 0n),
+    ).resolves.toEqual({ ok: false, reason: "inputs-pending" });
   });
 
   it("returns a collection's shortfall as the build's value", async () => {

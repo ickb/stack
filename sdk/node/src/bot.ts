@@ -44,6 +44,8 @@ try {
     client,
     accountLocks,
     ...(maxFeeRate === undefined ? {} : { maxFeeRate }),
+    // Completion, not buildConversionTransaction: a rebuild over the bot's own pending send
+    // is its fee bump, which that build would refuse as inputs-pending.
     completeTransaction: async (tx, state) => completeTransaction(tx, { signer, state }),
     commitTransaction: (built) => commitTransaction(signer, built),
   };

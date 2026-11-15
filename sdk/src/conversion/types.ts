@@ -76,6 +76,14 @@ export type ConversionTransactionResult =
        * given iCKB cells short of what the outputs need.
        */
       reason: "insufficient-ckb" | "insufficient-ickb";
+    }
+  | {
+      ok: false;
+      /**
+       * An input of the completed transaction is marked unusable in the signer's client
+       * cache: a send not yet settled spends it. Build again once it commits.
+       */
+      reason: "inputs-pending";
     };
 
 /**

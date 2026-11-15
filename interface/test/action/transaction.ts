@@ -246,6 +246,17 @@ describe("buildTransactionPreview thrown failures", () => {
       ok: false,
       error: "More iCKB than you have",
     });
+    // So does a pending input, which no amount changes.
+    const pending = walletConfigWith({
+      buildConversionTransaction: buildConversionTransactionMock({
+        ok: false,
+        reason: "inputs-pending",
+      }),
+    });
+    await expect(buildTransactionPreview(held, false, 6n, pending)).resolves.toEqual({
+      ok: false,
+      error: "Another transaction is confirming; try again shortly",
+    });
     // Too small stays too small, whatever Max is.
     const tooSmall = walletConfigWith({
       buildConversionTransaction: buildConversionTransactionMock({

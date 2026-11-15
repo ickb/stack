@@ -47,3 +47,4 @@ The failure values left:
 - `insufficient-ickb`;
 - `amount-too-small` with its `minimum`;
 - `insufficient-capacity` from completion, with the CCC capacity error as its `cause`.
+- `inputs-pending`: an input of the completed transaction is marked unusable in the client cache of the signer, spent by a send not yet committed ([the client cache](signing_and_broadcast.md#the-client-cache)).

@@ -85,6 +85,8 @@ function failureMessage(failure: Failure): string {
       return "more iCKB than you have";
     case "insufficient-capacity":
       return "not enough spare CKB for the cells and the fee";
+    case "inputs-pending":
+      return "another transaction is confirming; try again shortly";
     default:
       return unhandled(failure);
   }

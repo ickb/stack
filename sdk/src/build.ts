@@ -39,7 +39,9 @@ type CollectSteps = Pick<
  * wins, so a wallet short of CKB degrades to fewer direct actions plus a larger standing
  * order rather than failing. Failure results are
  * expected planning outcomes; when no plan can be funded the last shortfall is the result,
- * `insufficient-capacity` or `insufficient-ickb`.
+ * `insufficient-capacity` or `insufficient-ickb`. A completed transaction with an input
+ * the signer's client cache marks unusable, spent by a send still pending, is
+ * `inputs-pending`: build again once it settles (sdk/docs/signing_and_broadcast.md).
  * Misuse throws: a state `readState` of this SDK did not return ("state missing"), a
  * negative amount (`RangeError`), a direction that is neither of the two (`TypeError`), and
  * an amount of zero with nothing to collect, which the state's `hasCollectable` tells a
@@ -71,10 +73,27 @@ export async function buildConversionTransaction(
   if (!ckbToIckb && amount > internals.ickbAvailable) {
     return { ok: false, reason: "insufficient-ickb" };
   }
-  if (amount === 0n) {
-    return buildCollectOnlyConversion(signer, internals);
+  const result =
+    amount === 0n
+      ? await buildCollectOnlyConversion(signer, internals)
+      : await buildConversion(signer, internals, amount, ckbToIckb);
+  if (result.ok && (await spendsPending(signer.client, result.tx))) {
+    return { ok: false, reason: "inputs-pending" };
   }
-  return buildConversion(signer, internals, amount, ckbToIckb);
+  return result;
+}
+
+/**
+ * Whether the client cache marks an input of `tx` unusable: a send through CCC or
+ * `commitTransaction` that the chain has not settled spends it. The state read lists
+ * committed cells only, so without this the conversion would race that send for the cell.
+ * The cache only refuses here: it never values a cell or adds one.
+ */
+async function spendsPending(client: ccc.Client, tx: ccc.Transaction): Promise<boolean> {
+  const marks = await Promise.all(
+    tx.inputs.map(async ({ previousOutput }) => client.cache.isUnusable(previousOutput)),
+  );
+  return marks.includes(true);
 }
 
 async function buildCollectOnlyConversion(
