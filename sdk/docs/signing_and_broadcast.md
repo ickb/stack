@@ -49,16 +49,16 @@ Apps that integrate the SDK also send through CCC. Its `sendTransaction` marks t
 The SDK closes both sides itself, so every integrator gets it:
 
 - **The build:** `buildConversionTransaction` returns `inputs-pending` when the signer's client cache marks any input of the completed transaction unusable. Build again once that send commits. It only reads the marks: the state, the balances and Max stay as they are.
-- **The commit:** `commitTransaction` marks the signed transaction once, as `sendTransaction` would, at the first node answer that holds it: an accepted send, a duplicate naming its hash, a `pending` or `proposed` status, or `committed`. It marks nothing for `not-signed`, `expired`, `abandoned` or a first send the node refused, which the node never held.
+- **The commit:** `commitTransaction` marks the signed transaction once, as `sendTransaction` would, at the first node answer that holds it: an accepted send, a duplicate naming its hash, a `pending` or `proposed` status, or `committed`. It marks nothing for `not-signed`, `expired` or `abandoned`, nor for a refused send until a later status shows the node holds it.
 - **A rejection:** a `rejected` end after marking clears the whole cache before the step, since CCC has no call that takes back the marks of one send ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378)). Its inputs would otherwise refuse every build until a reload. The cost: other sends pending at that moment lose their marks for their remaining seconds, and cached transaction bodies are fetched again. CCC keeps the headers.
 
-The cache is trusted only to refuse a build. It never values a cell or adds one: the build spends the cells of the state read, and the send checks each of them against its creating transaction. A wrong mark costs a refused build, nothing more.
+The cache is trusted only to refuse a build. It never values a cell or adds one: the build spends the cells of the state read, and the send checks each of them against its creating transaction. In the SDK, a wrong mark costs a refused build, nothing more; in CCC's own input selection it costs more, as below.
 
 Both cache calls come after the broadcast, where nothing throws. A mark or a clear that throws is dropped: the outcome exists on chain whatever the cache holds. A dropped mark leaves that send unprotected, as before this check; a dropped clear leaves the stale marks below. A mark counts as made once it's called, so one that failed partway is still cleared on a rejection.
 
 The bot doesn't build through `buildConversionTransaction`: it calls `completeTransaction` directly, so the marks of its own sends never refuse its builds. A rebuild over its own stuck send is its intended fee bump, the node replacing it by fee (RBF). Keep it that way. The generator runs one process per turn, so its cache starts empty.
 
-Accepted: marks the SDK can't see end stay until a reload, and every build over those cells returns `inputs-pending` until then. Two are known:
+Accepted: marks the SDK can't see end stay until a reload. Until then every build over those cells returns `inputs-pending`, and CCC keeps offering the dropped send's outputs, its change included, to the app's own sends, which the node then refuses: what CCC already does after its own dropped sends. Two are known:
 
 - an app's own CCC send that the node drops, since CCC never unmarks it ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378));
 - a conversion dropped after the app stopped watching its commit, so no `rejected` step clears it.
