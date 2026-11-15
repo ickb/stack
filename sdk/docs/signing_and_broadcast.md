@@ -44,16 +44,30 @@ The local hash is the identity of the transaction, whatever the node answers. Th
 
 ## The client cache
 
-The commit never marks the client cache. So a CCC send made while a conversion is pending can pick the same cells: the node settles it, refusing one or replacing it by fee (RBF). The bot relies on that, a rebuild over its own stuck send being its intended fee bump. An app that would rather keep CCC off those cells marks them once the conversion is sent:
+Apps that integrate the SDK also send through CCC. Its `sendTransaction` marks the sent transaction in the client cache: the inputs unusable, the outputs offered. Its input selection then skips the marked cells. The state read lists committed cells from the indexer, which knows nothing of a send still pending. So in the seconds before a send commits, a conversion and a CCC send could pick the same cells, and the node would refuse one of them. Worse, CCC offers its cached cells first, without checking they're live: a change cell CCC offered, then spent by an unmarked conversion, stays offered until a reload.
 
-```ts
-await signer.client.cache.markUnusable(
-  built.tx.inputs.map((input) => input.previousOutput),
-);
-```
+The SDK closes both sides itself, so every integrator gets it:
 
-`built.tx.inputs` are the signed inputs: the body check refuses a signer that changes them.
+- **The build:** `buildConversionTransaction` returns `inputs-pending` when the signer's client cache marks any input of the completed transaction unusable. Build again once that send commits. It only reads the marks: the state, the balances and Max stay as they are.
+- **The commit:** `commitTransaction` marks the signed transaction once, as `sendTransaction` would, at the first node answer that holds it: an accepted send, a duplicate naming its hash, a `pending` or `proposed` status, or `committed`. It marks nothing for `not-signed`, `expired`, `abandoned` or a first send the node refused, which the node never held.
+- **A rejection:** a `rejected` end after marking clears the whole cache before the step, since CCC has no call that takes back the marks of one send ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378)). Its inputs would otherwise refuse every build until a reload. The cost: other sends pending at that moment lose their marks for their remaining seconds, and cached transaction bodies are fetched again. CCC keeps the headers.
 
-Marking is left to the app. A conversion that requests a withdrawal can lose its pool deposit to another user, then end `rejected` after its send. CCC has no call that takes back the marks of one send: [its own sends stay marked the same way](https://github.com/ckb-devrel/ccc/issues/378), while `cache.clear()` would also free the inputs of every other pending send. So the marks above outlive a `rejected` commit: the app that set them owns them.
+The cache is trusted only to refuse a build. It never values a cell or adds one: the build spends the cells of the state read, and the send checks each of them against its creating transaction. A wrong mark costs a refused build, nothing more.
+
+Both cache calls come after the broadcast, where nothing throws. A mark or a clear that throws is dropped: the outcome exists on chain whatever the cache holds. A dropped mark leaves that send unprotected, as before this check; a dropped clear leaves the stale marks below. A mark counts as made once it's called, so one that failed partway is still cleared on a rejection.
+
+The bot doesn't build through `buildConversionTransaction`: it calls `completeTransaction` directly, so the marks of its own sends never refuse its builds. A rebuild over its own stuck send is its intended fee bump, the node replacing it by fee (RBF). Keep it that way. The generator runs one process per turn, so its cache starts empty.
+
+Accepted: marks the SDK can't see end stay until a reload, and every build over those cells returns `inputs-pending` until then. Two are known:
+
+- an app's own CCC send that the node drops, since CCC never unmarks it ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378));
+- a conversion dropped after the app stopped watching its commit, so no `rejected` step clears it.
+
+Rejected:
+
+- **Never marking:** the earlier choice, which left marking to the app. Every integrator then had to know the race, and a conversion still spent the cells CCC offered.
+- **Cleanup by the caller after a rejection:** each app would repeat the same clear, and one that forgot would stall its builds until a reload.
+- **Excluding marked cells from the balances or Max:** the cache would then value cells, and a stale mark would hide funds rather than refuse a build.
+- **A guard per app:** the same race in every integrator, each closing it differently or not at all.
 
 Chaining a conversion on another still pending is out of scope. Receipts and deposits are valued at the header of the block that created them, which a pending transaction doesn't have yet.

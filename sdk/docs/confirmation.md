@@ -13,7 +13,7 @@ It reads `get_transaction` at verbosity 1. The typed CCC read hides a rejected t
 - **pending or proposed:** the node holds the transaction, a `pending` step.
 - **unknown:** `rejected` after a refusal, which is final only while the node doesn't know the transaction: a later `pending` status clears it. A refusal is a send failure coded -301, -302 or -1100 to -1199 but -1107 (CKB `rpc/src/error.rs`). After an acknowledgment (an accepted send, a duplicate naming this hash or a pending status), `pending`: the transaction is only watched, never sent again. Otherwise the commit sends the same signed bytes again, unless a fresh tip has reached `broadcastBefore`, which ends `abandoned`.
 
-After the broadcast nothing throws, since the outcome exists on chain. A failed read, a stale tip or a status record it can't read is a `pending` step with the error as `cause`, read again at the next step. Every `cause` is an Error: anything else thrown is wrapped, the original as its cause.
+After the broadcast nothing throws, since the outcome exists on chain. The first acknowledgment, or the commit, marks the transaction in the client cache once ([the client cache](signing_and_broadcast.md#the-client-cache)). A failed read, a stale tip or a status record it can't read is a `pending` step with the error as `cause`, read again at the next step. Every `cause` is an Error: anything else thrown is wrapped, the original as its cause.
 
 ## When it ends
 
@@ -37,4 +37,4 @@ There's no durable store of signed bytes, replay graph or pending overlay. Such 
 
 ## Old headers
 
-CCC keeps old enough headers even across `ClientCacheMemory.clear()`, and a deep reorg is possible, so age alone doesn't make a header immutable. The SDK checks every header against its own hash, so a cached header a reorg dropped still names a real block: a stale entry can only refuse or skip. So no consumer drops its cache after a failure: the bot keeps it for a process, the interface for the life of the page.
+CCC keeps old enough headers even across `ClientCacheMemory.clear()`, and a deep reorg is possible, so age alone doesn't make a header immutable. The SDK checks every header against its own hash, so a cached header a reorg dropped still names a real block: a stale entry can only refuse or skip. So no consumer drops its cache after a failure: the bot keeps it for a process, the interface for the life of the page. The one clear is the commit's own, on a `rejected` end after it marked the transaction, which keeps the headers ([the client cache](signing_and_broadcast.md#the-client-cache)).

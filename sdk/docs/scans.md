@@ -22,7 +22,7 @@ Every scan uses the uncached [`findCells`](../src/utils/utils.ts) loop, 400 cell
 
 Transaction and header reads are batched before the decoding, which is pure. Concurrent reads of one block header, or of one creating transaction, share a request inside the [verified client](node_trust.md#the-verified-client). That client lives for one read. So a batch passes its block numbers as they come: no reader dedupes its own. Each deposit carries its value, so nothing downstream values it again.
 
-The CCC speculative broadcast cache isn't trusted for committed cells.
+The CCC speculative broadcast cache isn't trusted for committed cells. Its marks only refuse a build over a cell a pending send spends ([the client cache](signing_and_broadcast.md#the-client-cache)).
 
 ## Order dates
 

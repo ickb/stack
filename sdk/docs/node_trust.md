@@ -45,6 +45,8 @@ Why the parent, not the tip: a tip can still lose a one-block race. A transactio
 
 ## The cache
 
+The marks of pending sends in the same cache are trusted only to refuse a build, never to value or add a cell ([the client cache](signing_and_broadcast.md#the-client-cache)).
+
 The bot, the generator and the interface size their client caches with `CACHE_SIZES`. The CCC default cache keeps 128 blocks plus 256 transaction bodies: fewer than a pool spans in deposits, or a large book in order origins. So every read fetched most of them again. The larger cache holds 4,096 of each, filling only as far as needed. Cached entries are still checked.
 
 The SDK exports the numbers rather than a ready cache, because the cache belongs to the whole app. One that shares the client for other reads adds its own needs on top, or picks smaller sizes where memory matters. A helper returning the cache was replaced for that. So was a helper taking the minimums of the app: needs that share a cache add up, so a maximum of two sizes undercounts. The array is frozen, since every importer shares it.
