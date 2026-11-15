@@ -49,8 +49,10 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  * reads the status. A transaction the node doesn't know is broadcast again, the same signed
  * bytes, until a node answer acknowledges it or the deadline passes; once acknowledged,
  * it is only watched. The generator is lazy and holds no timer between steps, so a
- * caller's `break` stops it. Nothing here marks the client cache. Why each check exists:
- * sdk/docs/signing_and_broadcast.md.
+ * caller's `break` stops it. Once a node answer acknowledges the transaction, or it
+ * commits, the signer's client cache marks it as CCC's `sendTransaction` would, once; a
+ * rejection after that clears the whole cache. Why each check exists and the cache's
+ * tradeoffs: sdk/docs/signing_and_broadcast.md.
  */
 export async function* commitTransaction(
   signer: ccc.Signer,
@@ -102,7 +104,27 @@ export async function* commitTransaction(
     return;
   }
 
+  const { cache } = signer.client;
+  // Set before the call, so a mark that failed partway is still cleared on a rejection. A
+  // field, since TypeScript keeps a local narrowed to its initial false across the closure.
+  // Stryker disable next-line ObjectLiteral: an absent field reads as false too.
+  const marks = { made: false };
+  // Marks the send as CCC's sendTransaction does, so a CCC send or a build over the same
+  // client keeps off its inputs, once a node answer shows it holds it. The cache is advisory,
+  // trusted only to refuse a build, and the outcome exists on chain whatever it holds, so a
+  // cache that throws leaves this send unmarked rather than throwing after the broadcast.
+  const mark = async (): Promise<void> => {
+    if (marks.made) {
+      return;
+    }
+    marks.made = true;
+    await settled(async () => cache.markTransactions(signed));
+  };
+
   let answer = await broadcast(signer.client, signed, txHash);
+  if (answer.cause === undefined) {
+    await mark();
+  }
   let yieldedAt = Date.now();
   yield { ok: true, status: "sent", txHash, cause: answer.cause };
 
@@ -114,6 +136,9 @@ export async function* commitTransaction(
       await requestor.request("get_transaction", [txHash, "0x1"]),
     );
     if (status === "committed") {
+      // Even once committed: a CCC cache that offered an input would otherwise keep offering
+      // it, spent, until the page reloads.
+      await mark();
       return { ok: true, status, txHash };
     }
     if (status === "rejected") {
@@ -123,6 +148,7 @@ export async function* commitTransaction(
     if (status === "pending" || status === "proposed") {
       // The node holds it, which acknowledges it as an accepted broadcast would.
       answer = {};
+      await mark();
       return { ok: true, status: "pending", txHash };
     }
     if (status !== "unknown") {
@@ -141,6 +167,9 @@ export async function* commitTransaction(
       return { ok: false, reason: "abandoned", txHash, cause: answer.cause };
     }
     answer = await broadcast(signer.client, signed, txHash);
+    if (answer.cause === undefined) {
+      await mark();
+    }
     return { ok: true, status: "pending", txHash, cause: answer.cause };
   };
 
@@ -153,6 +182,13 @@ export async function* commitTransaction(
       step = await settle();
     } catch (error) {
       step = { ok: true, status: "pending", txHash, cause: asError(error) };
+    }
+    if (marks.made && !step.ok) {
+      // A rejection after marking, the only failed end that can follow one: CCC has no call
+      // that takes back the marks of one send (ccc#378), so the whole cache goes, or its
+      // inputs would refuse every build until a reload. A clear that throws leaves the marks,
+      // the same accepted stall, rather than throwing after the broadcast.
+      await settled(async () => cache.clear());
     }
     yieldedAt = Date.now();
     yield step;
@@ -232,6 +268,15 @@ function asError(thrown: unknown): Error {
       ? thrown.message
       : String(thrown);
   return new Error(message, { cause: thrown });
+}
+
+/** Runs a cache call whose failure, a sync throw included, changes no outcome of the commit. */
+async function settled(call: () => Promise<void>): Promise<void> {
+  try {
+    await call();
+  } catch {
+    // Dropped on purpose: see the two callers.
+  }
 }
 
 async function sleep(ms: number): Promise<void> {

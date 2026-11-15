@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { BroadcastDeadline } from "../../src/dao.ts";
 import { withInternal } from "../../src/internal.ts";
 import { commitTransaction, type CommitStep } from "../../src/send/commit_transaction.ts";
@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe("commitTransaction steps", () => {
   it("broadcasts once, then reads the status until it commits", async () => {
-    const { signer, signed, node, request, send, mark } = commitFixture();
+    const { signer, signed, node, request, send, mark, clear } = commitFixture();
     node.status = "pending";
     const steps = commitTransaction(signer, built());
 
@@ -41,7 +41,9 @@ describe("commitTransaction steps", () => {
     expect(request).toHaveBeenCalledWith("get_transaction", [TX_HASH, "0x1"]);
     expect(request).toHaveBeenCalledTimes(3);
     expect(send).toHaveBeenCalledExactlyOnceWith(signed);
-    expect(mark).not.toHaveBeenCalled();
+    // Marked at the accepted broadcast, then never again.
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it("reads 10 s after the previous step, holding no timer between steps", async () => {
@@ -185,25 +187,29 @@ describe("commitTransaction status record", () => {
 
 describe("commitTransaction broadcast", () => {
   it("broadcasts an unknown transaction again until a node answer acknowledges it", async () => {
-    const { signer, send } = commitFixture();
+    const { signer, signed, send, mark } = commitFixture();
     const again = new TypeError("socket hang up");
     send.mockRejectedValueOnce(LOST).mockRejectedValueOnce(again);
     const steps = commitTransaction(signer, built());
 
     await expect(first(steps)).resolves.toEqual({ ...SENT, cause: LOST });
     await expect(after(steps)).resolves.toEqual({ ...PENDING, cause: again });
+    expect(mark).not.toHaveBeenCalled();
     await expect(after(steps)).resolves.toEqual(PENDING);
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
     // Acknowledged now: an unknown status is waited out, never sent again.
     await expect(after(steps)).resolves.toEqual(PENDING);
     expect(send).toHaveBeenCalledTimes(3);
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
   });
 
   it("takes a duplicate naming this transaction as acknowledged", async () => {
-    const { signer, signed, send } = commitFixture();
+    const { signer, signed, send, mark } = commitFixture();
     send.mockRejectedValueOnce(duplicatedTransaction(TX_HASH));
     const steps = commitTransaction(signer, built());
 
     await expect(first(steps)).resolves.toEqual(SENT);
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
     await expect(after(steps)).resolves.toEqual(PENDING);
     expect(send).toHaveBeenCalledExactlyOnceWith(signed);
   });
@@ -211,7 +217,7 @@ describe("commitTransaction broadcast", () => {
   it.each([-301, -302, -1100, -1111, -1199])(
     "ends rejected when the node refused it with %i and still doesn't know it",
     async (code) => {
-      const { signer, signed, send } = commitFixture();
+      const { signer, signed, send, mark, clear } = commitFixture();
       const refusal = new ccc.ErrorClientBase({ code, message: "refused", data: "" });
       send.mockRejectedValueOnce(refusal);
       const steps = commitTransaction(signer, built());
@@ -224,6 +230,9 @@ describe("commitTransaction broadcast", () => {
         cause: refusal,
       });
       expect(send).toHaveBeenCalledExactlyOnceWith(signed);
+      // Refused, never held: nothing to mark, so nothing to clear.
+      expect(mark).not.toHaveBeenCalled();
+      expect(clear).not.toHaveBeenCalled();
     },
   );
 
@@ -257,24 +266,76 @@ describe("commitTransaction broadcast", () => {
   );
 
   it("forgets a refusal once the node holds the transaction", async () => {
-    const { signer, signed, node, send } = commitFixture();
+    const { signer, signed, node, send, mark } = commitFixture();
     send.mockRejectedValueOnce(
       new ccc.ErrorClientBase({ code: -1111, message: "", data: "" }),
     );
     node.status = "pending";
     const steps = commitTransaction(signer, built());
     await first(steps);
+    expect(mark).not.toHaveBeenCalled();
 
     await expect(after(steps)).resolves.toEqual(PENDING);
+    // Held at the node: marked as an accepted broadcast would be.
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
     node.status = "unknown";
     await expect(after(steps)).resolves.toEqual(PENDING);
     expect(send).toHaveBeenCalledExactlyOnceWith(signed);
   });
 });
 
+describe("commitTransaction client cache", () => {
+  it("marks a transaction first seen committed", async () => {
+    const { signer, signed, node, send, mark } = commitFixture();
+    send.mockRejectedValueOnce(LOST);
+    node.status = "committed";
+    const steps = commitTransaction(signer, built());
+    await first(steps);
+    expect(mark).not.toHaveBeenCalled();
+
+    await expect(after(steps)).resolves.toEqual(COMMITTED);
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
+  });
+
+  it("clears the cache before a marked transaction's rejected step", async () => {
+    const { signer, node, cache, clear } = commitFixture();
+    const other = { txHash: hash("84"), index: 0n };
+    await cache.markUnusable(other);
+    node.status = "pending";
+    const steps = commitTransaction(signer, built());
+    await first(steps);
+    await expect(after(steps)).resolves.toEqual(PENDING);
+    expect(clear).not.toHaveBeenCalled();
+
+    node.status = "rejected";
+    await expect(after(steps)).resolves.toMatchObject({ ok: false, reason: "rejected" });
+    expect(clear).toHaveBeenCalledExactlyOnceWith();
+    // CCC has no per-send unmark: every mark goes, another send's too.
+    await expect(cache.isUnusable(other)).resolves.toBe(false);
+  });
+
+  it("keeps a cache that throws from turning a sent transaction into a throw", async () => {
+    const { signer, signed, node, mark, clear } = commitFixture();
+    mark.mockRejectedValueOnce(new Error("cache down"));
+    clear.mockImplementationOnce(() => {
+      throw new Error("cache down");
+    });
+    node.status = "pending";
+    const steps = commitTransaction(signer, built());
+
+    await expect(first(steps)).resolves.toEqual(SENT);
+    await expect(after(steps)).resolves.toEqual(PENDING);
+    // The failed mark still counts: a mark that failed partway is cleared on a rejection.
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
+    node.status = "rejected";
+    await expect(after(steps)).resolves.toMatchObject({ ok: false, reason: "rejected" });
+    expect(clear).toHaveBeenCalledExactlyOnceWith();
+  });
+});
+
 describe("commitTransaction broadcast deadline", () => {
   it("ends expired, sending nothing, once the tip reached the deadline", async () => {
-    const { signer, send } = commitFixture();
+    const { signer, send, mark } = commitFixture();
     const steps = commitTransaction(signer, built(REACHED));
 
     await expect(first(steps)).resolves.toEqual({
@@ -284,10 +345,11 @@ describe("commitTransaction broadcast deadline", () => {
     });
     await expect(steps.next()).resolves.toMatchObject({ done: true });
     expect(send).not.toHaveBeenCalled();
+    expect(mark).not.toHaveBeenCalled();
   });
 
   it("sends again before the deadline and abandons it once the tip reaches it", async () => {
-    const { signer, node, send } = commitFixture();
+    const { signer, node, send, mark, clear } = commitFixture();
     send.mockRejectedValue(LOST);
     const steps = commitTransaction(signer, built(BEFORE));
     await first(steps);
@@ -302,6 +364,8 @@ describe("commitTransaction broadcast deadline", () => {
     });
     await expect(steps.next()).resolves.toMatchObject({ done: true });
     expect(send).toHaveBeenCalledTimes(2);
+    expect(mark).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it("reports a stale tip as pending, sending nothing until a fresh one", async () => {
@@ -327,7 +391,7 @@ describe("commitTransaction signing", () => {
       ["User rejected", new Error("User rejected", { cause: "User rejected" })],
       [LOST, LOST],
     ] as const) {
-      const { signer, send, signOnlyTransaction } = commitFixture();
+      const { signer, send, mark, signOnlyTransaction } = commitFixture();
       signOnlyTransaction.mockRejectedValueOnce(refusal);
       const steps = commitTransaction(signer, built());
 
@@ -341,6 +405,7 @@ describe("commitTransaction signing", () => {
       expect(step.cause).toBeInstanceOf(Error);
       await expect(steps.next()).resolves.toMatchObject({ done: true });
       expect(send).not.toHaveBeenCalled();
+      expect(mark).not.toHaveBeenCalled();
     }
   });
 
@@ -429,7 +494,8 @@ interface Node {
 
 /**
  * A signer over an empty transaction, signed as `TX_HASH`, on a node whose status and tip
- * a test sets through `node`; the clock is frozen at the tip's date.
+ * a test sets through `node`, its client holding a CCC memory cache; the clock is frozen at
+ * the tip's date.
  */
 function commitFixture(): {
   signer: ccc.Signer;
@@ -439,7 +505,9 @@ function commitFixture(): {
     typeof vi.fn<(method: string, params: unknown) => Promise<unknown>>
   >;
   send: ReturnType<typeof vi.fn<(tx: ccc.TransactionLike) => Promise<ccc.Hex>>>;
-  mark: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  cache: ccc.ClientCacheMemory;
+  mark: MockInstance<ccc.ClientCacheMemory["markTransactions"]>;
+  clear: MockInstance<ccc.ClientCacheMemory["clear"]>;
   prepareTransaction: ReturnType<typeof vi.fn<() => Promise<ccc.Transaction>>>;
   signOnlyTransaction: ReturnType<typeof vi.fn<() => Promise<ccc.Transaction>>>;
 } {
@@ -466,9 +534,10 @@ function commitFixture(): {
     await Promise.resolve();
     return TX_HASH;
   });
-  const mark = vi.fn(async () => {
-    await Promise.resolve();
-  });
+  // CCC's own cache, its calls observed.
+  const cache = new ccc.ClientCacheMemory();
+  const mark = vi.spyOn(cache, "markTransactions");
+  const clear = vi.spyOn(cache, "clear");
   const client = {
     requestor: { request },
     getTipHeader: async (): Promise<ccc.ClientBlockHeader> => {
@@ -476,7 +545,7 @@ function commitFixture(): {
       return node.tip;
     },
     sendTransactionNoCache: send,
-    cache: { markTransactions: mark },
+    cache,
   };
   const prepareTransaction = vi.fn(async () => {
     await Promise.resolve();
@@ -494,7 +563,9 @@ function commitFixture(): {
     node,
     request,
     send,
+    cache,
     mark,
+    clear,
     prepareTransaction,
     signOnlyTransaction,
   };

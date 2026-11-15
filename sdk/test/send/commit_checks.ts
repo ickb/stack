@@ -55,13 +55,18 @@ describe("commitTransaction", () => {
       calls.push("send");
       return TX_HASH;
     });
+    mark.mockImplementation(async () => {
+      await Promise.resolve();
+      calls.push("mark");
+    });
 
     await expect(
       firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
     ).resolves.toEqual(SENT);
 
-    expect(calls).toEqual(["getTransaction", "sign", "hash", "send"]);
-    expect(mark).not.toHaveBeenCalled();
+    // Marked once the node took it, before the caller sees the step.
+    expect(calls).toEqual(["getTransaction", "sign", "hash", "send", "mark"]);
+    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
   });
 
   it("sends the planned fee and refuses a shannon more before broadcast", async () => {
