@@ -45,8 +45,8 @@ export function conversionWorthSamples(
   chain: RootConfig["chain"],
   isCkb2Udt: boolean,
 ): IckbWorthSamples {
-  const [first, second, ...rest] = ickb.ickbWorthHistory(chain);
-  const convert = ({ time, ckbPerIckb }: ickb.IckbWorthPoint): IckbWorthSample => ({
+  const [first, second, ...rest] = ickb.worthCurve(chain);
+  const convert = ({ time, ckbPerIckb }: ickb.WorthPoint): IckbWorthSample => ({
     date: time,
     value: isCkb2Udt ? 1 / ckbPerIckb : ckbPerIckb,
   });

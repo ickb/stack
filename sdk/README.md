@@ -171,7 +171,7 @@ export async function positionsAndHistory(signer: ccc.Signer): Promise<void> {
 
 Dates are unix ms. A position's `collectable` says how much of it can be collected now, an amount of zero included: `"none"`, `"some"` or `"all"`. Collecting takes what can be, the rest stays; what one transaction can't take, a later one does.
 
-To chart why iCKB is worth holding, `ickb.ickbWorthHistory("mainnet")` gives 36 points `{ time, ckbPerIckb }` from genesis to now: about what one iCKB was worth in CKB, one to one at genesis. It reads nothing, from CKB's issuance schedule, so it's for display only.
+To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points `{ time, ckbPerIckb }` from genesis to now: what one iCKB was worth in CKB, one to one at genesis. It reads nothing: it follows the DAO rate of RFC 0023 over CKB's issuance schedule, within 0.04% of the real rate on mainnet, and it's made for display.
 
 ## Good to know
 

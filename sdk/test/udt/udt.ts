@@ -17,11 +17,11 @@ import {
   exchangeRatioAt,
   ickbAccountingRatio,
   ickbValue,
-  ickbWorthHistory,
   inputBalance,
   isUdt,
   minimumXudtCellCapacity,
   udtFromCkb,
+  worthCurve,
 } from "../../src/udt.ts";
 
 // This package is browser-safe and loads no node types; declare the one node
@@ -254,7 +254,7 @@ describe("iCKB conversion", () => {
   });
 });
 
-describe("ickbWorthHistory", () => {
+describe("worthCurve", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -262,7 +262,7 @@ describe("ickbWorthHistory", () => {
   it("runs from one to one at genesis to now in 36 points", () => {
     const now = new Date("2026-06-07T18:43:08.091Z");
     vi.useFakeTimers({ now });
-    const points = ickbWorthHistory("mainnet");
+    const points = worthCurve("mainnet");
 
     expect(points).toHaveLength(36);
     expect(points[0]).toEqual({
@@ -276,12 +276,12 @@ describe("ickbWorthHistory", () => {
 
   it("starts each chain at its own genesis", () => {
     vi.useFakeTimers({ now: new Date("2026-11-14T18:20:00Z") });
-    const testnet = ickbWorthHistory("testnet");
+    const testnet = worthCurve("testnet");
 
     expect(testnet[0].time).toEqual(new Date("2020-05-12T09:37:10Z"));
     // Testnet's live rate that day was 1.19550 CKB per iCKB, net of the occupied capacity.
     expect(Math.abs((testnet.at(-1)?.ckbPerIckb ?? 0) - 1.1955)).toBeLessThan(0.001);
-    expect(ickbWorthHistory("mainnet").at(-1)?.ckbPerIckb).toBeGreaterThan(
+    expect(worthCurve("mainnet").at(-1)?.ckbPerIckb).toBeGreaterThan(
       testnet.at(-1)?.ckbPerIckb ?? Infinity,
     );
   });

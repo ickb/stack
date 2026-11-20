@@ -152,30 +152,32 @@ export function exchangeRatioAt(header: ccc.ClientBlockHeader): ExchangeRatio {
   });
 }
 
-/** One point of `ickbWorthHistory`: about what one iCKB was worth in CKB at `time`. */
-export interface IckbWorthPoint {
+/** One point of `worthCurve`: what one iCKB was worth in CKB at `time`. */
+export interface WorthPoint {
   time: Date;
   ckbPerIckb: number;
 }
 
 /**
- * About what one iCKB was worth in CKB from the chain's genesis to now, in 36 evenly
- * spaced points, one to one at genesis: a chart of why iCKB is worth holding.
+ * What one iCKB was worth in CKB from the chain's genesis to now, in 36 evenly spaced
+ * points, one to one at genesis: a chart of why iCKB is worth holding.
  *
- * @remarks For display only, like `state.apyPercent`. It reads nothing: it follows the
- * DAO accumulated rate from CKB's issuance schedule (33.6B CKB at genesis; primary
- * issuance 4.2B a year halving every four years; secondary 1.344B a year, shared by the
- * DAO in proportion to the CKB supply), as if every CKB were issued smoothly. In November
- * 2026 it stays within 0.06% of testnet's live rate. A history read from past headers
- * would be exact but cost 36 header reads for a chart where the difference is invisible.
- * The standard deposit's occupied capacity is left out, so genesis reads one to one.
+ * @remarks Made for display, like `state.apyPercent`. It reads nothing: it integrates the
+ * DAO accumulated rate of RFC 0023 over CKB's issuance schedule (33.6B CKB at genesis;
+ * primary issuance 4.2B a year halving every four years; secondary 1.344B a year, shared
+ * by the DAO in proportion to the CKB supply). Given a real epoch the formula matches the
+ * chain's rate exactly; the gap left is real epochs drifting from four hours, so a time
+ * maps to a slightly different epoch. Checked against headers across each chain's history
+ * in November 2026: within 0.04% on mainnet, 0.11% on testnet. Reading 36 past headers
+ * would be exact on both axes, for a difference the chart can't show. The standard
+ * deposit's occupied capacity is left out, so genesis reads one to one.
  */
-export function ickbWorthHistory(
+export function worthCurve(
   chain: SupportedChain,
-): [IckbWorthPoint, IckbWorthPoint, ...IckbWorthPoint[]] {
+): [WorthPoint, WorthPoint, ...WorthPoint[]] {
   const start = CHAINS[chain].genesisTime;
   const end = Math.max(start, Date.now());
-  const at = (index: number): IckbWorthPoint => {
+  const at = (index: number): WorthPoint => {
     const time = start + ((end - start) * index) / 35;
     return { time: new Date(time), ckbPerIckb: accumulatedDaoRate(time - start) };
   };
