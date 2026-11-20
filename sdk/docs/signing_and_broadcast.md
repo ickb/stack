@@ -52,6 +52,8 @@ The SDK closes both sides itself, so every integrator gets it:
 - **The commit:** `commitTransaction` marks the signed transaction once, as `sendTransaction` would, at the first node answer that holds it: an accepted send, a duplicate naming its hash, a `pending` or `proposed` status, or `committed`. It marks nothing for `not-signed`, `expired` or `abandoned`, nor for a refused send until a later status shows the node holds it.
 - **A rejection:** a `rejected` end after marking clears the whole cache before the step, since CCC has no call that takes back the marks of one send ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378)). Its inputs would otherwise refuse every build until a reload. The cost: other sends pending at that moment lose their marks for their remaining seconds, and cached transaction bodies are fetched again. CCC keeps the headers.
 
+A conversion spends every liquid cell of the wallet, so an app send made while it is pending builds on its change. If the conversion is rejected, that send fails with it, and the clear removes the marks of both. To keep marks of your own across a clear, re-apply them afterwards: a `ClientCacheMemory` subclass whose `clear()` re-marks your signed, still pending transactions is the simplest way. Re-mark the signed bytes, since preparing a transaction can add cell deps, which changes its hash and so its outputs.
+
 The cache is trusted only to refuse a build. It never values a cell or adds one: the build spends the cells of the state read, and the send checks each of them against its creating transaction. In the SDK, a wrong mark costs a refused build, nothing more; in CCC's own input selection it costs more, as below.
 
 Both cache calls come after the broadcast, where nothing throws. A mark or a clear that throws is dropped: the outcome exists on chain whatever the cache holds. A dropped mark leaves that send unprotected, as before this check; a dropped clear leaves the stale marks below. A mark counts as made once it's called, so one that failed partway is still cleared on a rejection.
@@ -65,9 +67,12 @@ Accepted: marks the SDK can't see end stay until a reload. Until then every buil
 
 Rejected:
 
-- **Never marking:** the earlier choice, which left marking to the app. Every integrator then had to know the race, and a conversion still spent the cells CCC offered.
+- **Never marking:** marking would be left to the app. Every integrator then had to know the race, and a conversion still spent the cells CCC offered.
 - **Cleanup by the caller after a rejection:** each app would repeat the same clear, and one that forgot would stall its builds until a reload.
 - **Excluding marked cells from the balances or Max:** the cache would then value cells, and a stale mark would hide funds rather than refuse a build.
+- **Undoing only the rejected send:** CCC's cache doesn't record what spent a cell, so a send chained on the conversion, the common case, would keep its outputs offered though they never exist.
+- **Marking only the inputs:** no app send could then use the change, so every one would fail while a conversion is pending.
+- **A second client with its own cache for the SDK:** the marks would stop being shared, and the race would return.
 - **A guard per app:** the same race in every integrator, each closing it differently or not at all.
 
 Chaining a conversion on another still pending is out of scope. Receipts and deposits are valued at the header of the block that created them, which a pending transaction doesn't have yet.
