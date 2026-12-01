@@ -115,8 +115,9 @@ function isAvailabilityMessage(message: string): boolean {
 }
 
 /**
- * The balance row counts a conversion's cells as converting, so a 2,000 CKB order read
- * 2,295 CKB converting and then 295 CKB collectable; this names that part before signing.
+ * The balance rows count a conversion's cells with its amount, so a 2,000 CKB order read
+ * 2,295 CKB converting and then 295 CKB collectable (a direct part's receipt is collectable
+ * at once); this names that part before signing.
  */
 function cellSpaceText(cellSpace: bigint): string {
   return `Includes ${groupDigits(ccc.fixedPointToString(cellSpace))} CKB of cell space, returned when collected.`;

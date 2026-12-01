@@ -20,7 +20,7 @@ A conversion's cells hold CKB beyond what it converts: not converted, only held 
 
 - **An order cell:** its occupied capacity. The rest of its CKB is the amount, or what fills converted into it.
 - **An order's master, a receipt, a withdrawal's owner cell:** its whole capacity. A receipt holds beyond its occupied part the CKB for the outputs its collection creates.
-- **Any other cell:** none. A deposit holds the amount; a withdrawal request holds its deposit's capacity, which the iCKB the conversion took paid for.
+- **Any other cell:** none. A deposit holds the amount; a withdrawal request holds its deposit's capacity, all of it received: the iCKB paid for its free part, and its occupied part comes with it.
 
 `cellSpaceCollectable` is the cell space within `ckbCollectable`. The rest is the CKB the collection yields: the matured withdrawals' and the orders' beyond their cell space. So an app shows what a collection returns before building it: the iCKB and CKB it yields, and the cell space it returns, apart. A request collects the same, so its preview can show it as well. Like `ckbCollectable`, it counts receipts past one transaction's share. The accepted cost is one subtraction for the yielded CKB.
 
