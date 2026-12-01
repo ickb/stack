@@ -9,7 +9,7 @@ How one state read becomes the `State` a wallet shows, beside the internals the 
 Each asset's balance comes in three parts, which add up to everything the account holds:
 
 - **Native** (`ckbNative`, `ickbNative`): in the wallet, the capacity of iCKB cells counted as CKB.
-- **Collectable** (`ckbCollectable`, `ickbCollectable`): ready now. All the receipts, the matured withdrawals and the orders to collect that one transaction takes. The next transaction, or a build of amount zero, brings it into the wallet. Receipts past one transaction's share count here too, collected by the ones after.
+- **Collectable** (`ckbCollectable`, `ickbCollectable`): ready now, the CKB with its [cell space](#cell-space), `cellSpaceCollectable`. All the receipts, the matured withdrawals and the orders to collect that one transaction takes. The next transaction, or a build of amount zero, brings it into the wallet. Receipts past one transaction's share count here too, collected by the ones after.
 - **Converting** (`ckbConverting`, `ickbConverting`): withdrawals not yet matured and orders still on the book, plus ready ones past one transaction's share ([limits of one transaction](transaction_limits.md)).
 
 The SDK gives the three parts rather than totals: every app subtracted the totals to show them, and one showed the native-plus-collectable total as "in wallet".
@@ -21,6 +21,15 @@ A conversion's cells hold CKB beyond what it converts: not converted, only held 
 - **An order cell:** its occupied capacity. The rest of its CKB is the amount, or what fills converted into it.
 - **An order's master, a receipt, a withdrawal's owner cell:** its whole capacity. A receipt holds beyond its occupied part the CKB for the outputs its collection creates.
 - **Any other cell:** none. A deposit holds the amount; a withdrawal request holds its deposit's capacity, which the iCKB the conversion took paid for.
+
+`cellSpaceCollectable` is the cell space within `ckbCollectable`. The rest is the CKB the collection yields: the matured withdrawals' and the orders' beyond their cell space. So an app shows what a collection returns before building it: the iCKB and CKB it yields, and the cell space it returns, apart. A request collects the same, so its preview can show it as well. Like `ckbCollectable`, it counts receipts past one transaction's share. The accepted cost is one subtraction for the yielded CKB.
+
+Rejected:
+
+- **Taking the cell space out of `ckbCollectable`:** the three parts would stop adding up to what the account holds, and an app adding them for a balance would drop it without notice.
+- **The build result naming what its transaction collects:** a collection and a request both collect the set of the state unchanged, and an app shows what is collectable before any build.
+- **A figure per position:** a collect screen shows one total, so every position would carry a field for it.
+- **The cell space still converting:** no app shows it apart; `ckbConverting` keeps it.
 
 ## Ready or converting
 

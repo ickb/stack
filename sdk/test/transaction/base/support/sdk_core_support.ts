@@ -72,6 +72,7 @@ export function state(overrides: Partial<TestState> = {}): TestState {
     ickbNative: 0n,
     ckbCollectable: 0n,
     ickbCollectable: 0n,
+    cellSpaceCollectable: 0n,
     ckbConverting: 0n,
     ickbConverting: 0n,
     ckbAvailable: 0n,

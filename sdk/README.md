@@ -143,7 +143,7 @@ An amount of zero collects what's ready without converting anything new: `state.
 
 ## Balances
 
-Each balance comes in three parts, for CKB and iCKB alike: `ckbNative` is in the wallet, `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero, and `ckbConverting` is still converting. Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee.
+Each balance comes in three parts, for CKB and iCKB alike: `ckbNative` is in the wallet, `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero, and `ckbConverting` is still converting. Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". `cellSpaceCollectable` is the part of `ckbCollectable` that only returns the [cell space](docs/projection.md#cell-space) a request took beside its amount, so a collect screen can show it apart from the converted funds. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee.
 
 ## Positions and history
 

@@ -126,6 +126,13 @@ export interface State {
   /** iCKB ready to collect: the receipts' and the collectable orders'. */
   ickbCollectable: bigint;
   /**
+   * The cell space in `ckbCollectable`: the CKB its cells hold beyond what they convert,
+   * which collecting returns as the request took it (sdk/docs/projection.md#cell-space).
+   * The rest of `ckbCollectable` is the matured withdrawals' CKB and the orders' beyond
+   * their cell space.
+   */
+  cellSpaceCollectable: bigint;
+  /**
    * CKB still converting: in the withdrawals not yet matured and the orders still on the
    * book, ready ones past one transaction's share included.
    */

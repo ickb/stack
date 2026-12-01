@@ -103,6 +103,7 @@ export function state(overrides: Partial<ickb.State> = {}): ickb.State {
     ickbNative: 0n,
     ckbCollectable: 0n,
     ickbCollectable: 0n,
+    cellSpaceCollectable: 0n,
     ckbConverting: 0n,
     ickbConverting: 0n,
     ckbConvertible: 0n,

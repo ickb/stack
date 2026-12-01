@@ -149,6 +149,14 @@ export function projectState(
       ickbNative,
       ckbCollectable: ckbAvailable - ckbNative,
       ickbCollectable: ickbAvailable - ickbNative,
+      cellSpaceCollectable: sumValues(
+        [
+          ...account.receipts.map(({ cell }) => cell),
+          ...readyWithdrawals.map(({ owner }) => owner.cell),
+          ...availableOrders.flatMap(({ order, master }) => [order.cell, master.cell]),
+        ],
+        cellSpaceOf,
+      ),
       ckbConverting: sumCkb(pendingWithdrawals) + sumCkb(pendingOrders),
       ickbConverting: sumUdt(pendingOrders),
       ckbConvertible: internals.ckbConvertible,

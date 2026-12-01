@@ -1,6 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ICKB_LOGIC } from "../../../src/constants.ts";
 import {
   MAX_COLLECTED_ORDERS,
   MAX_OFFERED_ICKB_CELLS,
@@ -29,10 +30,12 @@ import {
 import {
   nativeUdtCell,
   plainCapacityCell,
+  readyWithdrawalGroup,
+  receiptCell,
   receiptValue,
   withdrawalValue,
 } from "../../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
-import { state } from "../../transaction/base/support/sdk_core_support.ts";
+import { baseTip, state } from "../../transaction/base/support/sdk_core_support.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -116,6 +119,51 @@ describe("projectState account values", () => {
     // The withdrawal's iCKB is not the account's: only the pending order's counts.
     expect(projection.ckbConverting).toBe(17n + pendingOrder.ckbValue);
     expect(projection.ickbConverting).toBe(pendingOrder.udtValue);
+  });
+
+  it("names the cell space of what is collectable, as the build values the cells it creates", () => {
+    const lock = script("11");
+    const receipt = receiptCell("31", lock, ICKB_LOGIC, baseTip);
+    const withdrawal = readyWithdrawalGroup({
+      ownerLock: lock,
+      depositHeader: baseTip,
+      withdrawalHeader: baseTip,
+    });
+    // A buy at par: the bot takes it whole in neither direction, so it is collected.
+    const {
+      group: order,
+      orderCell,
+      masterCell,
+    } = makeOrderGroup({
+      ownerLock: lock,
+      txHashByte: "72",
+    });
+    // A sell past par stays on the book: its cell space is converting, not collectable.
+    const pendingOrder = makeOrderGroup({
+      ownerLock: lock,
+      txHashByte: "73",
+      ratio: { ckbScale: 2n, udtScale: 1n },
+      isCkb2Udt: false,
+      udtValue: 10n ** 10n,
+    }).group;
+
+    const projection = project({ receipts: [receipt], withdrawalGroups: [withdrawal] }, [
+      order,
+      pendingOrder,
+    ]);
+
+    expect(projection.availableOrders).toEqual([order]);
+    // The receipt, the owner cell and the master whole; the order cell its occupied part.
+    const cellSpace =
+      receipt.cell.cellOutput.capacity +
+      withdrawal.owner.cell.cellOutput.capacity +
+      ccc.fixedPointFrom(orderCell.occupiedSize) +
+      masterCell.cellOutput.capacity;
+    expect(projection.cellSpaceCollectable).toBe(cellSpace);
+    // The rest of the collectable CKB is what the withdrawal and the order yield.
+    expect(projection.ckbCollectable - cellSpace).toBe(
+      withdrawal.owned.ckbValue + order.order.ckbUnoccupied,
+    );
   });
 
   it("keeps ready as many matured withdrawals as the deployed script addresses, receipts aside", () => {

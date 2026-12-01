@@ -101,6 +101,7 @@ describe("projectState", () => {
       "ickbNative",
       "ckbCollectable",
       "ickbCollectable",
+      "cellSpaceCollectable",
       "ckbConverting",
       "ickbConverting",
       "ckbConvertible",
