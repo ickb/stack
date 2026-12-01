@@ -41,8 +41,12 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  * withdrawal requests must be broadcast before, if any, and the commit ends `expired` once a
  * fresh tip reaches it. So pass the whole result, or a spread copy: one without that key,
  * such as a hand-built `{ tx, plannedFee }`, throws "build result missing" before the
- * signer is asked. Until the broadcast, only the signature is caught: preparing
- * the transaction reads nodes and services, and it and every check throw as defects.
+ * signer is asked. The signer gets `built.tx` itself: as with CCC's `signTransaction`,
+ * preparing and signing may change it in place, so afterwards it can hold the prepared or
+ * signed transaction. Committing it again, as after a declined signature, is fine: CCC's
+ * signers reset the witness they sign. Until the broadcast, only the signature is caught:
+ * preparing the transaction reads nodes and services, and it and every check throw as
+ * defects.
  * After the broadcast nothing throws, since the outcome exists on chain: a failed read
  * is a `pending` step with its `cause`, retried at the next step.
  * Each step after `sent` waits what is left of 10 seconds since the previous one, then
