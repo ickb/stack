@@ -10,7 +10,7 @@ A built conversion carries:
 - `plannedFee`: the fee completion priced, the limit the [send](signing_and_broadcast.md) refuses to exceed.
 - `estimatedMaturity`: when this conversion alone is collectable, in unix ms from the tip: its direct claims plus its order estimate, or the tip for a collection. What is already converting is dated by the positions.
 - `conversionKind`: `order`, `direct-plus-order`, or `collect-only` for a collection.
-- `orderOccupiedCapacity`: the CKB the minted order and master cells take beyond the amount, which collecting the order returns. Zero for a collection.
+- `cellSpace`: the CKB the cells this conversion creates for the wallet hold beyond the amount: its order's occupied part and its master, its receipt and its withdrawal owner cells ([cell space](projection.md#cell-space)). Collecting them returns it. Zero for a collection.
 - `conversionFee`: the CKB the minted order gives up, its own amount priced as `quoteConversion` prices `ckbFee`. The direct part pays none, so a direct-plus-order conversion pays less than the quote of its whole amount, which is only the estimate before the build. Zero for a collection.
   Every field is present on every result: one with nothing to say holds zero.
 

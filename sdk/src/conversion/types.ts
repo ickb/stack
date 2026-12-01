@@ -35,11 +35,12 @@ export type ConversionTransactionResult =
       /** Composition of the selected conversion path. */
       conversionKind: ConversionKind;
       /**
-       * CKB the minted order and its master cell occupy, beyond the amount converting: the
-       * wallet holds it in the order until it is collected. Zero for a collection, which
-       * mints none.
+       * Cell space: the CKB the cells this conversion creates for the wallet hold beyond the
+       * amount, its order's and master's, its receipt's and its withdrawal owner cells'.
+       * Collecting them returns it (sdk/docs/projection.md#cell-space). Zero for a
+       * collection, which creates none.
        */
-      orderOccupiedCapacity: bigint;
+      cellSpace: bigint;
       /**
        * CKB the minted order gives up, in shannons: the CKB value of the amount it carries
        * less that of what its own ratio converts it to, as `quoteConversion`'s `ckbFee`

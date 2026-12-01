@@ -141,11 +141,12 @@ describe("buildConversionTransaction fundable walk", () => {
       ...conversion(fixture, amount, userCkb),
     );
 
-    // Completion spends both offered liquid cells.
+    // Completion spends both offered liquid cells. The one owner marker is cell space
+    // beside the order's.
     expect(result).toMatchObject({
       ok: true,
       conversionKind: "direct-plus-order",
-      orderOccupiedCapacity: ORDER_CKB,
+      cellSpace: MARKER_CKB + ORDER_CKB,
     });
     if (!result.ok) {
       throw new Error(result.reason);
@@ -165,7 +166,7 @@ describe("buildConversionTransaction fundable walk", () => {
     });
   });
 
-  it("reports the order cells' occupied capacity apart from the CKB they convert", async () => {
+  it("reports the order cells' cell space apart from the CKB they convert", async () => {
     const fixture = baseTransactionFixture();
     const lock = fixture.botLock;
     const amount = ccc.fixedPointFrom(1000);
@@ -189,7 +190,7 @@ describe("buildConversionTransaction fundable walk", () => {
     expect(result).toMatchObject({
       ok: true,
       conversionKind: "order",
-      orderOccupiedCapacity: ORDER_CKB,
+      cellSpace: ORDER_CKB,
       conversionFee: ccc.fixedPointFrom("0.1"),
     });
     expect(quoteConversion(state().exchangeRatio, "ckb-to-ickb", amount)).toMatchObject({

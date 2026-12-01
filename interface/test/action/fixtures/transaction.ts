@@ -56,7 +56,7 @@ export function successfulPlan(overrides: Partial<SuccessfulPlan> = {}): Success
     plannedFee: 1n,
     estimatedMaturity: 0n,
     conversionKind: "order",
-    orderOccupiedCapacity: ORDER_CELLS,
+    cellSpace: ORDER_CELLS,
     conversionFee: 0n,
     ...overrides,
   };
@@ -77,7 +77,7 @@ export function activeTxInfo(
     plannedFee: 1n,
     estimatedMaturity: 0n,
     conversionKind: "direct-plus-order",
-    orderOccupiedCapacity: ORDER_CELLS,
+    cellSpace: ORDER_CELLS,
     conversionFee: 0n,
     ...overrides,
   };

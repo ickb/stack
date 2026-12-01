@@ -16,11 +16,11 @@ Balances show two decimals, truncated so a figure never exceeds what the wallet 
 
 Phones compact from 100,000 ("123.45K") to fit a third of the card. The constant `PHONE_COMPACT_FROM` in [`src/view/Form.tsx`](../src/view/Form.tsx) records the measurement.
 
-## Order capacity
+## Cell space
 
-An order holds its own cell space beside the amount it converts: a 2,000 CKB order showed 2,295 CKB converting, then 295 CKB collectable. Nothing on screen said why.
+A conversion's cells hold their own cell space beside the amount it converts: a 2,000 CKB order showed 2,295 CKB converting, then 295 CKB collectable. Nothing on screen said why.
 
-The status of a preview that mints an order names that capacity (the SDK `orderOccupiedCapacity`). It also says collection returns it. The balance figures still count it, since the wallet holds it.
+The status of a request preview names that capacity (the SDK `cellSpace`). It also says collection returns it. The balance figures still count it, since the wallet holds it.
 
 ## Dust orders
 

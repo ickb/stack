@@ -58,7 +58,7 @@ describe("action status", () => {
         {
           ...txInfo,
           conversionKind: "order",
-          orderOccupiedCapacity: ccc.fixedPointFrom(1295),
+          cellSpace: ccc.fixedPointFrom(1295),
         },
         { ...flags(), hasCollectable: true },
       ),

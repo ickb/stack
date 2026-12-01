@@ -1,3 +1,4 @@
+import { ccc } from "@ckb-ccc/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
@@ -52,6 +53,15 @@ describe("buildConversionTransaction", () => {
       throw new Error("Expected a conversion");
     }
     expect(spentOutPoints(result.tx)).toEqual(outPointsOf([fitting]));
+    // The withdrawal request is the amount's; its owner cell, the order's occupied part and
+    // the master are the cell space collecting returns.
+    const [, owner, order, master] = [...result.tx.outputCells];
+    expect(result.cellSpace).toBe(
+      (owner?.cellOutput.capacity ?? 0n) +
+        ccc.fixedPointFrom(order?.occupiedSize ?? 0) +
+        (master?.cellOutput.capacity ?? 0n),
+    );
+    expect(owner?.cellOutput.capacity).toBeGreaterThan(0n);
   });
 
   it("converts an amount the deposits cover exactly with one deposit fewer and an order", async () => {
@@ -78,6 +88,6 @@ describe("buildConversionTransaction", () => {
       throw new Error("Expected a conversion");
     }
     expect(spentOutPoints(result.tx)).toEqual([]);
-    expect(result.orderOccupiedCapacity).toBeGreaterThan(0n);
+    expect(result.cellSpace).toBeGreaterThan(0n);
   });
 });

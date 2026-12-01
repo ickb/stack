@@ -192,7 +192,7 @@ describe("runStimulusTurn", () => {
           plannedFee: PLANNED_FEE,
           estimatedMaturity: 0n,
           conversionKind: "collect-only" as const,
-          orderOccupiedCapacity: 0n,
+          cellSpace: 0n,
           conversionFee: 0n,
         },
         { broadcastBefore: DEADLINE },
@@ -363,7 +363,7 @@ describe("runStimulusTurn", () => {
         plannedFee: PLANNED_FEE,
         estimatedMaturity: 0n,
         conversionKind: "collect-only",
-        orderOccupiedCapacity: 0n,
+        cellSpace: 0n,
         conversionFee: 0n,
       };
     });

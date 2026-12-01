@@ -60,6 +60,15 @@ describe("buildConversionTransaction", () => {
     expect(mintedOrders(result.tx)).toMatchObject([
       { ckbValue: remainder, udtValue: 0n },
     ]);
+    // The deposits are the amount; the receipt, the order's occupied part and the master
+    // are the cell space collecting returns.
+    const [, , receipt, order, master] = [...result.tx.outputCells];
+    expect(result.cellSpace).toBe(
+      (receipt?.cellOutput.capacity ?? 0n) +
+        ccc.fixedPointFrom(order?.occupiedSize ?? 0) +
+        (master?.cellOutput.capacity ?? 0n),
+    );
+    expect(receipt?.cellOutput.capacity).toBeGreaterThan(0n);
   });
 
   it("converts an exact multiple of the deposit with one deposit fewer and an order", async () => {
@@ -75,7 +84,7 @@ describe("buildConversionTransaction", () => {
     if (!result.ok) {
       throw new Error(result.reason);
     }
-    expect(result.orderOccupiedCapacity).toBeGreaterThan(0n);
+    expect(result.cellSpace).toBeGreaterThan(0n);
     expect(
       result.tx.outputs
         .filter(({ lock }) => lock.eq(ICKB_LOGIC))

@@ -4,12 +4,12 @@ import {
   completeTransaction,
   type CompletionFailure,
 } from "./complete.ts";
-import { ORDER } from "./constants.ts";
 import { minimumOrderAmount } from "./conversion/estimate.ts";
 import {
   ckbToIckbConversionPlans,
   ickbToCkbConversionPlans,
 } from "./conversion/plans.ts";
+import { cellSpaceOf } from "./conversion/projection.ts";
 import type {
   ConversionDirection,
   ConversionTransactionResult,
@@ -116,7 +116,7 @@ async function buildCollectOnlyConversion(
       // A collection takes only what is ready: it is done at the tip.
       estimatedMaturity: state.tip.timestamp,
       conversionKind: "collect-only" as const,
-      orderOccupiedCapacity: 0n,
+      cellSpace: 0n,
       conversionFee: 0n,
     },
     // A collection requests no withdrawal, so it carries no send deadline.
@@ -176,7 +176,8 @@ async function buildConversion(
         plan.depositCount > 0 || plan.selectedDeposits.length > 0
           ? ("direct-plus-order" as const)
           : ("order" as const),
-      orderOccupiedCapacity: orderOccupiedCapacity(tx),
+      // Collected cells are inputs: the outputs with cell space are the ones it creates.
+      cellSpace: [...tx.outputCells].reduce((sum, cell) => sum + cellSpaceOf(cell), 0n),
       conversionFee: plan.order.estimate.ckbFee,
     },
     {
@@ -186,21 +187,6 @@ async function buildConversion(
       ),
     },
   );
-}
-
-/**
- * The capacity the transaction's order and master outputs occupy. A conversion creates no
- * order output but the one it mints: collected orders are inputs, never rebuilt.
- */
-function orderOccupiedCapacity(tx: ccc.Transaction): bigint {
-  let occupied = 0n;
-  for (const cell of tx.outputCells) {
-    const { lock, type } = cell.cellOutput;
-    if (lock.eq(ORDER) || type?.eq(ORDER) === true) {
-      occupied += ccc.fixedPointFrom(cell.occupiedSize);
-    }
-  }
-  return occupied;
 }
 
 /**

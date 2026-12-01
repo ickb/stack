@@ -34,7 +34,7 @@ describe("buildTransactionPreview", () => {
         tx,
         plannedFee: 42n,
         estimatedMaturity: 123n,
-        orderOccupiedCapacity: 9n,
+        cellSpace: 9n,
       }),
     );
     const txState = state();
@@ -54,7 +54,7 @@ describe("buildTransactionPreview", () => {
       tx,
       plannedFee: 42n,
       estimatedMaturity: 123n,
-      orderOccupiedCapacity: 9n,
+      cellSpace: 9n,
     });
   });
 

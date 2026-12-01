@@ -1,4 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
+import { ICKB_LOGIC, ORDER, OWNED_OWNER } from "../constants.ts";
 import { DAO_HEADER_INDEX_LIMIT } from "../dao.ts";
 import { withInternal } from "../internal.ts";
 import { decodeReceiptData, depositedCkb, type ReceiptCell } from "../logic.ts";
@@ -395,6 +396,23 @@ function capacityOf(cell: ccc.Cell): bigint {
 
 function udtOf(cell: ccc.Cell): bigint {
   return ccc.udtBalanceFrom(cell.outputData);
+}
+
+/**
+ * The CKB a conversion's cell holds beyond what it converts, which collecting returns: an
+ * order cell's occupied capacity, and the whole capacity of an order's master, a receipt and
+ * a withdrawal's owner cell (sdk/docs/projection.md#cell-space). Zero for any other cell. The
+ * build values the cells it creates and the projection the cells it collects by this one
+ * rule, so a conversion's cell space reads the same at its request and at its collection.
+ */
+export function cellSpaceOf(cell: ccc.CellAny): bigint {
+  const { lock, type, capacity } = cell.cellOutput;
+  if (lock.eq(ORDER)) {
+    return ccc.fixedPointFrom(cell.occupiedSize);
+  }
+  return type !== undefined && [ORDER, ICKB_LOGIC, OWNED_OWNER].some((s) => type.eq(s))
+    ? capacity
+    : 0n;
 }
 
 export function sumCkb(items: ReadonlyArray<{ ckbValue: bigint }>): bigint {

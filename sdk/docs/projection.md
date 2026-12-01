@@ -14,6 +14,14 @@ Each asset's balance comes in three parts, which add up to everything the accoun
 
 The SDK gives the three parts rather than totals: every app subtracted the totals to show them, and one showed the native-plus-collectable total as "in wallet".
 
+## Cell space
+
+A conversion's cells hold CKB beyond what it converts: not converted, only held until collecting the cells returns it. That's its cell space. One internal rule values it cell by cell, for the cells a build creates (its result's `cellSpace`) as for the cells a collection spends, so a conversion's cell space reads the same at its request and at its collection:
+
+- **An order cell:** its occupied capacity. The rest of its CKB is the amount, or what fills converted into it.
+- **An order's master, a receipt, a withdrawal's owner cell:** its whole capacity. A receipt holds beyond its occupied part the CKB for the outputs its collection creates.
+- **Any other cell:** none. A deposit holds the amount; a withdrawal request holds its deposit's capacity, which the iCKB the conversion took paid for.
+
 ## Ready or converting
 
 The projection splits the account into what the next transaction collects and what stays converting. One internal `readyAt` owns that split for every kind of part, and dates the positions, so a position list and the balances can't disagree. In unix ms:
