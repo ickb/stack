@@ -8,7 +8,7 @@ Each built conversion carries its own `estimatedMaturity`, counted from the tip:
 
 Each position dates what the wallet already has converting by its `readyAt`: pending withdrawals at their claims, pending orders at their estimates.
 
-A consumer that lists conversions apart, like the NervDAO active panel, shows each date on its own. The stack interface shows one "Ready:" date, the later of the two.
+A consumer that lists conversions apart, like NervDAO's Collect step, shows each date on its own. The stack interface shows one "Ready:" date, the later of the two.
 
 The [direct-first walk](transaction_completion.md#the-plan-walk) chooses the plan. The estimate describes that choice; it never ranks plans.
 
