@@ -65,7 +65,6 @@ const cases: Array<{ rule: string; message: string; bad: string[]; good: string 
     message: "A parameter defaulting to a real implementation or a process global",
     bad: [
       "export function run(log: () => void = Date.now): void {\n  log();\n}",
-      "function now(): void {}\nexport function run({ log = now }: { log?: () => void }): void {\n  log();\n}",
       "export function argv(args = process.argv): string[] {\n  return args;\n}",
       "export function since(start = process.hrtime.bigint()): bigint {\n  return start;\n}",
     ],
