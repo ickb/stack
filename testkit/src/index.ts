@@ -154,14 +154,11 @@ export class StubClient extends ccc.ClientPublicTestnet {
    * real code down to the offline transport.
    */
   constructor({ addressPrefix, cache, ...handlers }: StubClientHandlers = {}) {
-    // A subclass has no factory, so the deprecated constructor is the only super call; the
-    // offline transport keeps every unstubbed method off the network.
+    // A subclass has no factory, so the deprecated constructor is the only super call. It
+    // borrows the transport as `ClientPublicTestnet.new` does, with CCC's JSON-RPC error
+    // mapping, and the offline transport keeps every unstubbed method off the network.
     // eslint-disable-next-line sonarjs/deprecation, @typescript-eslint/no-deprecated -- No non-deprecated constructor exists for a subclass.
-    super({
-      requestor: ccc.RequestorJsonRpc.new({
-        transport: stubTransport(handlers),
-      }),
-    });
+    super({ transport: stubTransport(handlers) });
     this.prefix = addressPrefix;
     if (cache !== undefined) {
       this.cache = cache;
