@@ -125,7 +125,7 @@ function failureMessage(
 
 async function completeConfirmedTransaction(
   txHash: ccc.Hex,
-  { freezePreview, formReset, setMessage, walletConfig }: TransactionCallbacks,
+  { freezePreview, formReset, walletConfig }: TransactionCallbacks,
 ): Promise<void> {
   await walletConfig.queryClient.invalidateQueries({
     queryKey: l1StateQueryKey(walletConfig),
@@ -133,5 +133,4 @@ async function completeConfirmedTransaction(
   });
   formReset(`Transaction confirmed. Hash: ${txHash}`);
   freezePreview(undefined);
-  setMessage("");
 }

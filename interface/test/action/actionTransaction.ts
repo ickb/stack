@@ -97,7 +97,6 @@ describe("transact fresh preview boundary", () => {
       exact: true,
     });
     expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
-    expect(calls.setMessage).toHaveBeenLastCalledWith("");
     expect(phases(calls)).toEqual(["preparing", "signing", "confirming", "idle"]);
   });
 
@@ -159,7 +158,6 @@ describe("transact commit steps", () => {
       [retrying],
       [waiting],
       [retrying],
-      [""],
     ]);
     expect(calls.setFailure).toHaveBeenLastCalledWith("");
     expect(calls.formReset).toHaveBeenCalledTimes(1);
