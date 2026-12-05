@@ -7,7 +7,7 @@ The deployed scripts bound one transaction: here are the bounds, then how the SD
 Measured on the deployed binaries, 2026-11-10 and 11:
 
 - **2,048 inputs:** the iCKB xUDT script refuses any transaction with more inputs, of any lock or type, once an iCKB cell is among them (`MAX_LOCK_SCRIPT_HASH_COUNT` in ckb-production-scripts `c/xudt_rce.c`). 2,048 passes.
-- **330 orders:** the limit order script keeps one B-tree entry per order. It runs out of heap at 330 in the worst master out-point order found, which isn't proven the worst (383 in sorted order). The [contracts tests](https://github.com/ickb/contracts/pull/23) pin it. With the bot's at most 58 matches, a transaction holds at most 186 orders.
+- **330 orders:** the limit order script keeps one B-tree entry per order. It runs out of heap at 330 in the worst master out-point order found, which isn't proven the worst (383 in sorted order; 316 is the B-tree's floor). The [contracts tests](https://github.com/ickb/contracts/pull/23) pin it. With the bot's at most 58 matches, a transaction holds at most 186 orders.
 - **256 withdrawals:** the DAO script reads one byte of a deposit-header index.
 - **64 outputs:** the DAO script refuses more in a transaction that uses it.
 - **597 KB:** one block. A full 2,048-input transaction measured about 110 to 145 KB. A quantum-resistant signature adds up to 50 KB.
