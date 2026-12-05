@@ -19,7 +19,7 @@ From the click to the last step of the commit, the app is busy and the draft sta
 
 The hash shows only on a final outcome, at the end of its message, linked to the explorer of the wallet's network. Only that trailing hash links: a node's rejection reason can name other hashes, such as an out point's.
 
-## Failure messages
+## Outcome messages
 
 The last attempt's outcome, a failure or a confirmation, stays visible until another attempt starts or the draft changes; a confirmation belongs to the draft the reset leaves, so it stays until the next edit. A confirmation shows without the warning sign. Tying it to the identity of the sampled state made a rejection disappear at the next poll. The status uses one reserved line, not a second failure row that would move the form.
 
