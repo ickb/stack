@@ -272,8 +272,6 @@ export function receiptCell(cell: ccc.Cell, header: ccc.ClientBlockHeader): Rece
  * phase-2 fee reserve.
  */
 export function receiptPhase2Capacity(lock: ccc.Script): ccc.FixedPoint {
-  // Capacity is measured with the actual user lock. Lock args are wallet-specific
-  // and can make both phase-2 outputs larger than protocol-only examples.
   const plainCellCapacity = BigInt(8 + lock.occupiedSize) * ccc.One;
   return plainCellCapacity + minimumXudtCellCapacity(lock) + phase2TxFeeReserve;
 }
