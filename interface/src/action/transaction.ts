@@ -24,8 +24,9 @@ const conversionFailureMessages: Record<
   // lower, an iCKB-to-CKB order's cells cost the same at any amount.
   "insufficient-capacity": "Not enough spare CKB for the cells and the fee",
   // A send not yet confirmed, this app's or another's through the same CCC client, spends
-  // an input: the amount is not the problem, so the message names no amount.
-  "inputs-pending": "Another transaction is confirming; try again shortly",
+  // an input: the amount is not the problem, so the message names no amount. It asks for no
+  // retry either: the state poll rebuilds the preview once that send settles.
+  "inputs-pending": "Another transaction is confirming",
 };
 
 /**

@@ -255,7 +255,7 @@ describe("buildTransactionPreview thrown failures", () => {
     });
     await expect(buildTransactionPreview(held, false, 6n, pending)).resolves.toEqual({
       ok: false,
-      error: "Another transaction is confirming; try again shortly",
+      error: "Another transaction is confirming",
     });
     // Too small stays too small, whatever Max is.
     const tooSmall = walletConfigWith({
