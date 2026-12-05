@@ -60,7 +60,7 @@ function registerAppStateTests(): void {
     expect(queryMock.options).toMatchObject({ enabled: true });
     view.actionParams.retryState();
     const { formReset, refreshState } = await startedAttempt(view);
-    formReset();
+    formReset("");
     const refreshedState = await refreshState();
 
     expect(view.isCkb2Udt).toBe(false);
@@ -317,6 +317,7 @@ function registerActionAttemptTests(): void {
       phase: "confirming",
       message: "Transaction sent. Waiting for network confirmation...",
       failure: "",
+      confirmation: "",
       frozenPreview: preview,
     });
 
@@ -336,6 +337,24 @@ function registerActionAttemptTests(): void {
     // The failure belongs to the draft it was built for: an edit clears it.
     await app.rerender({ ...props, text: "2" });
     expect(view().actionParams.attempt.failure).toBe("");
+
+    // A confirmation belongs to the draft the reset leaves: it stays until an edit.
+    const confirmation = "Transaction confirmed. Hash: 0xab";
+    // The parent's text and the confirmation change in one batch; here the text first.
+    await app.rerender({ ...props, text: "" });
+    await inAct(() => {
+      params.formReset(confirmation);
+    });
+    expect(props.setText).toHaveBeenLastCalledWith("");
+    expect(view().actionParams.attempt).toMatchObject({ failure: "", confirmation });
+    await app.rerender({ ...props, text: "3" });
+    expect(view().actionParams.attempt.confirmation).toBe("");
+    // A new attempt clears it too.
+    await inAct(() => {
+      params.formReset(confirmation);
+      params.setFailure("");
+    });
+    expect(view().actionParams.attempt.confirmation).toBe("");
     await app.unmount();
   });
 
@@ -384,6 +403,7 @@ function registerActionAttemptTests(): void {
         phase: "confirming",
         message: retrying,
         failure: "",
+        confirmation: "",
         frozenPreview: preview,
       },
     });
@@ -398,19 +418,20 @@ function registerActionAttemptTests(): void {
     });
     expect(txPreviewQueryOptions().enabled).toBe(false);
 
-    // The commit's last step holds the screen with the confirmation and its linked hash.
+    // After the last step the form is free; the confirmation stays, its hash linked.
     const confirmedHash = byte32FromByte("cd");
     const confirmed = await actionLayout({
       ...props,
       attempt: {
-        phase: "confirming",
-        message: `Transaction confirmed. Hash: ${confirmedHash}`,
-        failure: "",
-        frozenPreview: preview,
+        ...props.attempt,
+        confirmation: `Transaction confirmed. Hash: ${confirmedHash}`,
       },
     });
-    expect(renderToStaticMarkup(<>{confirmed.message}</>)).toContain(
-      `Transaction confirmed. Hash: <a href="https://testnet.explorer.nervos.org/transaction/${confirmedHash}"`,
+    expect(confirmed).toMatchObject({ action: requestConversion, disabled: false });
+    const confirmedMarkup = renderToStaticMarkup(<>{confirmed.message}</>);
+    expect(confirmedMarkup).toMatch(/^Transaction confirmed\. Hash: <a /u);
+    expect(confirmedMarkup).toContain(
+      `href="https://testnet.explorer.nervos.org/transaction/${confirmedHash}"`,
     );
 
     const failure = "Transaction rejected: dead input. Hash: 0xab";
@@ -453,6 +474,7 @@ function registerActionAttemptTests(): void {
         phase: "preparing",
         message: "Also collects converted funds.",
         failure: "",
+        confirmation: "",
         frozenPreview: { ...l1State(), hasCollectable: true, txInfo: activeTxInfo() },
       },
     });

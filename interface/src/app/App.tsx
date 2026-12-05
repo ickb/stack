@@ -36,23 +36,28 @@ export default function App({
   // Stryker disable next-line StringLiteral: see above.
   const [message, setMessage] = useState("");
   const [frozenPreview, setFrozenPreview] = useState<RefreshedTransactionPreview>();
-  // The last attempt's failure, kept until the next attempt or an edit of the draft: React's
-  // pattern for state that depends on a prop, so a stale "enter a larger amount" never
-  // advises on a draft the user has already changed.
-  const draft = `${String(isCkb2Udt)}:${String(amountInput.amount)}`;
-  // Any first value is replaced, on the first render, by this draft's empty failure.
+  // The last attempt's failure or confirmation, kept until the next attempt or an edit of
+  // the draft: React's pattern for state that depends on a prop, so a stale "enter a larger
+  // amount" never advises on a draft the user has already changed.
+  const draftOf = (draftText: string): string =>
+    `${String(isCkb2Udt)}:${String(parseAmountInput(draftText).amount)}`;
+  const draft = draftOf(text);
+  const noOutcome = { draft, failure: "", confirmation: "" };
+  // Any first value is replaced, on the first render, by this draft's empty outcome.
   // Stryker disable next-line ObjectLiteral: see above.
-  const [failure, setFailureFor] = useState({ draft, message: "" });
-  if (failure.draft !== draft) {
-    setFailureFor({ draft, message: "" });
+  const [outcome, setOutcome] = useState(noOutcome);
+  if (outcome.draft !== draft) {
+    setOutcome(noOutcome);
   }
   // The draft and the account read hold still from the click to the commit's last step.
   const isFrozen = phase !== "idle";
   const l1StateQuery = useQuery<L1StateType>({
     ...l1StateOptions(walletConfig, isFrozen),
   });
-  const formReset = (): void => {
+  const formReset = (confirmation: string): void => {
     setText("");
+    // Kept for the draft as the reset leaves it.
+    setOutcome({ draft: draftOf(""), failure: "", confirmation });
   };
   const l1State = l1StateQuery.data;
   const refreshState = async (): Promise<L1StateType | undefined> => {
@@ -83,7 +88,13 @@ export default function App({
         amount: amountInput.amount,
         amountError: amountInput.error,
         walletConfig,
-        attempt: { phase, message, failure: failure.message, frozenPreview },
+        attempt: {
+          phase,
+          message,
+          failure: outcome.failure,
+          confirmation: outcome.confirmation,
+          frozenPreview,
+        },
         onAction: () => {
           const { amount } = amountInput;
           if (amount === undefined) {
@@ -95,8 +106,8 @@ export default function App({
             amount,
             freezePreview: setFrozenPreview,
             setMessage,
-            setFailure: (failureText) => {
-              setFailureFor({ draft, message: failureText });
+            setFailure: (failure) => {
+              setOutcome({ ...noOutcome, failure });
             },
             setPhase,
             formReset,

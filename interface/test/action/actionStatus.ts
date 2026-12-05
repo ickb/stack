@@ -24,6 +24,20 @@ describe("action status", () => {
     );
   });
 
+  it("shows the last commit's confirmation as it is, after any failure", () => {
+    const confirmation = "Transaction confirmed. Hash: 0xab";
+    expect(actionMessage(activeTxInfo(), { ...flags(), amount: 0n, confirmation })).toBe(
+      confirmation,
+    );
+    expect(
+      actionMessage(activeTxInfo(), {
+        ...flags(),
+        confirmation,
+        failure: walletRejected,
+      }),
+    ).toBe("⚠\u{FE0E} wallet rejected");
+  });
+
   it("shows frozen, pending, and preview messages", () => {
     const txInfo = activeTxInfo();
     expect(actionMessage(txInfo, { ...flags(), isFrozen: true, message: "Frozen" })).toBe(
@@ -150,6 +164,7 @@ function flags(): ActionFlags {
     amount: 100000000n,
     amountError: "",
     failure: "",
+    confirmation: "",
     hasCollectable: false,
     hasConverting: false,
     isFrozen: false,

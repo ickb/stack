@@ -8,6 +8,7 @@ export interface ActionFlags {
   readonly amount: bigint | undefined;
   readonly amountError: string;
   readonly failure: string;
+  readonly confirmation: string;
   readonly hasCollectable: boolean;
   readonly hasConverting: boolean;
   readonly isFrozen: boolean;
@@ -23,6 +24,10 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
   const { amount, amountError, failure } = flags;
   if (failure !== "") {
     return failureMessage(failure);
+  }
+
+  if (flags.confirmation !== "") {
+    return flags.confirmation;
   }
 
   if (flags.isFrozen || flags.isPreparing) {

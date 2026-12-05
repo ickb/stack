@@ -42,7 +42,7 @@ export default function Action({
   stateError,
   retryState,
 }: ActionProps): JSX.Element {
-  const { phase, message, failure, frozenPreview } = attempt;
+  const { phase, message, failure, confirmation, frozenPreview } = attempt;
   const isPreparing = phase === "preparing";
   const commitLabel = {
     idle: undefined,
@@ -89,6 +89,7 @@ export default function Action({
     amount,
     amountError,
     failure,
+    confirmation,
     hasCollectable,
     hasConverting,
     isFrozen,

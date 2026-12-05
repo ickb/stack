@@ -11,7 +11,7 @@ Clicking the action freezes the draft, refreshes the wallet state, then rebuilds
 From the click to the last step of the commit, the app is busy and the draft stays frozen. Once the rebuilt preview is frozen for signing, the action reads "Waiting for signature..." until the wallet signs, then "Confirming...". There's no cancel and no timeout; a page reload is the only way out. After signing, a user doesn't cancel a transfer halfway, as with a bank transfer: the outcome already exists on chain, so the app holds until the chain decides. Every case that could hold it forever is rare enough that a reload is the escape ([when a commit ends](../../sdk/docs/confirmation.md#when-it-ends)). Each step:
 
 - **sent or pending:** the message says it waits for confirmation. A cause on either step, what the first send got instead of a clear acceptance or a read or send that failed, is logged and the message says confirmation is retried.
-- **committed:** the app shows the confirmation with the hash for ten seconds, then invalidates the account query and clears the request. The status shows only while an attempt holds the screen, so the attempt holds that long: time to read it and open the hash.
+- **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction confirmed" with the hash stays as the last attempt's outcome.
 - **declined signature:** the preview is released and the draft returns as it was. Nothing was sent, so nothing shows or resets.
 - **expired:** the conversion's deadline passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
 - **abandoned:** the conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer.
@@ -21,7 +21,7 @@ The hash shows only on a final outcome, at the end of its message, linked to the
 
 ## Failure messages
 
-The failure of the last attempt stays visible until another attempt starts or the draft changes. Tying it to the identity of the sampled state made a rejection disappear at the next poll. The status uses one reserved line, not a second failure row that would move the form.
+The last attempt's outcome, a failure or a confirmation, stays visible until another attempt starts or the draft changes; a confirmation belongs to the draft the reset leaves, so it stays until the next edit. A confirmation shows without the warning sign. Tying it to the identity of the sampled state made a rejection disappear at the next poll. The status uses one reserved line, not a second failure row that would move the form.
 
 ## Unverified
 

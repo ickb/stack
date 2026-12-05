@@ -4,10 +4,6 @@ import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
 import type { SendableTx, WalletConfig } from "../shared/utils.ts";
 import { transactionIntentMessage } from "./actionStatus.ts";
 
-// The confirmed message, with its hash, lives only while the attempt holds the screen, so the
-// attempt holds this long after the commit: time to read it and open the hash.
-const CONFIRMED_HOLD_MS = 10_000;
-
 const expiredMessage =
   "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
 
@@ -22,6 +18,8 @@ export interface AttemptState {
   readonly phase: AttemptPhase;
   readonly message: string;
   readonly failure: string;
+  /** The last commit's confirmation, kept like the failure but shown as no failure. */
+  readonly confirmation: string;
   readonly frozenPreview: RefreshedTransactionPreview | undefined;
 }
 
@@ -30,7 +28,8 @@ export interface TransactionCallbacks {
   readonly setMessage: (message: string) => void;
   readonly setFailure: (message: string) => void;
   readonly setPhase: (phase: AttemptPhase) => void;
-  readonly formReset: () => void;
+  /** Clears the draft, showing `confirmation` until the next attempt or an edit. */
+  readonly formReset: (confirmation: string) => void;
   readonly walletConfig: WalletConfig;
 }
 
@@ -128,13 +127,11 @@ async function completeConfirmedTransaction(
   txHash: ccc.Hex,
   { freezePreview, formReset, setMessage, walletConfig }: TransactionCallbacks,
 ): Promise<void> {
-  setMessage(`Transaction confirmed. Hash: ${txHash}`);
-  await ccc.sleep(CONFIRMED_HOLD_MS);
   await walletConfig.queryClient.invalidateQueries({
     queryKey: l1StateQueryKey(walletConfig),
     exact: true,
   });
-  formReset();
+  formReset(`Transaction confirmed. Hash: ${txHash}`);
   freezePreview(undefined);
   setMessage("");
 }
