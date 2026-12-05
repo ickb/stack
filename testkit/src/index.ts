@@ -175,15 +175,15 @@ export class StubClient extends ccc.ClientPublicTestnet {
 /** A scanned cell, in block 0 unless the test names its block. */
 export type StubCell = ccc.Cell | { cell: ccc.Cell; blockNumber: ccc.Num };
 
-/**
- * One raw indexer page over a scripted list, sliced the way CCC and the SDK's `findCells`
- * read it: the cursor is the count served so far, so a short page ends the scan.
- */
 function answer(payload: ccc.JsonRpcPayload, result: unknown): ccc.JsonRpcResponse {
   // Stryker disable next-line StringLiteral: CCC's requestor never reads a response's version tag.
   return { id: payload.id, jsonrpc: "2.0", result };
 }
 
+/**
+ * One raw indexer page over a scripted list, sliced the way CCC and the SDK's `findCells`
+ * read it: the cursor is the count served so far, so a short page ends the scan.
+ */
 function page<T>(
   items: (key: cccA.JsonRpcIndexerSearchKey, order: "asc" | "desc") => readonly T[],
   params: unknown,

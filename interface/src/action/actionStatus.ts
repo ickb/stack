@@ -121,8 +121,8 @@ export function conversionIntentText(
   kind: Exclude<NonNullable<SendableTx["conversionKind"]>, "collect-only">,
 ): string {
   // What the signed transaction does, in the user's terms. "Below" is the "Ready:" line,
-  // the SDK's latest-of-everything estimate, pending positions included, so the mixed case
-  // points at it for both parts and no sentence calls it one part's date.
+  // the latest of this conversion's estimate and the converting positions' dates, so the
+  // mixed case points at it for both parts and no sentence calls it one part's date.
   const intent: Record<
     Exclude<NonNullable<SendableTx["conversionKind"]>, "collect-only">,
     string
