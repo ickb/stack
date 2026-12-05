@@ -13,7 +13,7 @@ An invalid value fails with `Invalid env <NAME>`. The value itself never appears
 
 ## The RPC list
 
-List the node of the operator beside providers such as a free-tier Ankr or GetBlock endpoint. Each process shuffles the list. CCC moves to the next URL only when a request fails in transport, then stays there. A node that answers with an error body or a stale tip doesn't move it: it fails the turn instead. With two nodes, a restart starts on the other one time in two, more often with more nodes.
+List the node of the operator beside providers such as a free-tier Ankr or GetBlock endpoint. Each process shuffles the list. CCC moves to the next URL only when a request fails in transport or gets a non-2xx HTTP status, then stays there. A node that answers with a JSON-RPC error, which CKB sends under HTTP 200, or a stale tip doesn't move it: it fails the turn instead. With two nodes, a restart starts on the other one time in two, more often with more nodes.
 
 The list is required, even with only public nodes: the public pool of CCC keeps a fixed order the shuffle can't reach. List one URL per node, as the testnet units do. The WebSocket and HTTPS URLs of `testnet.ckb.dev` reach the same node (same `local_node_info` id), so listing both would only make that node the start two times in three.
 

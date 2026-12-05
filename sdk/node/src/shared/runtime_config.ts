@@ -72,10 +72,10 @@ export async function readRuntimeConfigEnv(
     throw invalidEnvError(keyFile.name);
   }
   // Commas only: a space around a URL is refused like any whitespace in it. Each process
-  // shuffles them: CCC's fallback moves on only after a transport error and then stays, so
-  // a node that answers badly (an error body, a lagging tip) would otherwise fail every turn
-  // of every restart from the same first URL. Math.random suffices: nothing needs the order
-  // unpredictable.
+  // shuffles them: CCC's fallback moves on only after a transport error or a non-2xx HTTP
+  // status and then stays, so a node that answers badly (a JSON-RPC error, which CKB sends
+  // under HTTP 200, or a lagging tip) would otherwise fail every turn of every restart from
+  // the same first URL. Math.random suffices: nothing needs the order unpredictable.
   // Stryker disable next-line StringLiteral: split never returns an empty list.
   const [first = "", ...rest] = shuffled(rpcUrl.value.split(","), Math.random);
   const rpcUrls: [string, ...string[]] = [first, ...rest];
