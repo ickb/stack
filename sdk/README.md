@@ -119,7 +119,7 @@ function failureMessage(failure: Failure): string {
     case "insufficient-ickb":
       return "more iCKB than you have";
     case "insufficient-capacity":
-      return "not enough spare CKB for the cells and the fee";
+      return "not enough spare CKB for the cells and the network fee";
     case "inputs-pending":
       return "another transaction is confirming; try again shortly";
     default:
