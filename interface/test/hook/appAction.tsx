@@ -398,6 +398,21 @@ function registerActionAttemptTests(): void {
     });
     expect(txPreviewQueryOptions().enabled).toBe(false);
 
+    // The commit's last step holds the screen with the confirmation and its linked hash.
+    const confirmedHash = byte32FromByte("cd");
+    const confirmed = await actionLayout({
+      ...props,
+      attempt: {
+        phase: "confirming",
+        message: `Transaction confirmed. Hash: ${confirmedHash}`,
+        failure: "",
+        frozenPreview: preview,
+      },
+    });
+    expect(renderToStaticMarkup(<>{confirmed.message}</>)).toContain(
+      `Transaction confirmed. Hash: <a href="https://testnet.explorer.nervos.org/transaction/${confirmedHash}"`,
+    );
+
     const failure = "Transaction rejected: dead input. Hash: 0xab";
     const failed = await actionLayout({
       ...props,

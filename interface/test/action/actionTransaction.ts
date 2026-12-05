@@ -153,6 +153,9 @@ describe("transact commit steps", () => {
       `Transaction confirmed. Hash: ${txHash}`,
     );
     expect(calls.formReset).not.toHaveBeenCalled();
+    // The preview stays frozen and the phase confirming, so the status renders the message.
+    expect(calls.freezePreview).not.toHaveBeenCalledWith(undefined);
+    expect(phases(calls).at(-1)).toBe("confirming");
     await vi.advanceTimersByTimeAsync(1);
     await promise;
 
