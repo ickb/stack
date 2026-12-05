@@ -114,7 +114,7 @@ export default function Action({
       disabled={isActionDisabled}
       isDone={isActionDone}
       onAction={onAction}
-      message={linkedHashes(messageText, walletConfig.chain)}
+      message={linkedHash(messageText, walletConfig.chain)}
       // Everything the conversion costs, the same sum as NervDAO's Fee: what the order gives
       // up to a bot plus the network fee.
       fee={
@@ -158,28 +158,26 @@ function previewBuilder(
 }
 
 /**
- * The status with each transaction hash linked to the explorer. Only a final outcome names
- * its hash, so any hash in the status is one to check there.
+ * The status with the hash a final outcome ends on linked to the explorer. Only that
+ * trailing hash: a node's rejection reason can name other hashes, an out point's included.
  */
-function linkedHashes(status: string, chain: WalletConfig["chain"]): ReactNode {
-  const parts = status.split(/(0x[\da-f]{64})/u);
-  return parts.length === 1
-    ? status
-    : parts.map((part, index) =>
-        index % 2 === 0 ? (
-          part
-        ) : (
-          <a
-            key={part}
-            href={explorerUrl(chain, `transaction/${part}`)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="break-all text-ickb-action hover:opacity-80"
-          >
-            {part} {"↗\u{FE0E}"}
-          </a>
-        ),
-      );
+function linkedHash(status: string, chain: WalletConfig["chain"]): ReactNode {
+  const [text, txHash] = status.split(/(?<=Hash: )(0x[\da-f]{64})$/u, 2);
+  return txHash === undefined ? (
+    status
+  ) : (
+    <>
+      {text}
+      <a
+        href={explorerUrl(chain, `transaction/${txHash}`)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="break-all text-ickb-action hover:opacity-80"
+      >
+        {txHash} {"↗\u{FE0E}"}
+      </a>
+    </>
+  );
 }
 
 /** The value as it was `delayMs` ago, unless it has kept changing since. */

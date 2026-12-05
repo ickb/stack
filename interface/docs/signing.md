@@ -17,7 +17,7 @@ From the click to the last step of the commit, the app is busy and the draft sta
 - **abandoned:** the conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
 
-The hash shows only on a final outcome, linked to the explorer of the wallet's network: the status links any hash it names.
+The hash shows only on a final outcome, at the end of its message, linked to the explorer of the wallet's network. Only that trailing hash links: a node's rejection reason can name other hashes, such as an out point's.
 
 ## Failure messages
 

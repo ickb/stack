@@ -424,18 +424,24 @@ function registerActionAttemptTests(): void {
       message: `⚠\u{FE0E} ${failure}`,
     });
 
-    // A full hash, on a final outcome only, links to the explorer of the wallet's chain.
+    // Only the hash a final outcome ends on links, to the explorer of the wallet's chain.
     const txHash = byte32FromByte("1a");
-    const linked = await actionLayout({
-      ...props,
-      attempt: {
-        ...props.attempt,
-        failure: `Transaction rejected: dead input. Hash: ${txHash}`,
-      },
-    });
-    expect(renderToStaticMarkup(<>{linked.message}</>)).toBe(
-      `⚠\u{FE0E} Transaction rejected: dead input. Hash: <a href="https://testnet.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noopener noreferrer" class="break-all text-ickb-action hover:opacity-80">${txHash} ↗\u{FE0E}</a>`,
-    );
+    const link = `<a href="https://testnet.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noopener noreferrer" class="break-all text-ickb-action hover:opacity-80">${txHash} ↗\u{FE0E}</a>`;
+    const outPoint = `Resolve failed Dead(OutPoint(${txHash}${"00".repeat(4)}))`;
+    const cases: Array<[string, string]> = [
+      [`dead input. Hash: ${txHash}`, `dead input. Hash: ${link}`],
+      [`${outPoint}. Hash: ${txHash}`, `${outPoint}. Hash: ${link}`],
+      [`dead input ${txHash}`, `dead input ${txHash}`],
+      [`Hash: ${txHash}.`, `Hash: ${txHash}.`],
+      [`Hash: ${txHash}00`, `Hash: ${txHash}00`],
+    ];
+    for (const [status, markup] of cases) {
+      const linked = await actionLayout({
+        ...props,
+        attempt: { ...props.attempt, failure: status },
+      });
+      expect(renderToStaticMarkup(<>{linked.message}</>)).toBe(`⚠\u{FE0E} ${markup}`);
+    }
   });
 
   it("holds the action on the frozen preview's state before the wallet opens", async () => {
