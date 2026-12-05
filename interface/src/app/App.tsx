@@ -43,8 +43,6 @@ export default function App({
     `${String(isCkb2Udt)}:${String(parseAmountInput(draftText).amount)}`;
   const draft = draftOf(text);
   const noOutcome = { draft, failure: "", confirmation: "" };
-  // Any first value is replaced, on the first render, by this draft's empty outcome.
-  // Stryker disable next-line ObjectLiteral: see above.
   const [outcome, setOutcome] = useState(noOutcome);
   if (outcome.draft !== draft) {
     setOutcome(noOutcome);
