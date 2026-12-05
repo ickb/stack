@@ -70,7 +70,7 @@ Rejected:
 - **Never marking:** marking would be left to the app. Every integrator then had to know the race, and a conversion still spent the cells CCC offered.
 - **Cleanup by the caller after a rejection:** each app would repeat the same clear, and one that forgot would stall its builds until a reload.
 - **Excluding marked cells from the balances or Max:** the cache would then value cells, and a stale mark would hide funds rather than refuse a build.
-- **Undoing only the rejected send:** CCC's cache doesn't record what spent a cell, so a send chained on the conversion, the common case, would keep its outputs offered though they never exist.
+- **Undoing only the rejected send:** a send chained on it, the common case, must be undone too, and the cache can find it only partly. Walking the cells it marks usable at the wallet's locks, reading each creating transaction from the bodies `markTransactions` stores, finds a child spending one of the rejected outputs. It misses a child with no output at a lock the app queries, whose other inputs then stay hidden. It relies on `getTransactionResponse`, which the abstract `ClientCache` leaves optional, and on bodies the memory cache evicts past 256. And a restored input can only be marked usable, never returned to unknown. The app can't make that walk reliable, and what it gains over a clear doesn't pay for its code (checked against `@ckb-ccc/core` 1.24.0).
 - **Marking only the inputs:** no app send could then use the change, so every one would fail while a conversion is pending.
 - **A second client with its own cache for the SDK:** the marks would stop being shared, and the race would return.
 - **A guard per app:** the same race in every integrator, each closing it differently or not at all.
