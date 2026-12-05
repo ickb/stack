@@ -93,7 +93,7 @@ export async function convertMax(signer: ccc.Signer): Promise<void> {
         console.log("The withdrawal deadline came first, nothing was sent: build again");
         break;
       case "abandoned":
-        console.log("Deadline passed, no longer sent; an earlier copy may still land");
+        console.log("Deadline passed, not sent again; it may still land");
         break;
       case "rejected":
         console.log("Rejected:", cause?.message ?? "the node gave no reason");
