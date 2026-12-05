@@ -7,7 +7,7 @@ The connector owns the selected client, and the gate labels the chain from its a
 - before a wallet connects, the Mainnet/Testnet tabs of the landing page, through `setClient`;
 - once connected, the network list of the wallet modal (the connector select-client event).
 
-The tabs exist because CCC connector 2.3.2 shows its network list only after a wallet connects. Relying on that list alone left a landing page with no way to reach Testnet, so the tabs, removed once for that list, came back. Both controls replace the connector's client, so they can't disagree. A separate draft chain held by the tabs would undo the network choice of the user when the connector drops its signer during a switch.
+The tabs exist because CCC connector 2.4.1 shows its network list only after a wallet connects. Relying on that list alone left a landing page with no way to reach Testnet, so the tabs, removed once for that list, came back. Both controls replace the connector's client, so they can't disagree. A separate draft chain held by the tabs would undo the network choice of the user when the connector drops its signer during a switch.
 
 The app saves the chain of the client under `ickb-selected-chain` in `localStorage`, so a reload lands on the last network; a first visit lands on mainnet.
 
