@@ -51,7 +51,7 @@ describe("hook-based interface runtime", () => {
     // The wallet modal's network switch lists both chains.
     expect(
       elementProps<{ clientOptions: unknown }>(mainnetProvider).clientOptions,
-    ).toEqual([
+    ).toEqual<Array<{ name: string; client: ccc.Client }>>([
       { name: "Mainnet", client: mainnetClient },
       { name: "Testnet", client: testnetClient },
     ]);
