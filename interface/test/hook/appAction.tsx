@@ -349,10 +349,15 @@ function registerActionAttemptTests(): void {
     expect(view().actionParams.attempt).toMatchObject({ failure: "", confirmation });
     await app.rerender({ ...props, text: "3" });
     expect(view().actionParams.attempt.confirmation).toBe("");
-    // A new attempt clears it too.
+    // A new attempt clears it too, from the draft the confirmation is kept for.
+    await app.rerender({ ...props, text: "" });
     await inAct(() => {
       params.formReset(confirmation);
-      params.setFailure("");
+    });
+    const next = await startedAttempt(view());
+    expect(view().actionParams.attempt.confirmation).toBe(confirmation);
+    await inAct(() => {
+      next.setFailure("");
     });
     expect(view().actionParams.attempt.confirmation).toBe("");
     await app.unmount();
