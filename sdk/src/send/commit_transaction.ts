@@ -30,33 +30,20 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  * Verifies the inputs against the chain, signs locally, broadcasts without CCC's cache
  * wrapper, then watches the transaction until it commits or fails, one step per `next()`.
  *
- * @remarks Nothing is signed unless every cell attached to an input equals the output
- * its creating transaction made, a bare `OutPoint` being valued from that output, and the
- * signer kept the ordered inputs, outputs and outputs data.
- * Nothing is sent when the chain would take more fee than `plannedFee`, the fee completion
- * priced. That fee is measured from verified values, a phase-2 DAO input proven in its
- * request block with `get_transaction_proof`, and the status is read with raw
- * `get_transaction`, so the client must be JSON-RPC; another client throws before the
- * signer is asked. A build result carries, out of an app's sight, the deadline its
- * withdrawal requests must be broadcast before, if any, and the commit ends `expired` once a
- * fresh tip reaches it. So pass the whole result, or a spread copy: one without that key,
- * such as a hand-built `{ tx, plannedFee }`, throws "build result missing" before the
- * signer is asked. The signer gets `built.tx` itself: as with CCC's `signTransaction`,
- * preparing and signing may change it in place, so afterwards it can hold the prepared or
- * signed transaction. Committing it again, as after a declined signature, is fine: CCC's
- * signers reset the witness they sign. Until the broadcast, only the signature is caught:
- * preparing the transaction reads nodes and services, and it and every check throw as
- * defects.
- * After the broadcast nothing throws, since the outcome exists on chain: a failed read
- * is a `pending` step with its `cause`, retried at the next step.
- * Each step after `sent` waits what is left of 10 seconds since the previous one, then
- * reads the status. A transaction the node doesn't know is broadcast again, the same signed
- * bytes, until a node answer acknowledges it or the deadline passes; once acknowledged,
- * it is only watched. The generator is lazy and holds no timer between steps, so a
- * caller's `break` stops it. Once a node answer acknowledges the transaction, or it
- * commits, the signer's client cache marks it as CCC's `sendTransaction` would, once; a
- * rejection after that clears the whole cache. Why each check exists and the cache's
- * tradeoffs: sdk/docs/signing_and_broadcast.md.
+ * @remarks Pass the whole build result, or a spread copy: it carries, out of an app's sight,
+ * the deadline its withdrawal requests must be broadcast before; one without it, such as a
+ * hand-built `{ tx, plannedFee }`, throws "build result missing". The signer gets `built.tx`
+ * itself and may change it in place, as with CCC's `signTransaction`; committing it again,
+ * as after a declined signature, is fine: CCC's signers reset the witness they sign.
+ * Before the broadcast, a refused signature is the `not-signed` step and a passed deadline
+ * the `expired` step; anything else that fails throws, a defect: a client that is not
+ * JSON-RPC, an input that differs from the output that created it, a signer that changed
+ * the body, a fee above `plannedFee`. After the broadcast nothing throws, since the
+ * outcome exists on chain: a failed read is a `pending` step with its `cause`. Each step
+ * after `sent` waits what is left of 10 seconds since the previous one; the generator
+ * holds no timer between steps, so a caller's `break` stops it. Why each check and the
+ * cache marks: sdk/docs/signing_and_broadcast.md; when a commit ends:
+ * sdk/docs/confirmation.md.
  */
 export async function* commitTransaction(
   signer: ccc.Signer,

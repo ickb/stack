@@ -24,19 +24,9 @@ import type {
   SystemState,
 } from "./types.ts";
 
-/*
- * The limits of one transaction. The deployed iCKB xUDT script refuses any transaction with
- * more than 2,048 inputs, of any lock or type, once an iCKB cell is among them
- * (ckb-production-scripts c/xudt_rce.c, MAX_LOCK_SCRIPT_HASH_COUNT; 2,048 passes, measured
- * on the deployed binaries, 2026-11-11). So each input kind gets a fixed share, the
- * largest first, and an account with more waits for later transactions, each compacting
- * its share: 128 collected orders (`MAX_COLLECTED_ORDERS`) and 256 ready withdrawals
- * (`DAO_HEADER_INDEX_LIMIT`), two inputs each, 128
- * receipts, 256 iCKB cells and 806 plain cells. That leaves 90 for a plan's own inputs:
- * at most 32 withdrawn pool deposits (the bot's `DAO_OUTPUT_LIMIT / 2`; a conversion's
- * 30) and the bot's at most 58
- * matched orders. sdk/node/test/bot/input_shares.ts checks the sum.
- */
+// Each input kind's share of one transaction's 2,048 inputs, the largest first; an account
+// with more waits for later transactions. Why each share:
+// sdk/docs/transaction_limits.md#shares-of-the-inputs; input_shares.ts checks the sum.
 
 /** Receipts one transaction completes. */
 export const MAX_OFFERED_RECEIPTS = 128;
@@ -48,30 +38,17 @@ export const MAX_OFFERED_ICKB_CELLS = 256;
 export const MAX_OFFERED_PLAIN_CELLS = 806;
 
 /**
- * The most orders one transaction collects. The deployed limit_order script keeps one
- * B-tree entry per order and runs out of heap at 330 orders in the worst master out-point
- * order found, not proven the worst (383 in sorted order; 316 is the B-tree's floor;
- * ickb/contracts PR #23 pins it). So 128 keeps a 2.6x margin, and with the bot's at most
- * 58 matches a transaction holds at most 186 orders. Each melt also costs about 80k
- * cycles, far within the 3.5B of a block a node verifies a sent transaction against
- * (measured on the deployed binaries, 2026-11-10). Anyone can mint order groups whose
- * master carries a user's lock, so without a cap every rebuild would melt the same
- * over-limit set and the node would refuse it for good.
+ * The most orders one transaction collects: a 2.6x margin under the 330 the deployed
+ * order script holds (sdk/docs/transaction_limits.md#the-bounds).
  */
 export const MAX_COLLECTED_ORDERS = 128;
 
 /**
- * The state one read projects: what a wallet shows, its balances in three parts and its
- * positions one per conversion, and under the SDK's key (src/internal.ts) the sampled
- * system and the account's parts split by what the next transaction collects. Orders the bot would take whole in neither
- * direction ({@link isCollectable}) are collected and budgeted as account value, up to
- * {@link MAX_COLLECTED_ORDERS} a transaction, past which they wait for the next; the rest
- * stay on the book. `changeLock`, the signer's recommended lock, owns the outputs a
- * conversion creates, which `ckbConvertible` sets aside.
- *
- * The next transaction is offered a fixed share of each input kind, largest first (see
- * {@link MAX_OFFERED_PLAIN_CELLS}): the balances count everything the account owns, the two
- * Maxes only what is offered.
+ * The state one read projects, its internals under the SDK's key (src/internal.ts). The
+ * balances count everything the account owns, the two Maxes only what the next transaction
+ * is offered. Orders the bot would take whole in neither direction ({@link isCollectable})
+ * are collected, up to {@link MAX_COLLECTED_ORDERS} a transaction. `changeLock` owns the
+ * outputs a conversion creates. Why: sdk/docs/projection.md.
  */
 export function projectState(
   system: SystemState,

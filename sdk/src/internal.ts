@@ -16,8 +16,6 @@ export function withInternal<T extends object, I extends StateInternals | BuildI
   value: T,
   internal: I,
 ): T & { [INTERNAL]: I } {
-  // One name for every carrier: it says whose object this is, which is what a reader of a
-  // console needs, and no call site has to name a kind.
   return Object.assign(value, {
     [INTERNAL]: internal,
     [Symbol.toStringTag]: "@ickb/sdk",

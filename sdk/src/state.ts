@@ -107,15 +107,9 @@ export async function readRawState(
 }
 
 /**
- * The nominal yearly DAO rate, in percent, from the live tip and its parent: the growth of
- * the accumulated rate over that one block, times the blocks of a year.
- *
- * @remarks The accumulated rate grows each block by the block's share of its epoch's
- * secondary issuance (nervosnetwork/ckb util/dao), so counting blocks, rather than dividing
- * by the time between the two headers, keeps timestamp noise out. A year is 6 × 365 epochs
- * of the live header's length: its block is the one the growth was issued in, and across an
- * epoch boundary the parent's length would be the old epoch's, off by about 15% at the
- * boundaries measured. Not compounded.
+ * The nominal yearly DAO rate, in percent, not compounded, from the live tip and its parent:
+ * the growth of the accumulated rate over that one block, times 6 × 365 epochs of the live
+ * header's length (sdk/docs/state_read.md#pool-and-apy).
  */
 export function apyPercent(
   live: ccc.ClientBlockHeader,
