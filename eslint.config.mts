@@ -97,7 +97,9 @@ const productionRestrictedSyntax = [
   },
   {
     selector:
-      "AssignmentPattern[left.typeAnnotation.typeAnnotation.type='TSFunctionType'], AssignmentPattern[right.type='MemberExpression'][right.object.name='process'], AssignmentPattern[right.type='CallExpression'][right.callee.object.object.name='process']",
+      // A destructured default carries no annotation of its own, so a default naming a
+      // function, lowercase by convention, is caught by name; constants are uppercase.
+      "AssignmentPattern[left.typeAnnotation.typeAnnotation.type='TSFunctionType'], AssignmentPattern[right.type='Identifier'][right.name=/^(?!undefined$)[a-z]/u], AssignmentPattern[right.type='MemberExpression'][right.object.name='process'], AssignmentPattern[right.type='CallExpression'][right.callee.object.object.name='process']",
     message:
       "A parameter defaulting to a real implementation or a process global is a mock seam. Read the real value where it is used.",
   },

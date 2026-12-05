@@ -60,8 +60,7 @@ describe("transact fresh preview boundary", () => {
       return freshTxInfo;
     });
     const preview = refreshedPreview({ txInfo: freshTxInfo, txBuilder: build });
-    // The default yield, which lets a task run between the frozen preview and the commit.
-    const calls = { ...transactionCalls(preview), yieldForPreview: undefined };
+    const calls = transactionCalls(preview);
     const earlierTask = vi.fn<() => void>();
     setTimeout(earlierTask, 0);
     const promise = transact(calls);
@@ -237,10 +236,6 @@ function transactionCalls(preview = refreshedPreview()): Parameters<
     }),
     isCkb2Udt: true,
     amount: 1n,
-    // No render runs between the preview and the signature here.
-    yieldForPreview: async (): Promise<void> => {
-      await Promise.resolve();
-    },
     freezePreview: vi.fn<(value: RefreshedTransactionPreview | undefined) => void>(),
     setMessage: vi.fn<(message: string) => void>(),
     setFailure: vi.fn<(failure: string) => void>(),

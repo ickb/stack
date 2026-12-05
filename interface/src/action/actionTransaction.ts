@@ -1,3 +1,4 @@
+import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
 import { errorMessageOf, type SendableTx, type WalletConfig } from "../shared/utils.ts";
@@ -33,7 +34,6 @@ interface TransactParams extends TransactionCallbacks {
   readonly refreshState: () => Promise<L1StateType>;
   readonly isCkb2Udt: boolean;
   readonly amount: bigint;
-  readonly yieldForPreview?: () => Promise<void>;
 }
 
 /**
@@ -44,7 +44,6 @@ export async function transact({
   refreshState,
   isCkb2Udt,
   amount,
-  yieldForPreview = yieldForPreviewRender,
   ...callbacks
 }: TransactParams): Promise<void> {
   try {
@@ -59,7 +58,10 @@ export async function transact({
     const preview = { ...state, txInfo };
     callbacks.freezePreview(preview);
     callbacks.setMessage(confirmPreviewMessage(preview));
-    await yieldForPreview();
+    // A task, not a microtask: React commits the frozen preview in a scheduled task. When
+    // every read before the signature answers from cache, the commit could otherwise open the
+    // wallet over the live preview.
+    await ccc.sleep(0);
     callbacks.setPhase("confirming");
     for await (const step of ickb.commitTransaction(
       callbacks.walletConfig.signer,
@@ -86,15 +88,6 @@ export async function transact({
   } finally {
     callbacks.setPhase("idle");
   }
-}
-
-// A task, not a microtask: React commits the frozen preview in a scheduled task. When every
-// read before the signature answers from cache, the commit could otherwise open the wallet
-// over the live preview.
-async function yieldForPreviewRender(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 /**
