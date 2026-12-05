@@ -96,7 +96,7 @@ export function isReceipt(cell: ccc.Cell): boolean {
 
 /** Whether the cell is a DAO deposit locked by iCKB Logic. */
 export function isDeposit(cell: ccc.Cell): boolean {
-  return isDaoDeposit(cell, DAO) && cell.cellOutput.lock.eq(ICKB_LOGIC);
+  return isDaoDeposit(cell) && cell.cellOutput.lock.eq(ICKB_LOGIC);
 }
 
 /**

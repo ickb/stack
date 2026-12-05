@@ -141,7 +141,7 @@ export function isOwner(cell: ccc.Cell): boolean {
 
 /** Whether the cell is a DAO withdrawal request locked by Owned Owner. */
 export function isOwned(cell: ccc.Cell): boolean {
-  return isDaoWithdrawalRequest(cell, DAO) && cell.cellOutput.lock.eq(OWNED_OWNER);
+  return isDaoWithdrawalRequest(cell) && cell.cellOutput.lock.eq(OWNED_OWNER);
 }
 
 /**

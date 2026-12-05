@@ -84,17 +84,15 @@ describe("exceedsDaoOutputLimit", () => {
 });
 
 describe("DAO cell shapes", () => {
-  const daoScript = script("11");
-
   it("tells deposits from withdrawal requests by their data", () => {
     const deposit = ccc.Cell.from({
       outPoint: { txHash: byte32FromByte("22"), index: 0n },
-      cellOutput: { capacity: 1n, lock: script("99"), type: daoScript },
+      cellOutput: { capacity: 1n, lock: script("99"), type: DAO },
       outputData: DAO_DEPOSIT_DATA,
     });
     const request = ccc.Cell.from({
       outPoint: { txHash: byte32FromByte("23"), index: 0n },
-      cellOutput: { capacity: 1n, lock: script("99"), type: daoScript },
+      cellOutput: { capacity: 1n, lock: script("99"), type: DAO },
       outputData: ccc.mol.Uint64LE.encode(7n),
     });
     const plain = ccc.Cell.from({
@@ -103,11 +101,11 @@ describe("DAO cell shapes", () => {
       outputData: DAO_DEPOSIT_DATA,
     });
 
-    expect(isDaoDeposit(deposit, daoScript)).toBe(true);
-    expect(isDaoDeposit(request, daoScript)).toBe(false);
-    expect(isDaoDeposit(plain, daoScript)).toBe(false);
-    expect(isDaoWithdrawalRequest(request, daoScript)).toBe(true);
-    expect(isDaoWithdrawalRequest(deposit, daoScript)).toBe(false);
+    expect(isDaoDeposit(deposit)).toBe(true);
+    expect(isDaoDeposit(request)).toBe(false);
+    expect(isDaoDeposit(plain)).toBe(false);
+    expect(isDaoWithdrawalRequest(request)).toBe(true);
+    expect(isDaoWithdrawalRequest(deposit)).toBe(false);
     expect(
       isDaoWithdrawalRequest(
         ccc.Cell.from({
@@ -115,7 +113,6 @@ describe("DAO cell shapes", () => {
           cellOutput: { capacity: 1n, lock: script("99") },
           outputData: request.outputData,
         }),
-        daoScript,
       ),
     ).toBe(false);
   });

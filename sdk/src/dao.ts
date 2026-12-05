@@ -35,24 +35,17 @@ export function exceedsDaoOutputLimit(txLike: ccc.TransactionLike): boolean {
 /** The canonical DAO deposit data payload: a zero Uint64, eight zero bytes. */
 export const DAO_DEPOSIT_DATA: ccc.Hex = "0x0000000000000000";
 
-/** Whether the cell is a DAO deposit of the given DAO script. */
-export function isDaoDeposit(cell: ccc.CellAny, daoScript: ccc.Script): boolean {
-  return (
-    cell.outputData === DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(daoScript) === true
-  );
+/** Whether the cell is a DAO deposit. */
+export function isDaoDeposit(cell: ccc.CellAny): boolean {
+  return cell.outputData === DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(DAO) === true;
 }
 
 /**
  * Whether the cell uses the DAO script and is not deposit-shaped. This structural check
  * does not decode the withdrawal request's deposit block number payload.
  */
-export function isDaoWithdrawalRequest(
-  cell: ccc.CellAny,
-  daoScript: ccc.Script,
-): boolean {
-  return (
-    cell.outputData !== DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(daoScript) === true
-  );
+export function isDaoWithdrawalRequest(cell: ccc.CellAny): boolean {
+  return cell.outputData !== DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(DAO) === true;
 }
 
 /**

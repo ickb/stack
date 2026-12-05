@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { CHAINS, DAO, ICKB_LOGIC, ICKB_UDT, type SupportedChain } from "./constants.ts";
+import { CHAINS, ICKB_LOGIC, ICKB_UDT, type SupportedChain } from "./constants.ts";
 import { isDaoDeposit } from "./dao.ts";
 import { Ratio } from "./order/ratio.ts";
 import { CheckedUint128LE } from "./utils/codec.ts";
@@ -77,7 +77,7 @@ function protocolSign(cell: ccc.Cell): bigint {
   if (type !== undefined && ICKB_LOGIC.eq(type)) {
     return 1n;
   }
-  return ICKB_LOGIC.eq(lock) && isDaoDeposit(cell, DAO) ? -1n : 0n;
+  return ICKB_LOGIC.eq(lock) && isDaoDeposit(cell) ? -1n : 0n;
 }
 
 /** Adds the iCKB change output when the surplus is positive; zero needs no output. */
