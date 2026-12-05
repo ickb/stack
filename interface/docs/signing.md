@@ -14,7 +14,7 @@ From the click to the last step of the commit, the app is busy and the draft sta
 - **committed:** the app invalidates the account query, then clears the request.
 - **declined signature:** the preview is released and the draft returns as it was. Nothing was sent, so nothing shows or resets.
 - **expired:** the conversion's deadline passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
-- **abandoned:** the conversion's deadline passed before the network took the transaction, so it will not be sent again. An earlier copy may still confirm.
+- **abandoned:** the conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
 
 ## Failure messages
