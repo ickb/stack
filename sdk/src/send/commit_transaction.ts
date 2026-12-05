@@ -175,7 +175,9 @@ export async function* commitTransaction(
   for (;;) {
     // Only the rest of the interval: a caller that held the last step already waited.
     // Capped at the interval: a wall clock stepped back would stretch the wait by the step.
-    await sleep(Math.min(STEP_INTERVAL_MS, yieldedAt + STEP_INTERVAL_MS - Date.now()));
+    await ccc.sleep(
+      Math.min(STEP_INTERVAL_MS, yieldedAt + STEP_INTERVAL_MS - Date.now()),
+    );
     let step: CommitStep;
     try {
       step = await settle();
@@ -277,12 +279,6 @@ async function settled(call: () => Promise<void>): Promise<void> {
   } catch {
     // Dropped on purpose: see the two callers.
   }
-}
-
-async function sleep(ms: number): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 }
 
 /**
