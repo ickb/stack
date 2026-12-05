@@ -31,13 +31,11 @@ export async function* sampleRows(plainClient: ccc.Client): AsyncGenerator<strin
     blockNumber: number,
   ): Promise<ccc.ClientBlockHeader | undefined> => client.getHeaderByNumber(blockNumber);
 
-  // Fetch genesis header (block 0). If absent, abort early.
   const genesis = await getHeader(0);
   if (genesis === undefined) {
     throw new Error("Genesis block not found");
   }
 
-  // Fetch tip header to bound our searches.
   const tip = await client.getTipHeader();
 
   const searchBound = 1n << BigInt(tip.number.toString(2).length);
@@ -55,23 +53,18 @@ export async function* sampleRows(plainClient: ccc.Client): AsyncGenerator<strin
 
   // Consensus permits timestamp decreases, so binary-search rows are approximate.
   for (const [date, note] of dates) {
-    // asyncBinarySearch expects a predicate that returns true when the index i
-    // is at or past the desired condition. We provide a predicate that fetches
-    // the header and compares timestamps.
     const blockNumber = await asyncBinarySearch(
       n,
       async (i: number): Promise<boolean> => {
         const header = await getHeader(i);
         if (header === undefined) {
-          // If there's no header at i, signal "true" so the search moves left.
+          // Past the tip: the search moves left.
           return true;
         }
-        // header.timestamp is numeric-like; convert to Number and compare to Date.
         return date <= new Date(Number(header.timestamp));
       },
     );
 
-    // Fetch header for the found block number and log it.
     const header = await getHeader(blockNumber);
     if (header === undefined) {
       throw new Error("Header not found");
