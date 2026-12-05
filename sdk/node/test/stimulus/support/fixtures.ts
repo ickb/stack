@@ -95,12 +95,11 @@ export function runtime({
   account?: AccountState;
   orders?: OrderGroup[];
 } = {}): Runtime {
-  const client = new StubClient();
-  const signer = new ccc.SignerCkbPrivateKey(client, `0x${"11".repeat(32)}`);
+  const signer = new ccc.SignerCkbPrivateKey(new StubClient(), `0x${"11".repeat(32)}`);
   vi.mocked(readState).mockResolvedValue(
     projectState(system, account, orders, PRIMARY_LOCK),
   );
-  return { client, signer };
+  return { signer };
 }
 
 const TWO_CKB_PER_UDT: ExchangeRatio = { ckbScale: 1n, udtScale: 2n };
