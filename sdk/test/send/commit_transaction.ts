@@ -236,7 +236,8 @@ describe("commitTransaction broadcast", () => {
     },
   );
 
-  it.each([
+  // Typed as any rejection, so a plain `{ code }` is not read as DOMException's own `code`.
+  it.each<{ name: string; failure: unknown }>([
     {
       name: "a duplicate of another transaction",
       failure: duplicatedTransaction(hash("83")),
