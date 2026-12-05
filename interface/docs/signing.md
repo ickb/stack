@@ -17,6 +17,8 @@ From the click to the last step of the commit, the app is busy and the draft sta
 - **abandoned:** the conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
 
+The hash shows only on a final outcome, linked to the explorer of the wallet's network: the status links any hash it names.
+
 ## Failure messages
 
 The failure of the last attempt stays visible until another attempt starts or the draft changes. Tying it to the identity of the sampled state made a rejection disappear at the next poll. The status uses one reserved line, not a second failure row that would move the form.

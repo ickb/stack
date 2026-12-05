@@ -1,5 +1,10 @@
 import type { JSX } from "react";
-import { buttonClass, type RootConfig, type WalletConfig } from "../shared/utils.ts";
+import {
+  buttonClass,
+  explorerUrl,
+  type RootConfig,
+  type WalletConfig,
+} from "../shared/utils.ts";
 
 export function Dashboard({
   walletConfig,
@@ -26,10 +31,9 @@ function AddressLink({
   address,
   chain,
 }: Readonly<{ address: string; chain: RootConfig["chain"] }>): JSX.Element {
-  const href = `https://${chain !== "mainnet" ? "testnet." : ""}explorer.nervos.org/address/${address}`;
   return (
     <a
-      href={href}
+      href={explorerUrl(chain, `address/${address}`)}
       target="_blank"
       rel="noopener noreferrer"
       className="max-w-full min-w-0 overflow-hidden rounded text-center font-medium text-ellipsis whitespace-nowrap text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action"

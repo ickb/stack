@@ -1,4 +1,4 @@
-import { useId, type JSX } from "react";
+import { useId, type JSX, type ReactNode } from "react";
 import { buttonClass } from "../shared/utils.ts";
 
 /**
@@ -18,7 +18,7 @@ export function ActionLayout({
   disabled: boolean;
   isDone: boolean;
   onAction?: () => void;
-  message: string;
+  message: ReactNode;
   fee: string;
   maturity: string;
 }>): JSX.Element {

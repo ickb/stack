@@ -5,6 +5,11 @@ import type { QueryClient } from "@tanstack/react-query";
 /** The network the connector's client is on, as the app labels it. */
 export type Chain = "mainnet" | "testnet";
 
+/** The explorer page at `path`, such as `address/ckb1...`, on `chain`'s explorer. */
+export function explorerUrl(chain: Chain, path: string): string {
+  return `https://${chain === "mainnet" ? "" : "testnet."}explorer.nervos.org/${path}`;
+}
+
 /** Chain-level resources shared before a wallet signer is selected. */
 export interface RootConfig {
   /** The network of the connector's client. */

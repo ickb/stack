@@ -1,6 +1,7 @@
 import { byte32FromByte } from "@ickb/testkit";
 import { skipToken } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { activeTxInfo } from "../action/fixtures/transaction.ts";
 import { elementProps, findElements, firstElement } from "../support/react.ts";
@@ -419,6 +420,19 @@ function registerActionAttemptTests(): void {
       disabled: false,
       message: `⚠\u{FE0E} ${failure}`,
     });
+
+    // A full hash, on a final outcome only, links to the explorer of the wallet's chain.
+    const txHash = byte32FromByte("ab");
+    const linked = await actionLayout({
+      ...props,
+      attempt: {
+        ...props.attempt,
+        failure: `Transaction rejected: dead input. Hash: ${txHash}`,
+      },
+    });
+    expect(renderToStaticMarkup(<>{linked.message}</>)).toBe(
+      `⚠\u{FE0E} Transaction rejected: dead input. Hash: <a href="https://testnet.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noopener noreferrer" class="break-all text-ickb-action hover:opacity-80">${txHash} ↗\u{FE0E}</a>`,
+    );
   });
 
   it("holds the action on the frozen preview's state before the wallet opens", async () => {

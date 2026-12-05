@@ -1,8 +1,8 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
 import type { L1StateType } from "../app/queries.ts";
-import type { TxInfo, WalletConfig } from "../shared/utils.ts";
+import { explorerUrl, type TxInfo, type WalletConfig } from "../shared/utils.ts";
 import { ActionLayout } from "./ActionLayout.tsx";
 import {
   actionLabel,
@@ -114,7 +114,7 @@ export default function Action({
       disabled={isActionDisabled}
       isDone={isActionDone}
       onAction={onAction}
-      message={messageText}
+      message={linkedHashes(messageText, walletConfig.chain)}
       // Everything the conversion costs, the same sum as NervDAO's Fee: what the order gives
       // up to a bot plus the network fee.
       fee={
@@ -155,6 +155,31 @@ function previewBuilder(
     return undefined;
   }
   return async () => l1State.txBuilder(isCkb2Udt, amount);
+}
+
+/**
+ * The status with each transaction hash linked to the explorer. Only a final outcome names
+ * its hash, so any hash in the status is one to check there.
+ */
+function linkedHashes(status: string, chain: WalletConfig["chain"]): ReactNode {
+  const parts = status.split(/(0x[\da-f]{64})/u);
+  return parts.length === 1
+    ? status
+    : parts.map((part, index) =>
+        index % 2 === 0 ? (
+          part
+        ) : (
+          <a
+            key={part}
+            href={explorerUrl(chain, `transaction/${part}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all text-ickb-action hover:opacity-80"
+          >
+            {part} {"↗\u{FE0E}"}
+          </a>
+        ),
+      );
 }
 
 /** The value as it was `delayMs` ago, unless it has kept changing since. */
