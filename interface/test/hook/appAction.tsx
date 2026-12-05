@@ -78,13 +78,11 @@ function registerAppStateTests(): void {
     await unmount();
   });
 
-  it("rejects failed or missing fresh wallet data", async () => {
-    const down = new Error("RPC down");
-    // The query's own error stays attached for whoever logs the failure.
-    for (const [refetched, message, cause] of [
-      [{ data: undefined, error: down }, "Unable to refresh wallet data", down],
-      [{ data: undefined, error: null }, "Fresh wallet data is unavailable", undefined],
-    ] as const) {
+  it("refuses failed or missing fresh wallet data, the last good data included", async () => {
+    for (const refetched of [
+      { data: l1State(), error: new Error("RPC down") },
+      { data: undefined, error: null },
+    ]) {
       queryMock.result = {
         data: l1State(),
         error: null,
@@ -99,17 +97,7 @@ function registerAppStateTests(): void {
         elementProps<ViewProps>(result.current),
       );
 
-      let failure: unknown;
-      try {
-        await refreshState();
-      } catch (error) {
-        failure = error;
-      }
-      if (!(failure instanceof Error)) {
-        throw new TypeError("refreshState did not reject with an Error");
-      }
-      expect(failure.message).toContain(message);
-      expect(failure.cause).toBe(cause);
+      await expect(refreshState()).resolves.toBeUndefined();
       await unmount();
     }
   });

@@ -51,6 +51,9 @@ const mocks = vi.hoisted(
       transact: vi.fn(async (params) => {
         params.setPhase("preparing");
         const state = await params.refreshState();
+        if (state === undefined) {
+          return;
+        }
         const txInfo = await state.txBuilder(params.isCkb2Udt, params.amount);
         if (txInfo.ok) {
           params.freezePreview({ ...state, txInfo });

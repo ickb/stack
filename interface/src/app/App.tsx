@@ -5,7 +5,7 @@ import {
   type AttemptPhase,
   type RefreshedTransactionPreview,
 } from "../action/actionTransaction.ts";
-import { errorMessageOf, parseAmountInput, type WalletConfig } from "../shared/utils.ts";
+import { parseAmountInput, type WalletConfig } from "../shared/utils.ts";
 import { WalletAppView } from "../view/WalletAppView.tsx";
 import { l1StateOptions, type L1StateType, type QuoteState } from "./queries.ts";
 
@@ -55,18 +55,11 @@ export default function App({
     setText("");
   };
   const l1State = l1StateQuery.data;
-  const refreshState = async (): Promise<L1StateType> => {
-    // Without throwOnError the refetch resolves with the query's error instead of throwing.
+  const refreshState = async (): Promise<L1StateType | undefined> => {
+    // Without throwOnError the refetch resolves with the query's error, which the query
+    // cache logs, beside the last good data: only a refetch without an error is fresh.
     const result = await l1StateQuery.refetch();
-    if (result.error !== null) {
-      throw new Error(`Unable to refresh wallet data: ${errorMessageOf(result.error)}`, {
-        cause: result.error,
-      });
-    }
-    if (result.data === undefined) {
-      throw new Error("Fresh wallet data is unavailable");
-    }
-    return result.data;
+    return result.error === null ? result.data : undefined;
   };
 
   return (

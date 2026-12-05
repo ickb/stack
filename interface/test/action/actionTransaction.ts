@@ -103,15 +103,14 @@ describe("transact fresh preview boundary", () => {
 
   it("surfaces refresh failure and unlocks without sending", async () => {
     const calls = transactionCalls();
-    calls.refreshState.mockRejectedValueOnce(new Error("refresh failed"));
+    calls.refreshState.mockResolvedValueOnce(undefined);
 
     await transact(calls);
 
-    expect(calls.setFailure).toHaveBeenLastCalledWith(
-      "Something went wrong. Please try again later.",
-    );
-    expect(log).toHaveBeenCalledExactlyOnceWith(new Error("refresh failed"));
-    expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
+    // The query cache logged the read's error.
+    expect(calls.setFailure).toHaveBeenLastCalledWith("Unable to load iCKB data");
+    expect(log).not.toHaveBeenCalled();
+    expect(calls.freezePreview).not.toHaveBeenCalled();
     expect(commitTransaction).not.toHaveBeenCalled();
     expect(calls.formReset).not.toHaveBeenCalled();
     expect(phases(calls)).toEqual(["preparing", "idle"]);
@@ -253,7 +252,7 @@ describe("transact commit steps", () => {
 function transactionCalls(preview = refreshedPreview()): Parameters<
   typeof transact
 >[0] & {
-  refreshState: ReturnType<typeof vi.fn<() => Promise<L1StateType>>>;
+  refreshState: ReturnType<typeof vi.fn<() => Promise<L1StateType | undefined>>>;
 } {
   return {
     refreshState: vi.fn(async () => {

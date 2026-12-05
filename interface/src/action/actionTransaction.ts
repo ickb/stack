@@ -35,7 +35,8 @@ export interface TransactionCallbacks {
 }
 
 interface TransactParams extends TransactionCallbacks {
-  readonly refreshState: () => Promise<L1StateType>;
+  /** The account read again, or undefined when that read failed. */
+  readonly refreshState: () => Promise<L1StateType | undefined>;
   readonly isCkb2Udt: boolean;
   readonly amount: bigint;
 }
@@ -55,6 +56,10 @@ export async function transact({
     callbacks.setPhase("preparing");
     callbacks.setMessage("Preparing preview...");
     const state = await refreshState();
+    if (state === undefined) {
+      callbacks.setFailure("Unable to load iCKB data");
+      return;
+    }
     const txInfo = await state.txBuilder(isCkb2Udt, amount);
     if (!txInfo.ok) {
       callbacks.setFailure(txInfo.error);
