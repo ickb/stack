@@ -62,7 +62,12 @@ Rejections observed from a testnet full node in stale-state races:
 - **Input spent after a commit:** `code:-301` with `data:"Resolve(Unknown(OutPoint(...)))"`, CCC field `outPoint`.
 - **The same transaction again:** `code:-1107` with `data:"Duplicated(Byte32(...))"`, CCC field `txHash`.
 
-CKB source also has a `Resolve(Dead(OutPoint(...)))` path for some pool conflicts. CCC JSON-RPC id mismatches such as `Id mismatched, got null, expected 319` belong to the same family. The bot doesn't classify any of them: every failure exits `1`. The restarted process drops the failed state, then builds from fresh state rather than sending the same transaction again.
+Reasons the node recorded for a `rejected` step while the bot followed an accepted send, the cause's message:
+
+- **Input spent by a conflict:** `{"type":"Resolve","description":"Resolve failed Dead(OutPoint(...))"}` (seen 2026-12-04).
+- **Replaced in the pool:** `{"type":"RBFRejected","description":"RBF rejected: replaced by tx Byte32(...)"}`, by a conflicting transaction paying more.
+
+CCC JSON-RPC id mismatches such as `Id mismatched, got null, expected 319` belong to the same family. The bot doesn't classify any of them: every failure exits `1`. The restarted process drops the failed state, then builds from fresh state rather than sending the same transaction again.
 
 [Following the commit](withdrawal_timing.md#following-the-commit) joins a send to its observed commit. It doesn't decide whether the next turn may run. That turn builds from committed state. It may conflict with a transaction still pending, replacing it when it pays enough more, or pick other inputs for a second valid transaction. Duplicate intent is an accepted limit of having no durable pending store.
 
