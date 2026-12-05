@@ -166,7 +166,7 @@ function registerActionPreviewTests(): void {
     const empty = await renderAction({ ...actionProps(), l1State: l1State() });
     expect(layout(empty.result.current)).toMatchObject({
       disabled: true,
-      message: "No conversion request available for this amount.",
+      message: "No conversion request available for this amount",
     });
     await empty.unmount();
   });

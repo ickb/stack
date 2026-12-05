@@ -40,16 +40,16 @@ describe("action status", () => {
     );
     // The preview lags the typed amount, so an availability error is worded for the screen.
     expect(actionMessage(failedTxInfo(noCollectionMessage), flags())).toBe(
-      `${noRequestMessage}.`,
+      noRequestMessage,
     );
-    expect(actionMessage(undefined, flags())).toBe(`${noRequestMessage}.`);
+    expect(actionMessage(undefined, flags())).toBe(noRequestMessage);
     expect(
       actionMessage(failedTxInfo(noRequestMessage), {
         ...flags(),
         amount: 0n,
         unavailableMessage: noCollectionMessage,
       }),
-    ).toBe(`${noCollectionMessage}.`);
+    ).toBe(noCollectionMessage);
     expect(
       actionMessage(
         {

@@ -55,13 +55,13 @@ function previewMessage(
   unavailableMessage: string,
 ): string {
   if (preview === undefined) {
-    return `${unavailableMessage}.`;
+    return unavailableMessage;
   }
   if (!preview.ok) {
     // The preview lags the typed amount by the settle delay, so an availability error is
     // worded for the amount on screen, not the one the preview was built for.
     return isAvailabilityMessage(preview.error)
-      ? `${unavailableMessage}.`
+      ? unavailableMessage
       : failureMessage(preview.error);
   }
   return transactionIntentMessage(preview, hasCollectable, hasConverting);
