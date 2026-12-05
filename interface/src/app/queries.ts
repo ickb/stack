@@ -161,8 +161,8 @@ export function useQuoteState(rootConfig: RootConfig | undefined): QuoteStateQue
 
 export function liveQuoteStatus(quoteStateQuery: QuoteStateQuery): string {
   if (quoteStateQuery.isError) {
-    return "Unable to load live exchange rate.";
+    return "Unable to load exchange rate. Retrying...";
   }
 
-  return "Loading live exchange rate...";
+  return "Loading exchange rate...";
 }

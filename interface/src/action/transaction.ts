@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
-import { errorMessageOf, type TxInfo, type WalletConfig } from "../shared/utils.ts";
+import type { TxInfo, WalletConfig } from "../shared/utils.ts";
 
 export const noCollectionMessage = "Nothing to collect yet";
 export const noRequestMessage = "No conversion request available for this amount";
@@ -67,7 +67,8 @@ export async function buildTransactionPreview(
     // The SDK returns the transaction completed and funded; only signing remains.
     return Object.freeze(result);
   } catch (error) {
-    return txInfoWithError(errorMessageOf(error));
+    console.error(error);
+    return txInfoWithError("Preview unavailable");
   }
 }
 

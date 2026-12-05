@@ -36,11 +36,11 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
   }
 
   if (flags.isStateFetching) {
-    return "Refreshing wallet data...";
+    return "Refreshing iCKB data...";
   }
 
   if (flags.isTxPreviewFetching) {
-    return amount > 0n ? "Checking conversion request..." : "Checking converted funds...";
+    return "Preparing preview...";
   }
 
   return previewMessage(preview, flags, flags.unavailableMessage);

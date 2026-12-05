@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
-import { errorMessageOf, type SendableTx, type WalletConfig } from "../shared/utils.ts";
+import type { SendableTx, WalletConfig } from "../shared/utils.ts";
 import { transactionIntentMessage } from "./actionStatus.ts";
 
 const expiredMessage =
@@ -49,11 +49,12 @@ export async function transact({
   try {
     callbacks.setFailure("");
     callbacks.setPhase("preparing");
-    callbacks.setMessage("Refreshing transaction preview...");
+    callbacks.setMessage("Preparing preview...");
     const state = await refreshState();
     const txInfo = await state.txBuilder(isCkb2Udt, amount);
     if (!txInfo.ok) {
-      throw new Error(txInfo.error);
+      callbacks.setFailure(txInfo.error);
+      return;
     }
     callbacks.freezePreview({ ...state, txInfo });
     callbacks.setMessage(
@@ -86,7 +87,8 @@ export async function transact({
   } catch (error) {
     // Nothing was sent: the SDK throws only before the broadcast. The failure shows in the
     // message's place until the next attempt sets both.
-    callbacks.setFailure(errorMessageOf(error));
+    console.error(error);
+    callbacks.setFailure("Something went wrong. Please try again later.");
     callbacks.freezePreview(undefined);
   } finally {
     callbacks.setPhase("idle");

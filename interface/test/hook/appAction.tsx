@@ -130,7 +130,7 @@ function registerActionPreviewTests(): void {
       action: requestConversion,
       disabled: true,
       isDone: false,
-      message: "Loading wallet data...",
+      message: "Loading iCKB data...",
     });
     await loading.unmount();
 
@@ -141,9 +141,9 @@ function registerActionPreviewTests(): void {
       retryState,
     });
     expect(layout(errored.result.current)).toMatchObject({
-      action: "Retry wallet data",
+      action: "Retry",
       isDone: true,
-      message: "⚠\u{FE0E} Unable to load wallet data: RPC down",
+      message: "⚠\u{FE0E} Unable to load iCKB data",
     });
     layout(errored.result.current).onAction?.();
     expect(retryState).toHaveBeenCalledTimes(1);

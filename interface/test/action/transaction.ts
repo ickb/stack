@@ -187,15 +187,19 @@ describe("buildTransactionPreview completion", () => {
 });
 
 describe("buildTransactionPreview thrown failures", () => {
-  it("surfaces thrown SDK failures as TxInfo errors", async () => {
+  it("logs a thrown SDK failure and shows a fixed TxInfo error", async () => {
+    const failure = new Error("planner failed");
     const plannerFailure = walletConfigWith({
       buildConversionTransaction: vi
         .fn<typeof ickb.buildConversionTransaction>()
-        .mockRejectedValue(new Error("planner failed")),
+        .mockRejectedValue(failure),
     });
+    const log = vi.spyOn(console, "error").mockReturnValue();
     await expect(
       buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, plannerFailure),
-    ).resolves.toMatchObject({ error: "planner failed" });
+    ).resolves.toMatchObject({ error: "Preview unavailable" });
+    expect(log).toHaveBeenCalledExactlyOnceWith(failure);
+    log.mockRestore();
   });
 
   it("names what ran out when completion falls short past the planner's checks", async () => {

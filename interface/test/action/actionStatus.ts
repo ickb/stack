@@ -30,14 +30,11 @@ describe("action status", () => {
       "Frozen",
     );
     expect(actionMessage(txInfo, { ...flags(), isStateFetching: true })).toBe(
-      "Refreshing wallet data...",
+      "Refreshing iCKB data...",
     );
     expect(actionMessage(txInfo, { ...flags(), isTxPreviewFetching: true })).toBe(
-      "Checking conversion request...",
+      "Preparing preview...",
     );
-    expect(
-      actionMessage(txInfo, { ...flags(), amount: 0n, isTxPreviewFetching: true }),
-    ).toBe("Checking converted funds...");
     expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe(
       "⚠\u{FE0E} bad preview",
     );

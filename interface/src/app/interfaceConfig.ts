@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryCache, QueryClient } from "@tanstack/react-query";
 import type { CSSProperties } from "react";
 import type { RootConfig } from "../shared/utils.ts";
 
@@ -20,7 +20,14 @@ export const connectorStyle: CSSProperties & Record<`--${string}`, string> = {
   color: "var(--color-ickb-text)",
   fontFamily: "inherit",
 };
-export const queryClient = new QueryClient();
+// A failed read shows fixed words; its error goes to the console.
+export const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error): void => {
+      console.error(error);
+    },
+  }),
+});
 // One client per chain on CCC's public pool (WebSocket first, HTTPS fallbacks), kept for
 // the app's lifetime, so its owner is never disposed: the connector's network list borrows
 // them, and a chain tab lends the chosen one through an Owner the Provider may dispose

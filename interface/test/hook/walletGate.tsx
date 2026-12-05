@@ -107,7 +107,7 @@ describe("hook-based wallet gate", () => {
     const props = landingProps("testnet", { data: undefined, isError: false });
     const { result, unmount } = await renderHook(LandingPage, props);
     expect(landingView(result.current).message).toMatch(
-      /^Loading live exchange rate\.\.\. This is an estimate\./u,
+      /^Loading exchange rate\.\.\. This is an estimate\./u,
     );
 
     await inAct(() => {

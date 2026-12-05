@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/ccc";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type JSX } from "react";
 import type { L1StateType } from "../app/queries.ts";
-import { errorMessageOf, type TxInfo, type WalletConfig } from "../shared/utils.ts";
+import type { TxInfo, WalletConfig } from "../shared/utils.ts";
 import { ActionLayout } from "./ActionLayout.tsx";
 import {
   actionLabel,
@@ -179,14 +179,14 @@ function missingStateActionLayout(
   const hasStateError = stateError !== null;
   return (
     <ActionLayout
-      action={hasStateError ? "Retry wallet data" : "request conversion"}
+      action={hasStateError ? "Retry" : "request conversion"}
       disabled={!hasStateError}
       isDone={!isStateFetching}
       onAction={hasStateError ? retryState : undefined}
       message={
         hasStateError
-          ? failureMessage(`Unable to load wallet data: ${errorMessageOf(stateError)}`)
-          : "Loading wallet data..."
+          ? failureMessage("Unable to load iCKB data")
+          : "Loading iCKB data..."
       }
       fee="..."
       maturity="..."

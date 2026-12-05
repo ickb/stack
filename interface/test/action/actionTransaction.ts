@@ -34,6 +34,9 @@ function committing(...steps: ickb.CommitStep[]): void {
   });
 }
 
+// Logged causes, kept off the test output.
+const log = vi.spyOn(console, "error").mockReturnValue();
+
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
@@ -102,7 +105,10 @@ describe("transact fresh preview boundary", () => {
 
     await transact(calls);
 
-    expect(calls.setFailure).toHaveBeenLastCalledWith("refresh failed");
+    expect(calls.setFailure).toHaveBeenLastCalledWith(
+      "Something went wrong. Please try again later.",
+    );
+    expect(log).toHaveBeenCalledExactlyOnceWith(new Error("refresh failed"));
     expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
     expect(commitTransaction).not.toHaveBeenCalled();
     expect(calls.formReset).not.toHaveBeenCalled();
@@ -122,7 +128,8 @@ describe("transact fresh preview boundary", () => {
     await transact(calls);
 
     expect(calls.setFailure).toHaveBeenLastCalledWith("fresh preview failed");
-    expect(vi.mocked(calls.freezePreview).mock.calls).toEqual([[undefined]]);
+    expect(calls.freezePreview).not.toHaveBeenCalled();
+    expect(phases(calls)).toEqual(["preparing", "idle"]);
     expect(commitTransaction).not.toHaveBeenCalled();
   });
 });
@@ -136,7 +143,6 @@ describe("transact commit steps", () => {
       { ok: true, status: "committed", txHash },
     );
     const calls = transactionCalls();
-    const log = vi.spyOn(console, "error").mockReturnValue();
 
     await transact(calls);
 
@@ -144,9 +150,8 @@ describe("transact commit steps", () => {
       [new TypeError("fetch failed")],
       [new Error("node lagging")],
     ]);
-    log.mockRestore();
     expect(vi.mocked(calls.setMessage).mock.calls).toEqual([
-      ["Refreshing transaction preview..."],
+      ["Preparing preview..."],
       [
         "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
       ],
@@ -224,7 +229,10 @@ describe("transact commit steps", () => {
     await transact(calls);
 
     expect(calls.setFailure).toHaveBeenLastCalledWith(
-      "Signer altered the transaction inputs, outputs or outputs data",
+      "Something went wrong. Please try again later.",
+    );
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      new Error("Signer altered the transaction inputs, outputs or outputs data"),
     );
     expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
     expect(phases(calls)).toEqual(["preparing", "signing", "idle"]);

@@ -79,7 +79,7 @@ describe("hook-based interface runtime", () => {
     expect(result.current).toBe(queryMock.result);
     expect(quoteStateOptions().queryFn).toBe(skipToken);
     expect(liveQuoteStatus(quoteStateQuery(queryMock.result))).toBe(
-      "Unable to load live exchange rate.",
+      "Unable to load exchange rate. Retrying...",
     );
 
     queryMock.result = { isError: false };
@@ -87,7 +87,7 @@ describe("hook-based interface runtime", () => {
     expect(result.current).toBe(queryMock.result);
     expect(quoteStateOptions().queryFn).not.toBe(skipToken);
     expect(liveQuoteStatus(quoteStateQuery(queryMock.result))).toBe(
-      "Loading live exchange rate...",
+      "Loading exchange rate...",
     );
     await unmount();
   });
