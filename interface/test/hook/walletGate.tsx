@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { StubClient } from "@ickb/testkit";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { elementProps } from "../support/react.ts";
 import { inAct, renderHook } from "../support/renderHook.ts";
@@ -248,7 +248,7 @@ function lendsClient(
 function landingView(element: ReactElement): {
   action: string;
   isDone: boolean;
-  message: string;
+  message: ReactNode;
   open: () => void;
   selectChain: (chain: RootConfig["chain"]) => void;
 } {
