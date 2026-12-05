@@ -88,7 +88,9 @@ describe("transact fresh preview boundary", () => {
     expect(commitTransaction.mock.calls[0]?.[1]).toBe(freshTxInfo);
     expect(commitTransaction.mock.calls[0]?.[1].tx).not.toBe(cachedTx);
     expect(calls.setMessage).toHaveBeenCalledWith(waiting);
-    expect(calls.setMessage).toHaveBeenCalledWith("Transaction confirmed");
+    expect(calls.setMessage).toHaveBeenCalledWith(
+      `Transaction confirmed. Hash: ${txHash}`,
+    );
     expect(calls.formReset).toHaveBeenCalledTimes(1);
     expect(walletQueryClient(calls.walletConfig).invalidateQueries).toHaveBeenCalledWith({
       queryKey: l1StateQueryKey(calls.walletConfig),
@@ -142,9 +144,18 @@ describe("transact commit steps", () => {
       { ok: true, status: "pending", txHash, cause: new Error("node lagging") },
       { ok: true, status: "committed", txHash },
     );
+    vi.useFakeTimers();
     const calls = transactionCalls();
 
-    await transact(calls);
+    const promise = transact(calls);
+    // The confirmed message, with its hash, holds the screen ten seconds before the reset.
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(calls.setMessage).toHaveBeenLastCalledWith(
+      `Transaction confirmed. Hash: ${txHash}`,
+    );
+    expect(calls.formReset).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await promise;
 
     expect(log.mock.calls).toEqual([
       [new TypeError("fetch failed")],
@@ -158,7 +169,7 @@ describe("transact commit steps", () => {
       [retrying],
       [waiting],
       [retrying],
-      ["Transaction confirmed"],
+      [`Transaction confirmed. Hash: ${txHash}`],
       [""],
     ]);
     expect(calls.setFailure).toHaveBeenLastCalledWith("");

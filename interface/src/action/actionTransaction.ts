@@ -4,6 +4,10 @@ import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
 import type { SendableTx, WalletConfig } from "../shared/utils.ts";
 import { transactionIntentMessage } from "./actionStatus.ts";
 
+// The confirmed message, with its hash, lives only while the attempt holds the screen, so the
+// attempt holds this long after the commit: time to read it and open the hash.
+const CONFIRMED_HOLD_MS = 10_000;
+
 const expiredMessage =
   "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
 
@@ -70,7 +74,7 @@ export async function transact({
       txInfo,
     )) {
       if (step.ok && step.status === "committed") {
-        await completeConfirmedTransaction(callbacks);
+        await completeConfirmedTransaction(step.txHash, callbacks);
       } else if (step.ok) {
         // `sent`, the first of these, comes once the wallet has signed.
         callbacks.setPhase("confirming");
@@ -115,13 +119,12 @@ function failureMessage(
   }[reason];
 }
 
-async function completeConfirmedTransaction({
-  freezePreview,
-  formReset,
-  setMessage,
-  walletConfig,
-}: TransactionCallbacks): Promise<void> {
-  setMessage("Transaction confirmed");
+async function completeConfirmedTransaction(
+  txHash: ccc.Hex,
+  { freezePreview, formReset, setMessage, walletConfig }: TransactionCallbacks,
+): Promise<void> {
+  setMessage(`Transaction confirmed. Hash: ${txHash}`);
+  await ccc.sleep(CONFIRMED_HOLD_MS);
   await walletConfig.queryClient.invalidateQueries({
     queryKey: l1StateQueryKey(walletConfig),
     exact: true,
