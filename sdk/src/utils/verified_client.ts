@@ -15,6 +15,7 @@ import { ccc } from "@ckb-ccc/core";
  * Why each check exists: sdk/docs/node_trust.md.
  */
 export function verifiedClient(inner: ccc.Client): ccc.Client {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- a ccc.Proxy.Base subclass has Client.prototype in its runtime chain, but the rule cannot see through the mixin's intersection-typed base.
   return new VerifiedClient(inner);
 }
 
@@ -83,6 +84,7 @@ class VerifiedClient extends ccc.Proxy.Base(ccc.Client) {
     const { txHash } = outPoint;
     let body = this.bodies.get(txHash);
     if (body === undefined) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- a ccc.Proxy.Base subclass has Client.prototype in its runtime chain, but the rule cannot see through the mixin's intersection-typed base.
       body = cacheFirstTransaction(this, txHash);
       this.bodies.set(txHash, body);
     }

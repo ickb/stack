@@ -242,6 +242,7 @@ class ComposedClient extends ccc.Proxy.Base(ccc.Client) {}
  * that still forwards the requestor the SDK's raw reads need. Tests check that through this.
  */
 export function composedClient(inner: ccc.Client): ccc.Client {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- a ccc.Proxy.Base subclass has Client.prototype in its runtime chain, but the rule cannot see through the mixin's intersection-typed base.
   return new ComposedClient(inner);
 }
 
