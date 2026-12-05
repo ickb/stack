@@ -425,7 +425,7 @@ function registerActionAttemptTests(): void {
     });
 
     // A full hash, on a final outcome only, links to the explorer of the wallet's chain.
-    const txHash = byte32FromByte("ab");
+    const txHash = byte32FromByte("1a");
     const linked = await actionLayout({
       ...props,
       attempt: {
