@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
 import { errorMessageOf, type SendableTx, type WalletConfig } from "../shared/utils.ts";
-import { confirmPreviewMessage } from "./actionStatus.ts";
+import { transactionIntentMessage } from "./actionStatus.ts";
 
 const expiredMessage =
   "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
@@ -10,8 +10,8 @@ const expiredMessage =
 /** The fresh state a send was built from, with the transaction it built. */
 export type RefreshedTransactionPreview = L1StateType & { readonly txInfo: SendableTx };
 
-/** Where the session's attempt is: none, building its preview, or signing and committing. */
-export type AttemptPhase = "idle" | "preparing" | "confirming";
+/** Where the session's attempt is: none, building its preview, signing, or confirming. */
+export type AttemptPhase = "idle" | "preparing" | "signing" | "confirming";
 
 /** What the session's attempt shows, owned by the wallet session, not by a view. */
 export interface AttemptState {
@@ -55,14 +55,15 @@ export async function transact({
     if (!txInfo.ok) {
       throw new Error(txInfo.error);
     }
-    const preview = { ...state, txInfo };
-    callbacks.freezePreview(preview);
-    callbacks.setMessage(confirmPreviewMessage(preview));
+    callbacks.freezePreview({ ...state, txInfo });
+    callbacks.setMessage(
+      transactionIntentMessage(txInfo, state.hasCollectable, state.hasConverting),
+    );
     // A task, not a microtask: React commits the frozen preview in a scheduled task. When
     // every read before the signature answers from cache, the commit could otherwise open the
     // wallet over the live preview.
     await ccc.sleep(0);
-    callbacks.setPhase("confirming");
+    callbacks.setPhase("signing");
     for await (const step of ickb.commitTransaction(
       callbacks.walletConfig.signer,
       txInfo,
@@ -70,7 +71,9 @@ export async function transact({
       if (step.ok && step.status === "committed") {
         await completeConfirmedTransaction(callbacks);
       } else if (step.ok) {
-        callbacks.setMessage(waitingMessage(step.status, step));
+        // `sent`, the first of these, comes once the wallet has signed.
+        callbacks.setPhase("confirming");
+        callbacks.setMessage(waitingMessage(step));
       } else if (step.reason === "not-signed") {
         // Declining is the user's choice, not a failure: the draft returns as it was.
         callbacks.freezePreview(undefined);
@@ -90,20 +93,13 @@ export async function transact({
   }
 }
 
-/**
- * A sent or pending step. On `sent` a cause is what the first send got instead of a clear
- * acceptance, which the next step settles; on `pending` it failed and is retried.
- */
-function waitingMessage(
-  status: "sent" | "pending" | "committed",
-  { txHash, cause }: ickb.CommitStep,
-): string {
-  const waiting = `Transaction ${txHash} sent. Waiting for network confirmation...`;
+/** A sent or pending step. A cause is logged, not shown: the commit retries by itself. */
+function waitingMessage({ cause }: ickb.CommitStep): string {
   if (cause === undefined) {
-    return waiting;
+    return "Transaction sent. Waiting for network confirmation...";
   }
-  const label = status === "sent" ? "First send" : "Retrying";
-  return `${waiting} ${label}: ${errorMessageOf(cause)}`;
+  console.error(cause);
+  return "Transaction sent. Retrying network confirmation...";
 }
 
 function failureMessage(
@@ -112,8 +108,8 @@ function failureMessage(
 ): string {
   return {
     expired: expiredMessage,
-    abandoned: `The conversion's deadline passed before the network took the transaction, so it is no longer sent. An earlier copy may still land. Hash: ${txHash}`,
-    rejected: `Transaction rejected: ${cause?.message ?? "the node gave no reason"}. Hash: ${txHash}`,
+    abandoned: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
+    rejected: `Transaction rejected: ${cause?.message ?? "the network gave no reason"}. Hash: ${txHash}`,
   }[reason];
 }
 
@@ -123,7 +119,7 @@ async function completeConfirmedTransaction({
   setMessage,
   walletConfig,
 }: TransactionCallbacks): Promise<void> {
-  setMessage("Transaction confirmed.");
+  setMessage("Transaction confirmed");
   await walletConfig.queryClient.invalidateQueries({
     queryKey: l1StateQueryKey(walletConfig),
     exact: true,

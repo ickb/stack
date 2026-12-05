@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { errorMessageOf, type TxInfo, type WalletConfig } from "../shared/utils.ts";
 
-export const noCollectionMessage = "Nothing to do";
+export const noCollectionMessage = "Nothing to collect yet";
 export const noRequestMessage = "No conversion request available for this amount";
 // iCKB past Max but within the balance: only the share of one transaction binds there. On
 // the CKB side Max also sets aside the cells and the fee every transaction pays again, so
@@ -22,7 +22,7 @@ const conversionFailureMessages: Record<
   // or the fee do not fit: the amount was within the balance, so the message names what ran
   // out. It never says to lower the amount: at the displayed minimum there is nothing to
   // lower, an iCKB-to-CKB order's cells cost the same at any amount.
-  "insufficient-capacity": "Not enough spare CKB for the cells and the fee",
+  "insufficient-capacity": "Not enough spare CKB for the cells and the network fee",
   // A send not yet confirmed, this app's or another's through the same CCC client, spends
   // an input: the amount is not the problem, so the message names no amount. It asks for no
   // retry either: the state poll rebuilds the preview once that send settles.

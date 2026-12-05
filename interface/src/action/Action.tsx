@@ -44,7 +44,13 @@ export default function Action({
 }: ActionProps): JSX.Element {
   const { phase, message, failure, frozenPreview } = attempt;
   const isPreparing = phase === "preparing";
-  const isConfirming = phase === "confirming";
+  const commitLabel = {
+    idle: undefined,
+    preparing: undefined,
+    signing: "Waiting for signature...",
+    confirming: "Confirming...",
+  }[phase];
+  const isCommitting = commitLabel !== undefined;
   const isFrozen = frozenPreview !== undefined;
   const isLocked = isPreparing || isFrozen;
   // While a preview is frozen its own sampled state stands in for the live one.
@@ -77,7 +83,7 @@ export default function Action({
   const state = sampled ?? l1State;
   const { hasCollectable, hasConverting } = state;
   const maturity = maturityLabel(preview, state);
-  const actionText = isConfirming ? "confirming..." : actionLabel(amount, hasCollectable);
+  const actionText = commitLabel ?? actionLabel(amount, hasCollectable);
   const unavailableMessage = unavailableConversionMessage(amount ?? 0n);
   const messageText = actionMessage(preview, {
     amount,
@@ -94,13 +100,13 @@ export default function Action({
   });
   // A request needs a valid, settled preview and no attempt under way.
   const isActionDisabled =
-    isConfirming ||
+    isCommitting ||
     amount === undefined ||
     isPreparing ||
     isFetching ||
     isFrozen ||
     !isValid;
-  const isActionDone = !isFetching && !(isPreparing || isConfirming);
+  const isActionDone = !isFetching && !(isPreparing || isCommitting);
 
   return (
     <ActionLayout

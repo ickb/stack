@@ -143,7 +143,7 @@ describe("buildTransactionPreview failure messages", () => {
 
     await expect(
       buildTransactionPreview(state({ ckbNative: 1n }), true, 0n, config),
-    ).resolves.toEqual({ ok: false, error: "Nothing to do" });
+    ).resolves.toEqual({ ok: false, error: "Nothing to collect yet" });
     expect(buildConversionTransaction).not.toHaveBeenCalled();
   });
 
@@ -216,7 +216,7 @@ describe("buildTransactionPreview thrown failures", () => {
       ),
     ).resolves.toEqual({
       ok: false,
-      error: "Not enough spare CKB for the cells and the fee",
+      error: "Not enough spare CKB for the cells and the network fee",
     });
   });
 
@@ -287,7 +287,7 @@ describe("buildTransactionPreview thrown failures", () => {
       ),
     ).resolves.toEqual({
       ok: false,
-      error: "Not enough spare CKB for the cells and the fee",
+      error: "Not enough spare CKB for the cells and the network fee",
     });
   });
 });

@@ -39,7 +39,7 @@ export function actionProps(): Parameters<typeof Action>[0] {
 /** What the state fixture's builder returns: nothing to sign. */
 export const nothingToSign: TxInfo = Object.freeze({
   ok: false,
-  error: "Nothing to do",
+  error: "Nothing to collect yet",
 });
 
 export function l1State(): L1StateType {

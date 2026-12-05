@@ -322,11 +322,11 @@ function registerActionAttemptTests(): void {
     await inAct(() => {
       params.freezePreview(preview);
       params.setPhase("confirming");
-      params.setMessage("Transaction 0xab sent. Waiting for network confirmation...");
+      params.setMessage("Transaction sent. Waiting for network confirmation...");
     });
     expect(view().actionParams.attempt).toEqual({
       phase: "confirming",
-      message: "Transaction 0xab sent. Waiting for network confirmation...",
+      message: "Transaction sent. Waiting for network confirmation...",
       failure: "",
       frozenPreview: preview,
     });
@@ -350,7 +350,7 @@ function registerActionAttemptTests(): void {
     await app.unmount();
   });
 
-  it("renders the session's attempt: preparing, confirming, then a failure", async () => {
+  it("renders the session's attempt: preparing, signing, confirming, then a failure", async () => {
     queryMock.result = { data: activeTxInfo(), isFetching: false };
     const preview = {
       ...l1State(),
@@ -376,8 +376,17 @@ function registerActionAttemptTests(): void {
       message: "Refreshing...",
     });
 
-    const retrying =
-      "Transaction 0xab sent. Waiting for network confirmation... First send: fetch failed";
+    const signing = await actionLayout({
+      ...props,
+      attempt: { ...props.attempt, phase: "signing", frozenPreview: preview },
+    });
+    expect(signing).toMatchObject({
+      action: "Waiting for signature...",
+      disabled: true,
+      isDone: false,
+    });
+
+    const retrying = "Transaction sent. Retrying network confirmation...";
     // Dates count from the clock, here at zero.
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
     const confirming = await actionLayout({
@@ -391,7 +400,7 @@ function registerActionAttemptTests(): void {
     });
     now.mockRestore();
     expect(confirming).toMatchObject({
-      action: "confirming...",
+      action: "Confirming...",
       disabled: true,
       isDone: false,
       message: retrying,
@@ -412,14 +421,14 @@ function registerActionAttemptTests(): void {
     });
   });
 
-  it("holds the action on the frozen preview's state while the wallet signs", async () => {
+  it("holds the action on the frozen preview's state before the wallet opens", async () => {
     queryMock.result = { data: activeTxInfo(), isFetching: false };
     const props = { ...actionProps(), amount: 0n, l1State: l1State() };
     const signing = await actionLayout({
       ...props,
       attempt: {
         phase: "preparing",
-        message: "Confirm the transaction in your wallet.",
+        message: "Also collects converted funds.",
         failure: "",
         frozenPreview: { ...l1State(), hasCollectable: true, txInfo: activeTxInfo() },
       },
@@ -428,7 +437,7 @@ function registerActionAttemptTests(): void {
     // The live state has nothing to collect; the frozen one the wallet signs does.
     expect(signing.action).toBe("collect converted funds");
     expect(signing.disabled).toBe(true);
-    expect(signing.message).toBe("Confirm the transaction in your wallet.");
+    expect(signing.message).toBe("Also collects converted funds.");
     expect(txPreviewQueryOptions().enabled).toBe(false);
   });
 }

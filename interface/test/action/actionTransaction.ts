@@ -12,7 +12,8 @@ import { activeTxInfo } from "./fixtures/transaction.ts";
 
 const freshStateId = "fresh-state";
 const txHash = `0x${"ab".repeat(32)}` as const;
-const waiting = `Transaction ${txHash} sent. Waiting for network confirmation...`;
+const waiting = "Transaction sent. Waiting for network confirmation...";
+const retrying = "Transaction sent. Retrying network confirmation...";
 
 const { commitTransaction } = vi.hoisted(() => ({
   commitTransaction: vi.fn<typeof ickb.commitTransaction>(),
@@ -84,7 +85,7 @@ describe("transact fresh preview boundary", () => {
     expect(commitTransaction.mock.calls[0]?.[1]).toBe(freshTxInfo);
     expect(commitTransaction.mock.calls[0]?.[1].tx).not.toBe(cachedTx);
     expect(calls.setMessage).toHaveBeenCalledWith(waiting);
-    expect(calls.setMessage).toHaveBeenCalledWith("Transaction confirmed.");
+    expect(calls.setMessage).toHaveBeenCalledWith("Transaction confirmed");
     expect(calls.formReset).toHaveBeenCalledTimes(1);
     expect(walletQueryClient(calls.walletConfig).invalidateQueries).toHaveBeenCalledWith({
       queryKey: l1StateQueryKey(calls.walletConfig),
@@ -92,7 +93,7 @@ describe("transact fresh preview boundary", () => {
     });
     expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
     expect(calls.setMessage).toHaveBeenLastCalledWith("");
-    expect(phases(calls)).toEqual(["preparing", "confirming", "idle"]);
+    expect(phases(calls)).toEqual(["preparing", "signing", "confirming", "idle"]);
   });
 
   it("surfaces refresh failure and unlocks without sending", async () => {
@@ -127,7 +128,7 @@ describe("transact fresh preview boundary", () => {
 });
 
 describe("transact commit steps", () => {
-  it("shows the first broadcast's answer, then each pending step's cause as a retry", async () => {
+  it("logs a sent or pending step's cause and shows a retry, never the hash", async () => {
     committing(
       { ok: true, status: "sent", txHash, cause: new TypeError("fetch failed") },
       { ok: true, status: "pending", txHash },
@@ -135,18 +136,24 @@ describe("transact commit steps", () => {
       { ok: true, status: "committed", txHash },
     );
     const calls = transactionCalls();
+    const log = vi.spyOn(console, "error").mockReturnValue();
 
     await transact(calls);
 
+    expect(log.mock.calls).toEqual([
+      [new TypeError("fetch failed")],
+      [new Error("node lagging")],
+    ]);
+    log.mockRestore();
     expect(vi.mocked(calls.setMessage).mock.calls).toEqual([
       ["Refreshing transaction preview..."],
       [
-        "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds. Confirm the transaction in your wallet.",
+        "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
       ],
-      [`${waiting} First send: fetch failed`],
+      [retrying],
       [waiting],
-      [`${waiting} Retrying: node lagging`],
-      ["Transaction confirmed."],
+      [retrying],
+      ["Transaction confirmed"],
       [""],
     ]);
     expect(calls.setFailure).toHaveBeenLastCalledWith("");
@@ -169,7 +176,7 @@ describe("transact commit steps", () => {
     expect(calls.setFailure).toHaveBeenLastCalledWith("");
     expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
     expect(calls.formReset).not.toHaveBeenCalled();
-    expect(phases(calls)).toEqual(["preparing", "confirming", "idle"]);
+    expect(phases(calls)).toEqual(["preparing", "signing", "idle"]);
   });
 
   it.each([
@@ -180,7 +187,7 @@ describe("transact commit steps", () => {
     },
     {
       step: { ok: false, reason: "abandoned", txHash, cause: new Error("fetch failed") },
-      failure: `The conversion's deadline passed before the network took the transaction, so it is no longer sent. An earlier copy may still land. Hash: ${txHash}`,
+      failure: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
     },
     {
       step: { ok: false, reason: "rejected", txHash, cause: new Error("dead input") },
@@ -188,7 +195,7 @@ describe("transact commit steps", () => {
     },
     {
       step: { ok: false, reason: "rejected", txHash },
-      failure: `Transaction rejected: the node gave no reason. Hash: ${txHash}`,
+      failure: `Transaction rejected: the network gave no reason. Hash: ${txHash}`,
     },
   ] satisfies Array<{ step: ickb.CommitStep; failure: string }>)(
     "releases the unchanged form with a message on $step.reason",
@@ -220,7 +227,7 @@ describe("transact commit steps", () => {
       "Signer altered the transaction inputs, outputs or outputs data",
     );
     expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
-    expect(phases(calls)).toEqual(["preparing", "confirming", "idle"]);
+    expect(phases(calls)).toEqual(["preparing", "signing", "idle"]);
   });
 });
 

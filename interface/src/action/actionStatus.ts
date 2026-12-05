@@ -67,7 +67,7 @@ function previewMessage(
   return transactionIntentMessage(preview, hasCollectable, hasConverting);
 }
 
-function transactionIntentMessage(
+export function transactionIntentMessage(
   txInfo: Pick<SendableTx, "conversionKind" | "cellSpace">,
   hasCollectable: boolean,
   hasConverting: boolean,
@@ -86,20 +86,6 @@ function transactionIntentMessage(
   ]
     .filter((text) => text !== "")
     .join(" ");
-}
-
-/** The frozen preview's message: what the signed transaction does, then the ask. */
-export function confirmPreviewMessage(preview: {
-  txInfo: SendableTx;
-  hasCollectable: boolean;
-  hasConverting: boolean;
-}): string {
-  const intent = transactionIntentMessage(
-    preview.txInfo,
-    preview.hasCollectable,
-    preview.hasConverting,
-  );
-  return `${intent} Confirm the transaction in your wallet.`;
 }
 
 /**
