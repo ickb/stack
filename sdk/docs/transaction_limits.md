@@ -55,4 +55,4 @@ Cycles don't bind. Every iCKB script scans every cell: about 18k cycles per inpu
 - 65M with JoyID (about 6.9M per lock group);
 - around 86M to 165M with a Quantum Purse lock, which costs 12M to 92M per signature (depending on its SPHINCS+ variant) plus about 7.2k per input, since it hashes every input.
 
-The 70M cycle bound of a node only labels a relayed transaction as large. One corner is accepted: a reorg doesn't put a dropped transaction above 70M back in the pool. Its wait times out, then it's built again. Only a large Quantum Purse collection can reach that.
+The 70M cycle bound of a node only labels a relayed transaction as large. One corner is accepted: a reorg doesn't put a dropped transaction above 70M back in the pool. It is then lost without a record, a case [a commit](confirmation.md#when-it-ends) doesn't end on its own. Only a large Quantum Purse collection can reach that.
