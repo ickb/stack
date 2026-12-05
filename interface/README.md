@@ -4,7 +4,7 @@ The app behind [ickb.org](https://ickb.org): turn CKB into iCKB and back from an
 
 CCC connects the wallet. [`@ickb/sdk`](../sdk/README.md) plans, completes and sends each conversion.
 
-Other apps show iCKB with the words this one uses, listed with the SDK as the [words to show users](../sdk/docs/terminology.md). A change to a word on screen updates that table.
+This app and the other apps that integrate iCKB share the [words to show users](../sdk/docs/terminology.md), kept with the SDK; where they differ, the clearer word wins and the other app adopts it. A change to a word on screen updates that table.
 
 ## Run locally
 

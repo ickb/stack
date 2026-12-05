@@ -19,4 +19,4 @@ The details behind the [SDK README](../README.md), one topic per page:
 - [Confirmation](confirmation.md): the steps after `sent`, when a commit ends and what can hold it.
 - [Pool maturity estimates](pool_maturity_estimates.md): how an order is dated and the bot model behind it.
 - [Estimate limits](estimate_limits.md): where the dates show up, what the order fee buys and what the model leaves out.
-- [Words to show users](terminology.md): the DApp's word for each concept, what to avoid, the SDK name behind it.
+- [Words to show users](terminology.md): the word to show for each concept, what to avoid, the SDK name behind it.
