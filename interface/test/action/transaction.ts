@@ -100,6 +100,7 @@ describe("buildTransactionPreview failure messages", () => {
       ["insufficient-ickb", "More iCKB than you have"],
       ["exceeds-one-transaction", "More than one transaction can convert"],
       ["nothing-to-collect", "Nothing to collect yet"],
+      ["inputs-pending", "Another transaction is confirming"],
     ];
 
     for (const [reason, message] of cases) {

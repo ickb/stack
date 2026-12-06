@@ -80,7 +80,8 @@ export function failedPlan(
     | "insufficient-ckb"
     | "insufficient-ickb"
     | "exceeds-one-transaction"
-    | "nothing-to-collect",
+    | "nothing-to-collect"
+    | "inputs-pending",
 ): FailedPlan {
   return { ok: false, reason };
 }
