@@ -456,9 +456,8 @@ describe("wholePositions", () => {
       direction: "ckb-to-ickb",
       amount,
       progress,
+      createdAt: new Date(5000),
       collectable: "all",
-      createdAt: 5000n,
-      readyAt: 5000n,
     });
     // Before: the receipt held, done, beside the order a quarter filled.
     const before = position(receipt + ORDER_CKB, 0.9);
@@ -492,9 +491,10 @@ describe("wholePositions", () => {
       direction: "ickb-to-ckb",
       amount: ORDER_ICKB,
       progress: 0,
+      createdAt: new Date(5000),
       collectable: "none",
-      createdAt: 5000n,
-      readyAt: 9000n,
+      readyAt: new Date(9000),
+      isLate: false,
     };
 
     await expect(wholePositions(signer.client, [USER], [sell])).resolves.toEqual([

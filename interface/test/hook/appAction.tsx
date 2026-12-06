@@ -199,7 +199,12 @@ function registerActionPreviewTests(): void {
 function registerActionAlternativeTests(): void {
   it("renders collect, intermediate, and reverse-direction action alternatives", async () => {
     queryMock.result = {
-      data: { ...activeTxInfo(), conversionKind: "collect-only" },
+      data: {
+        ok: true,
+        tx: activeTxInfo().tx,
+        networkFee: 7n,
+        conversionKind: "collect-only",
+      },
       isFetching: false,
     };
     const collect = await actionLayout({
@@ -209,6 +214,9 @@ function registerActionAlternativeTests(): void {
     });
     expect(collect.action).toBe("collect converted funds");
     expect(collect.disabled).toBe(false);
+    // A collection costs its network fee alone, and nothing is left converting.
+    expect(collect.fee).toBe("0.00000007 CKB");
+    expect(collect.maturity).toBe("collectable");
 
     // Nothing to sign, something converting: the positions' date still shows; without
     // either, it waits. Dates count from the clock, here at zero.
@@ -222,9 +230,10 @@ function registerActionAlternativeTests(): void {
           direction: "ickb-to-ckb" as const,
           amount: CKB,
           progress: 0.5,
+          createdAt: new Date(0),
           collectable: "none" as const,
-          createdAt: 0n,
-          readyAt: 180_000n,
+          readyAt: new Date(180_000),
+          isLate: false,
         },
       ],
     };

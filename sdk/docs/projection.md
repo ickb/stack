@@ -33,15 +33,15 @@ Rejected:
 
 ## Ready or converting
 
-The projection splits the account into what the next transaction collects and what stays converting. One internal `readyAt` owns that split for every kind of part, and dates the positions, so a position list and the balances can't disagree. In unix ms:
+The projection splits the account into what the next transaction collects and what stays converting. The split alone decides collecting, and both the balances and the positions read it, so they can't disagree:
 
-- **An order:** created at its mint block, the one of its master. Ready at the tip when the bot would take it whole in neither direction, since the next transaction collects it. Otherwise ready at its fill estimate, always past the tip. The estimate leaves the dated order out of the book by its master, which names the order for its whole life while the order cell moves with every fill.
-- **A withdrawal group:** created at its request block. Ready at its claim, which is at or before the tip exactly when it has matured.
-- **A receipt:** created at its deposit block, ready then too.
+- **An order:** collected when the bot would take it whole in neither direction ([when an order is collected](#when-an-order-is-collected)). Created at its mint block, the one of its master. Converting, it is dated by its [fill estimate](pool_maturity_estimates.md).
+- **A withdrawal group:** collected once matured. Created at its request block, dated by its claim.
+- **A receipt:** collected at once. Created at its deposit block.
 
-A `readyAt` at or before the tip means ready now. It's never `0n`.
+One transaction completes at most 256 matured withdrawals. It collects at most 128 ready orders, the largest first ([limits of one transaction](transaction_limits.md)). A matured group or a ready order past its cap goes with a later transaction: it counts as converting, in the balances and on its position alike, dated like any converting part.
 
-One transaction completes at most 256 matured withdrawals. It collects at most 128 ready orders, the largest first ([limits of one transaction](transaction_limits.md)). A matured group or a ready order past its cap stays pending with its past date, then goes with the next transaction: it counts as converting, not collectable.
+A date only describes what stays converting, and may lie in the past, as a matured withdrawal past the cap keeps its claim. Rejected: one internal date deciding the split, a date at or before the tip meaning ready. Collecting would then hang on every estimate staying in the future, and a collectable part would need a made-up date at the tip.
 
 ## Positions
 
@@ -50,7 +50,8 @@ One transaction completes at most 256 matured withdrawals. It collects at most 1
 - **`amount`:** what its transaction took in its direction at the account's locks, in the source unit, summed as the [history](history.md) sums it: an order what its mint offered, a request its deposit's iCKB, a receipt its deposits' whole capacity. `readState` reads that transaction, cache first, so a conversion's amount doesn't drop to its order's once the next transaction collects its receipt.
 - **`progress`:** from 0 to 1, an estimate. An order by the fill its cell shows: the share of its value, at its own ratio, already on its output side. A direct withdrawal linearly in time from its request to its claim, 0 when the scan saw a request newer than the read. A receipt is done, and so is a part already collected. The parts are weighted by their amount, and a position worth nothing reads 1. An order the bot refuses is collectable as it stands, so its progress shows the fill it got rather than 1.
 - **`collectable`:** `"none"`, `"some"` or `"all"` of its parts can be collected now; collecting takes those, and the rest stays. Collecting part of a conversion is allowed on purpose: its parts are separate cells, and holding the ready ones back would tie most of a CKB-to-iCKB conversion, its receipts, to the bot filling the order for its remainder.
-- **`createdAt`**, **`readyAt`:** the conversion's block time, and when its last part is expected collectable.
+- **`createdAt`:** the conversion's block time, a `Date`.
+- **`readyAt`**, **`isLate`:** only while something still converts, `collectable` `"none"` or `"some"`; a position all collectable waits for nothing. `readyAt` is a `Date`, the latest date among its converting parts, for display: past it, the funds are due. `isLate` says one of its orders is overdue: its date has passed, the bot would still take it whole, and it has sat on the book without a fill for over an eighth of an epoch, [the bot's sitting rule](pool_maturity_estimates.md#a-seller-ickb-to-ckb). An app can then say it's taking longer than usual rather than any moment. The SDK computes in unix ms and converts once, at the boundary.
 
 Only a transaction built outside the SDK holds parts of both directions. It shows as two positions sharing its hash, since one amount can't mix two units, and the history skips it.
 

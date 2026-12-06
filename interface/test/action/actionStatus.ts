@@ -4,9 +4,10 @@ import {
   actionLabel,
   actionMessage,
   conversionIntentText,
-  timeUntilMaturity,
+  readyLabel,
   unavailableConversionMessage,
   type ActionFlags,
+  type Converting,
 } from "../../src/action/actionStatus.ts";
 import { noCollectionMessage, noRequestMessage } from "../../src/action/transaction.ts";
 import { activeTxInfo } from "./fixtures/transaction.ts";
@@ -131,21 +132,36 @@ describe("action status", () => {
   });
 });
 
-describe("timeUntilMaturity", () => {
-  it("formats ready, minute, hour, and day windows", () => {
-    const minute = 60_000n;
-    const hour = 60n * minute;
-    const day = 24n * hour;
+describe("readyLabel", () => {
+  const at = (ms: number, isLate?: boolean): Converting => ({
+    readyAt: new Date(ms),
+    isLate,
+  });
 
-    expect(timeUntilMaturity(9n, 10n)).toBe("now");
-    expect(timeUntilMaturity(10n, 10n)).toBe("now");
-    expect(timeUntilMaturity(10n + minute, 10n)).toBe("in 1 minute");
-    expect(timeUntilMaturity(10n + minute + 1n, 10n)).toBe("in 2 minutes");
-    expect(timeUntilMaturity(10n + 90n * minute, 10n)).toBe("in 90 minutes");
-    expect(timeUntilMaturity(10n + 90n * minute + 1n, 10n)).toBe("in 2 hours");
-    expect(timeUntilMaturity(10n + 2n * hour, 10n)).toBe("in 2 hours");
-    expect(timeUntilMaturity(10n + day, 10n)).toBe("in 24 hours");
-    expect(timeUntilMaturity(10n + day + 1n, 10n)).toBe("in 2 days");
+  it("counts down to the latest date in minute, hour, and day windows", () => {
+    const minute = 60_000;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+    const inFrom10 = (ms: number): string => readyLabel([at(10 + ms)], 10);
+
+    expect(inFrom10(1)).toBe("in 1 minute");
+    expect(inFrom10(minute)).toBe("in 1 minute");
+    expect(inFrom10(minute + 1)).toBe("in 2 minutes");
+    expect(inFrom10(90 * minute)).toBe("in 90 minutes");
+    expect(inFrom10(90 * minute + 1)).toBe("in 2 hours");
+    expect(inFrom10(2 * hour)).toBe("in 2 hours");
+    expect(inFrom10(day)).toBe("in 24 hours");
+    expect(inFrom10(day + 1)).toBe("in 2 days");
+    // The latest date counts, even beside a late order.
+    expect(readyLabel([at(10 + minute), at(0, true), at(10 + 3 * minute)], 10)).toBe(
+      "in 3 minutes",
+    );
+  });
+
+  it("names what is due without a date", () => {
+    expect(readyLabel([], 10)).toBe("collectable");
+    expect(readyLabel([at(10), at(9, false)], 10)).toBe("any moment");
+    expect(readyLabel([at(10), at(9, true)], 10)).toBe("taking longer than usual");
   });
 });
 

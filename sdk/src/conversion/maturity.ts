@@ -171,6 +171,6 @@ function isOther(self: ccc.OutPoint | undefined): (group: OrderGroup) => boolean
  * be seen, and a failed turn adds the restart delay. Counting from the last fill keeps an
  * order the bot fills a little every turn from reading as a shortage.
  */
-function sits(group: OrderGroup, { tip }: SystemState): boolean {
+export function sits(group: OrderGroup, { tip }: SystemState): boolean {
   return tip.number - group.order.blockNumber > tip.epoch.denominator / 8n;
 }

@@ -3,7 +3,7 @@ import { ICKB_LOGIC, ORDER, OWNED_OWNER } from "../constants.ts";
 import { DAO_HEADER_INDEX_LIMIT } from "../dao.ts";
 import { withInternal } from "../internal.ts";
 import { decodeReceiptData, depositedCkb, type ReceiptCell } from "../logic.ts";
-import { OrderGroup } from "../order/cells.ts";
+import type { OrderGroup } from "../order/cells.ts";
 import {
   CELL_INPUT_SERIALIZED_SIZE,
   CELL_OUTPUT_SERIALIZATION_OVERHEAD,
@@ -14,7 +14,7 @@ import { isCollectable } from "../order/fill.ts";
 import type { WithdrawalGroup } from "../owned_owner.ts";
 import { ckbFromUdt, minimumXudtCellCapacity } from "../udt.ts";
 import { ceilDiv, compareBigInt } from "../utils/utils.ts";
-import { maturity } from "./maturity.ts";
+import { maturity, sits } from "./maturity.ts";
 import type {
   AccountState,
   ConversionDirection,
@@ -56,7 +56,6 @@ export function projectState(
   orders: readonly OrderGroup[],
   changeLock: ccc.Script,
 ): State {
-  const tip = system.tip.timestamp;
   // The orders the next transaction collects, largest first, so a dust order anyone can
   // mint under the user's lock waits its turn last.
   const { ready: availableOrders, rest: pendingOrders } = takeReady(
@@ -64,7 +63,7 @@ export function projectState(
       orders,
       (group) => group.ckbValue + ckbFromUdt(group.udtValue, system.exchangeRatio),
     ),
-    (group) => readyAt(group, system) <= tip,
+    (group) => isCollectable(group, system),
     MAX_COLLECTED_ORDERS,
   );
   // The deployed DAO script addresses a withdrawal's deposit header only below
@@ -139,14 +138,13 @@ export function projectState(
       ckbConvertible: internals.ckbConvertible,
       ickbConvertible: internals.ickbConvertible,
       hasCollectable: internals.hasCollectable,
-      positions: positionsOf(
-        [
-          ...orders.map((group) => orderPart(group, system)),
-          ...account.withdrawalGroups.map((group) => withdrawalPart(group, system)),
-          ...account.receipts.map(receiptPart),
-        ],
-        tip,
-      ),
+      positions: positionsOf([
+        ...availableOrders.map((group) => orderPart(group, undefined)),
+        ...pendingOrders.map((group) => orderPart(group, orderWait(group, system))),
+        ...readyWithdrawals.map((group) => withdrawalPart(group, system, true)),
+        ...pendingWithdrawals.map((group) => withdrawalPart(group, system, false)),
+        ...account.receipts.map(receiptPart),
+      ]),
       poolCkb: sumCkb(system.poolDeposits),
       apyPercent: system.apyPercent,
     },
@@ -220,7 +218,11 @@ function convertibleCkb(
   return ccc.numMax(offered - BigInt(occupied) * ccc.One - fee, 0n);
 }
 
-/** One part of a conversion the account holds, dated and valued as its position counts it. */
+/**
+ * One part of a conversion the account holds, valued as its position counts it. Whether the
+ * next transaction collects it is the projection's split, not a date: a part it leaves
+ * carries when it is expected collectable.
+ */
 interface Part {
   txHash: ccc.Hex;
   direction: ConversionDirection;
@@ -228,7 +230,15 @@ interface Part {
   amount: bigint;
   progress: number;
   createdAt: bigint;
+  /** Undefined when the next transaction collects it. */
+  converting: Wait | undefined;
+}
+
+/** When a converting part is expected collectable, and whether it is overdue. */
+interface Wait {
+  /** Unix milliseconds, possibly past: an estimate that ran out keeps its date. */
   readyAt: bigint;
+  isLate: boolean;
 }
 
 /**
@@ -236,7 +246,7 @@ interface Part {
  * on its output side. It took what its mint offered; its master names the mint's
  * transaction.
  */
-function orderPart(group: OrderGroup, system: SystemState): Part {
+function orderPart(group: OrderGroup, converting: Wait | undefined): Part {
   const { origin, order } = group;
   const isCkb2Udt = origin.data.info.isCkb2Udt();
   return {
@@ -245,18 +255,39 @@ function orderPart(group: OrderGroup, system: SystemState): Part {
     amount: isCkb2Udt ? origin.ckbUnoccupied : origin.udtValue,
     progress: fraction(order.absProgress, order.absTotal),
     createdAt: group.header.timestamp,
-    readyAt: readyAt(group, system),
+    converting,
+  };
+}
+
+/**
+ * A converting order's estimate. It is late once the estimate has passed while the bot,
+ * which would still take it, has left it sitting; a ready order past the cap waits for a
+ * transaction, not for the bot.
+ */
+function orderWait(group: OrderGroup, system: SystemState): Wait {
+  const readyAt = maturity(group.order, system);
+  return {
+    readyAt,
+    isLate:
+      readyAt <= system.tip.timestamp &&
+      sits(group, system) &&
+      !isCollectable(group, system),
   };
 }
 
 /**
  * A direct withdrawal, linear in time from its request to its claim. It took its deposit's
- * iCKB; the request and its owner marker share the conversion's transaction.
+ * iCKB; the request and its owner marker share the conversion's transaction. A matured one
+ * past the header cap converts until a later transaction, from its claim, never late.
  */
-function withdrawalPart(group: WithdrawalGroup, system: SystemState): Part {
+function withdrawalPart(
+  group: WithdrawalGroup,
+  system: SystemState,
+  isCollected: boolean,
+): Part {
   const createdAt = group.owned.requestHeader.timestamp;
-  const ready = readyAt(group, system);
-  const wait = ready - createdAt;
+  const readyAt = group.owned.claimEpoch.toUnix(system.tip);
+  const wait = readyAt - createdAt;
   // The scan may see a request committed after the read's tip: not started yet.
   const waited = ccc.numMin(ccc.numMax(system.tip.timestamp - createdAt, 0n), wait);
   return {
@@ -265,11 +296,11 @@ function withdrawalPart(group: WithdrawalGroup, system: SystemState): Part {
     amount: group.udtValue,
     progress: fraction(waited, wait),
     createdAt,
-    readyAt: ready,
+    converting: isCollected ? undefined : { readyAt, isLate: false },
   };
 }
 
-/** A receipt, done: it took its deposits' whole capacity, and is ready from their block. */
+/** A receipt, done: it took its deposits' whole capacity, and is collectable at once. */
 function receiptPart(receipt: ReceiptCell): Part {
   return {
     txHash: receipt.cell.outPoint.txHash,
@@ -277,7 +308,7 @@ function receiptPart(receipt: ReceiptCell): Part {
     amount: depositedCkb(decodeReceiptData(receipt.cell.outputData)),
     progress: 1,
     createdAt: receipt.header.timestamp,
-    readyAt: receipt.header.timestamp,
+    converting: undefined,
   };
 }
 
@@ -286,7 +317,7 @@ function receiptPart(receipt: ReceiptCell): Part {
  * transaction built outside the SDK holds parts of both directions: its two positions
  * share its hash, since summing them would mix units.
  */
-function positionsOf(parts: readonly Part[], tip: bigint): Position[] {
+function positionsOf(parts: readonly Part[]): Position[] {
   // Map.groupBy is ES2024, past the SDK's floor (sdk/docs/package.md#runtime).
   const groups = new Map<string, [Part, ...Part[]]>();
   for (const part of parts) {
@@ -299,34 +330,35 @@ function positionsOf(parts: readonly Part[], tip: bigint): Position[] {
     }
   }
   return [...groups.values()]
+    .toSorted((left, right) => compareBigInt(right[0].createdAt, left[0].createdAt))
     .map((group): Position => {
-      const [{ txHash, direction, createdAt, readyAt: firstReadyAt }, ...rest] = group;
+      const [{ txHash, direction, createdAt }] = group;
       const amount = sumValues(group, (part) => part.amount);
       // A part worth nothing weighs nothing; a position worth nothing has nothing left.
       const weighted = group.reduce(
         (sum, part) => sum + Number(part.amount) * part.progress,
         0,
       );
-      return {
+      const position = {
         txHash,
         direction,
         amount,
         progress: amount === 0n ? 1 : weighted / Number(amount),
-        collectable: collectableOf(group, tip),
-        createdAt,
-        readyAt: ccc.numMax(firstReadyAt, ...rest.map((part) => part.readyAt)),
+        createdAt: new Date(Number(createdAt)),
       };
-    })
-    .toSorted((left, right) => compareBigInt(right.createdAt, left.createdAt));
-}
-
-/** How many of a position's parts are collectable at the tip: none, some or all. */
-function collectableOf(parts: readonly Part[], tip: bigint): Position["collectable"] {
-  const ready = parts.filter((part) => part.readyAt <= tip).length;
-  if (ready === 0) {
-    return "none";
-  }
-  return ready === parts.length ? "all" : "some";
+      const waits = group.flatMap((part) => part.converting ?? []);
+      if (waits.length === 0) {
+        return { ...position, collectable: "all" };
+      }
+      return {
+        ...position,
+        collectable: waits.length === group.length ? "none" : "some",
+        readyAt: new Date(
+          Number(waits.reduce((latest, wait) => ccc.numMax(latest, wait.readyAt), 0n)),
+        ),
+        isLate: waits.some((wait) => wait.isLate),
+      };
+    });
 }
 
 /** `part / whole` as a number, 1 for an empty whole: nothing is left to do. */
@@ -335,24 +367,8 @@ function fraction(part: bigint, whole: bigint): number {
 }
 
 /**
- * When an order or a withdrawal group is collectable, never `0n`: an order the bot would take whole in neither
- * direction ({@link isCollectable}) at the tip, since the next transaction collects it,
- * else at its fill estimate, always past the tip; a withdrawal group at its claim, which
- * is at or before the tip exactly when it has matured. The projection's split and the
- * positions' dates read the same formula; a receipt is ready from its deposit block.
- */
-function readyAt(position: OrderGroup | WithdrawalGroup, system: SystemState): bigint {
-  if (position instanceof OrderGroup) {
-    return isCollectable(position, system)
-      ? system.tip.timestamp
-      : maturity(position.order, system);
-  }
-  return position.owned.claimEpoch.toUnix(system.tip);
-}
-
-/**
  * The ready items, in the given order, up to `cap`, and the rest. A ready item past the cap
- * keeps its past `readyAt` and goes with the transaction after.
+ * converts until the transaction after.
  */
 function takeReady<T>(
   items: readonly T[],

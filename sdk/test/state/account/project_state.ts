@@ -200,9 +200,14 @@ describe("projectState", () => {
 
     // Working capital covers it on an empty book: ten minutes from the tip.
     expect(internalsOf(projected).availableOrders).toEqual([refused]);
-    expect(projected.positions.map(({ readyAt }) => readyAt)).toEqual([
-      1000n + 600_000n,
-      1000n,
+    expect(projected.positions).toMatchObject([
+      { txHash: refused.master.cell.outPoint.txHash, collectable: "all" },
+      {
+        txHash: matchable.master.cell.outPoint.txHash,
+        collectable: "none",
+        readyAt: new Date(1000 + 600_000),
+        isLate: false,
+      },
     ]);
   });
 });

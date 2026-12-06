@@ -155,11 +155,11 @@ import { ickb } from "@ickb/sdk";
 
 export async function positionsAndHistory(signer: ccc.Signer): Promise<void> {
   const state = await ickb.readState(signer);
-  // Each ongoing conversion once, newest first; progress and readyAt are estimates.
-  for (const { direction, amount, progress, readyAt } of state.positions) {
+  // Each ongoing conversion once, newest first; progress is an estimate.
+  for (const position of state.positions) {
+    const { direction, amount, progress } = position;
     const done = `${(progress * 100).toFixed(0)}%`;
-    const ready = new Date(Number(readyAt));
-    console.log(direction, ccc.fixedPointToString(amount), done, "ready", ready);
+    console.log(direction, ccc.fixedPointToString(amount), done, readyText(position));
   }
 
   // Newest first, across every address of the wallet; a break stops the reads.
@@ -167,9 +167,23 @@ export async function positionsAndHistory(signer: ccc.Signer): Promise<void> {
     console.log(createdAt, direction, ccc.fixedPointToString(amount));
   }
 }
+
+/** When a position's funds come back, counted from the clock so it counts down. */
+function readyText(position: ickb.Position): string {
+  if (position.collectable === "all") {
+    return "collectable";
+  }
+  const minutes = Math.ceil((position.readyAt.getTime() - Date.now()) / 60_000);
+  if (minutes > 0) {
+    return `ready ${new Intl.RelativeTimeFormat("en").format(minutes, "minute")}`;
+  }
+  return position.isLate ? "taking longer than usual" : "ready any moment";
+}
 ```
 
-Dates are unix ms. A position's `collectable` says how much of it can be collected now, an amount of zero included: `"none"`, `"some"` or `"all"`. Collecting takes what can be, the rest stays; what one transaction can't take, a later one does.
+A position's `collectable` says how much of it can be collected now, an amount of zero included: `"none"`, `"some"` or `"all"`. Collecting takes what can be, the rest stays; what one transaction can't take, a later one does.
+
+To show a position's time, `createdAt` is when it was requested. Until all of it is collectable it has a `readyAt`, the expected date of its last part. Count down to it from the clock, as `readyText` does: the date stays put from one read to the next. Once it has passed, the funds come back any moment, or take longer than usual while `isLate` says the bot has left an order sitting.
 
 To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points `{ time, ckbPerIckb }` from genesis to now: what one iCKB was worth in CKB, one to one at genesis. It reads nothing: it follows the DAO rate of RFC 0023 over CKB's issuance schedule, within 0.04% of the real rate on mainnet, and it's made for display.
 

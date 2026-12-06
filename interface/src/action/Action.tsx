@@ -13,8 +13,9 @@ import {
   actionLabel,
   actionMessage,
   failureMessage,
-  timeUntilMaturity,
+  readyLabel,
   unavailableConversionMessage,
+  type Converting,
 } from "./actionStatus.ts";
 import type { AttemptState } from "./actionTransaction.ts";
 
@@ -117,24 +118,21 @@ export default function Action({
 }
 
 /**
- * The "Ready:" value: when everything is collectable, the previewed conversion and what is
- * already converting alike, so the latest of their dates. The positions date what is
- * converting when the preview has nothing to sign, so it shows whenever something is.
- * Counted from the clock: the SDK keeps the chain's time to itself, and its dates are
- * unix milliseconds.
+ * The "Ready:" value of what is converting and the previewed conversion together. The
+ * positions date what is converting when the preview has nothing to sign, so it shows
+ * whenever something is. Counted from the clock: the SDK keeps the chain's time to itself.
  */
 function maturityLabel(preview: TxInfo | undefined, state: L1StateType): string {
-  const now = BigInt(Date.now());
-  const converting = ccc.numMax(0n, ...state.positions.map(({ readyAt }) => readyAt));
-  if (preview?.ok === true) {
-    // A collection takes only what is ready, so it is done now.
-    const own =
-      preview.conversionKind === "collect-only" ? now : BigInt(preview.readyAt.getTime());
-    return timeUntilMaturity(ccc.numMax(own, converting), now);
+  if (preview === undefined || (!preview.ok && !state.hasConverting)) {
+    return "...";
   }
-  return preview !== undefined && state.hasConverting
-    ? timeUntilMaturity(converting, now)
-    : "...";
+  const converting: Converting[] = state.positions.flatMap((position) =>
+    position.collectable === "all" ? [] : [position],
+  );
+  if (preview.ok && preview.conversionKind !== "collect-only") {
+    converting.push(preview);
+  }
+  return readyLabel(converting, Date.now());
 }
 
 /** Everything a transaction costs: a collection only its network fee. */

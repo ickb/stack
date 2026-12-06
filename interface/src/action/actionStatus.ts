@@ -158,23 +158,36 @@ export function unavailableConversionMessage(amount: bigint): string {
 
 const relativeTime = new Intl.RelativeTimeFormat("en-US");
 
-/** Completes the "Ready:" label: "now" or "in 3 days". */
-export function timeUntilMaturity(
-  estimatedMaturity: bigint,
-  tipTimestamp: bigint,
-): string {
-  const remaining = estimatedMaturity - tipTimestamp;
-  if (remaining <= 0n) {
-    return "now";
+/** A date the "Ready:" label weighs: a converting position's, or the previewed conversion's. */
+export interface Converting {
+  readonly readyAt: Date;
+  readonly isLate?: boolean;
+}
+
+/**
+ * Completes the "Ready:" label. With nothing converting, "collectable". While the latest
+ * date is ahead, the time left, from `now`: the dates stay put across reads, so the label
+ * counts down. Past it, "taking longer than usual" while an order is late, else "any
+ * moment".
+ */
+export function readyLabel(converting: readonly Converting[], now: number): string {
+  if (converting.length === 0) {
+    return "collectable";
+  }
+  const remaining = Math.max(...converting.map(({ readyAt }) => readyAt.getTime())) - now;
+  if (remaining <= 0) {
+    return converting.some(({ isLate }) => isLate === true)
+      ? "taking longer than usual"
+      : "any moment";
   }
 
-  const minute = 60_000n;
-  if (remaining <= 90n * minute) {
+  const minute = 60_000;
+  if (remaining <= 90 * minute) {
     return inUnits(remaining, minute, "minute");
   }
 
-  const hour = 60n * minute;
-  const day = 24n * hour;
+  const hour = 60 * minute;
+  const day = 24 * hour;
   if (remaining <= day) {
     return inUnits(remaining, hour, "hour");
   }
@@ -184,9 +197,9 @@ export function timeUntilMaturity(
 
 /** `remaining` milliseconds in whole units of `size`, rounded up. */
 function inUnits(
-  remaining: bigint,
-  size: bigint,
+  remaining: number,
+  size: number,
   unit: Intl.RelativeTimeFormatUnit,
 ): string {
-  return relativeTime.format(Number((remaining + size - 1n) / size), unit);
+  return relativeTime.format(Math.ceil(remaining / size), unit);
 }

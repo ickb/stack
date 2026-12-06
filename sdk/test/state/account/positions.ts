@@ -1,7 +1,10 @@
 import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { projectState } from "../../../src/conversion/projection.ts";
+import {
+  MAX_COLLECTED_ORDERS,
+  projectState,
+} from "../../../src/conversion/projection.ts";
 import type { AccountState, Position } from "../../../src/conversion/types.ts";
 import { decodeReceiptData, depositedCkb, type ReceiptCell } from "../../../src/logic.ts";
 import { OrderCell, OrderGroup } from "../../../src/order/cells.ts";
@@ -133,9 +136,10 @@ describe("projectState positions", () => {
         amount: 2n * U,
         // The refused order unfilled, the request halfway to its claim.
         progress: 0.25,
+        createdAt: new Date(300),
         collectable: "some",
-        createdAt: 300n,
-        readyAt: 1700n,
+        readyAt: new Date(1700),
+        isLate: false,
       },
       {
         txHash: hash("71"),
@@ -143,19 +147,19 @@ describe("projectState positions", () => {
         amount: 4n * U,
         // Weighted by amount: the request's 3U halfway, the unfilled order's U at zero.
         progress: 0.375,
+        createdAt: new Date(200),
         collectable: "none",
-        createdAt: 200n,
         // The order's fill estimate, one turn out, is later than the claim.
-        readyAt: TIP.timestamp + 600_000n,
+        readyAt: new Date(Number(TIP.timestamp + 600_000n)),
+        isLate: false,
       },
       {
         txHash: hash("70"),
         direction: "ickb-to-ckb",
         amount: U,
         progress: 1,
+        createdAt: new Date(100),
         collectable: "all",
-        createdAt: 100n,
-        readyAt: 100n,
       },
     ]);
   });
@@ -208,6 +212,23 @@ describe("projectState positions", () => {
       amount: 0n,
       progress: 1,
     });
+  });
+
+  it("counts a collectable order past one transaction's share as converting, as the balances do", () => {
+    const refused = Array.from({ length: MAX_COLLECTED_ORDERS + 1 }, (_, index) =>
+      sell(
+        index.toString(16).padStart(2, "0"),
+        { ckbScale: 1n, udtScale: 2n },
+        header(200n),
+        U + BigInt(index),
+      ),
+    );
+
+    // The smallest waits for the transaction after, dated, not late: the bot is not the
+    // one it waits for.
+    expect(
+      positions({}, refused).filter(({ collectable }) => collectable !== "all"),
+    ).toMatchObject([{ txHash: hash("00"), collectable: "none", isLate: false }]);
   });
 
   it("keeps apart the two directions of a transaction built outside the SDK", () => {

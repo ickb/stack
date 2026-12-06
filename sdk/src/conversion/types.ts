@@ -171,9 +171,10 @@ export interface State {
 
 /**
  * One ongoing conversion: the parts its transaction created that the account still holds,
- * its order, its direct withdrawal requests or its receipts (sdk/docs/projection.md).
+ * its order, its direct withdrawal requests or its receipts (sdk/docs/projection.md). One
+ * still converting carries its date.
  */
-export interface Position {
+export type Position = {
   /** The conversion's transaction. */
   txHash: ccc.Hex;
   direction: ConversionDirection;
@@ -188,17 +189,32 @@ export interface Position {
    * collected done; the parts weighted by their amount.
    */
   progress: number;
-  /**
-   * How much of it can be collected now: `"some"` while other parts still convert, as when
-   * a direct withdrawal waits beside an order a bot already filled. Collecting takes the
-   * collectable parts; the rest stays.
-   */
-  collectable: "none" | "some" | "all";
-  /** The conversion's block time, in unix milliseconds. */
-  createdAt: bigint;
-  /** When its last part is expected collectable, in unix milliseconds. */
-  readyAt: bigint;
-}
+  /** The conversion's block time. */
+  createdAt: Date;
+} & (
+  | {
+      /** The next transaction collects all of it. */
+      collectable: "all";
+    }
+  | {
+      /**
+       * How much of it the next transaction collects: `"some"` while other parts still
+       * convert, as when a direct withdrawal waits beside an order a bot already filled.
+       * Collecting takes the collectable parts; the rest stays.
+       */
+      collectable: "none" | "some";
+      /**
+       * When its last converting part is expected collectable. A display date, which may
+       * lie in the past: an estimate that ran out keeps its date until the part is collected.
+       */
+      readyAt: Date;
+      /**
+       * Whether its order is overdue: past its date, still one the bot would take, and
+       * left on the book for over an eighth of an epoch without a fill.
+       */
+      isLate: boolean;
+    }
+);
 
 /** The sampled system: the part of a read that is the chain's, not the account's. */
 export interface SystemState {
