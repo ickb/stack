@@ -41,7 +41,7 @@ The projection splits the account into what the next transaction collects and wh
 
 One transaction completes at most 256 matured withdrawals. It collects at most 128 ready orders, the largest first ([limits of one transaction](transaction_limits.md)). A matured group or a ready order past its cap goes with a later transaction: it counts as converting, in the balances and on its position alike, dated like any converting part.
 
-A date only describes what stays converting, and may lie in the past, as a matured withdrawal past the cap keeps its claim. Rejected: one internal date deciding the split, a date at or before the tip meaning ready. Collecting would then hang on every estimate staying in the future, and a collectable part would need a made-up date at the tip.
+A date only describes what stays converting, and may lie in the past: an order's estimate counts [from its request](pool_maturity_estimates.md#the-anchor), and a matured withdrawal past the cap keeps its claim. Rejected: one internal date deciding the split, a date at or before the tip meaning ready. It would collect an order whose estimate has passed while the bot would still fill it, and a collectable part would need a made-up date at the tip.
 
 ## Positions
 

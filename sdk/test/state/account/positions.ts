@@ -75,12 +75,23 @@ function receiptAt(byte: string, created: ccc.ClientBlockHeader): ReceiptCell {
   return { ...receiptValue(1n, 7n, byte), header: created };
 }
 
+/** The order as committed at block 1, so a tip past it sees it sitting. */
+function committed(group: OrderGroup): OrderGroup {
+  return new OrderGroup(
+    group.master,
+    OrderCell.mustFrom(group.order.cell, 1n),
+    group.origin,
+    group.header,
+  );
+}
+
 function positions(
   account: Partial<AccountState>,
   orders: OrderGroup[] = [],
+  tip = TIP,
 ): Position[] {
   return projectState(
-    state({ tip: TIP }),
+    state({ tip }),
     {
       capacityCells: [],
       nativeUdtCells: [],
@@ -149,8 +160,8 @@ describe("projectState positions", () => {
         progress: 0.375,
         createdAt: new Date(200),
         collectable: "none",
-        // The order's fill estimate, one turn out, is later than the claim.
-        readyAt: new Date(Number(TIP.timestamp + 600_000n)),
+        // The order's fill estimate, a turn from its request, is later than the claim.
+        readyAt: new Date(200 + 600_000),
         isLate: false,
       },
       {
@@ -214,20 +225,41 @@ describe("projectState positions", () => {
     });
   });
 
+  it("marks an order late once its date has passed and the bot has left it sitting", () => {
+    const filling = committed(sell("71", { ckbScale: 2n, udtScale: 1n }, header(200n)));
+    // With the bot short of CKB, a turn from its request.
+    const due = 200n + 600_000n;
+    const at = (number: bigint, timestamp: bigint): Position | undefined =>
+      positions({}, [filling], headerLike(number, { timestamp }))[0];
+
+    expect(at(9n, due)).toMatchObject({
+      collectable: "none",
+      readyAt: new Date(Number(due)),
+      isLate: true,
+    });
+    // Before its date, or not yet sitting, it is due rather than late.
+    expect(at(9n, due - 1n)).toMatchObject({ isLate: false });
+    expect(at(1n, due)).toMatchObject({ isLate: false });
+  });
+
   it("counts a collectable order past one transaction's share as converting, as the balances do", () => {
     const refused = Array.from({ length: MAX_COLLECTED_ORDERS + 1 }, (_, index) =>
-      sell(
-        index.toString(16).padStart(2, "0"),
-        { ckbScale: 1n, udtScale: 2n },
-        header(200n),
-        U + BigInt(index),
+      committed(
+        sell(
+          index.toString(16).padStart(2, "0"),
+          { ckbScale: 1n, udtScale: 2n },
+          header(200n),
+          U + BigInt(index),
+        ),
       ),
     );
 
-    // The smallest waits for the transaction after, dated, not late: the bot is not the
-    // one it waits for.
+    // The smallest waits for the transaction after, past its date and sitting, but not
+    // late: the bot is not the one it waits for.
     expect(
-      positions({}, refused).filter(({ collectable }) => collectable !== "all"),
+      positions({}, refused, headerLike(9n, { timestamp: 10n ** 9n })).filter(
+        ({ collectable }) => collectable !== "all",
+      ),
     ).toMatchObject([{ txHash: hash("00"), collectable: "none", isLate: false }]);
   });
 

@@ -32,15 +32,6 @@ describe("sdk maturity and withdrawal guard helpers", () => {
     expect(
       maturity(
         {
-          info: Info.create(true, { ckbScale: 1n, udtScale: 1n }),
-          amounts: { ckbValue: 0n, udtValue: 0n },
-        },
-        highFeeSystem,
-      ),
-    ).toBe(0n);
-    expect(
-      maturity(
-        {
           info: Info.create(false, { ckbScale: 1n, udtScale: 1n }),
           amounts: { ckbValue: -50n, udtValue: 10n },
         },

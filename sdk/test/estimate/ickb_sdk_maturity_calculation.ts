@@ -1,6 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { describe, expect, it } from "vitest";
 import { BOT_TURN_MS, maturity } from "../../src/conversion/maturity.ts";
+import { OrderGroup } from "../../src/order/cells.ts";
 import { Info } from "../../src/order/info.ts";
 import { ICKB_DEPOSIT_CAP } from "../../src/udt.ts";
 import { projectionReadyDeposit } from "../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
@@ -25,13 +26,6 @@ const seller = (udtValue: bigint): Parameters<typeof maturity>[0] => ({
 const buyer = (ckbValue: bigint): Parameters<typeof maturity>[0] => ({
   info: Info.create(true, ratio),
   amounts: { ckbValue, udtValue: 0n },
-});
-
-describe("maturity", () => {
-  it("returns zero for fulfilled orders", () => {
-    expect(maturity(seller(0n), state())).toBe(0n);
-    expect(maturity(buyer(0n), state())).toBe(0n);
-  });
 });
 
 describe("maturity of a seller", () => {
@@ -165,8 +159,9 @@ describe("maturity of a seller", () => {
       ],
     });
 
-    // Half a cap of its own plus the other's half cap: the bot's cap now.
-    expect(maturity(own.order, sampled)).toBe(100n + BOT_TURN_MS);
+    // Half a cap of its own plus the other's half cap: the bot's cap at its request, block
+    // time zero, not at the tip.
+    expect(maturity(own, sampled)).toBe(BOT_TURN_MS);
     // A fresh order at par queues behind both: the bot's cap now and both claim dates.
     expect(maturity(seller(CAP), sampled)).toBe(5000n + BOT_TURN_MS);
   });
@@ -176,67 +171,39 @@ describe("maturity of a seller", () => {
     const deposit = projectionReadyDeposit(CAP, 3000n);
 
     // Not ahead of itself, but a seller the bot keeps leaving shows the shortage too.
-    expect(
-      maturity(own.order, state({ tip, orderBook: [own], poolDeposits: [deposit] })),
-    ).toBe(3000n + BOT_TURN_MS);
+    expect(maturity(own, state({ tip, orderBook: [own], poolDeposits: [deposit] }))).toBe(
+      3000n + BOT_TURN_MS,
+    );
   });
 });
 
 describe("maturity of a buyer", () => {
-  it("waits one turn, plus one per cap of net CKB demand ahead", () => {
+  it("previews one turn, plus one per cap it asks, from the tip", () => {
     expect(maturity(buyer(1n), state({ tip }))).toBe(100n + BOT_TURN_MS);
     expect(maturity(buyer(CAP), state({ tip }))).toBe(100n + 2n * BOT_TURN_MS);
     expect(maturity(buyer(4n * CAP + 1n), state({ tip }))).toBe(100n + 5n * BOT_TURN_MS);
   });
 
-  it("counts fillable buyers paying more per iCKB ahead, and fillable sellers as supply", () => {
-    const paysMore = fillableBuyer(CAP, { ckbScale: 1n, udtScale: 2n });
-    const paysLess = fillableBuyer(CAP, { ckbScale: 4n, udtScale: 1n });
-    const supply = sittingSeller(1n, { ckbScale: 2n, udtScale: 1n }, CAP);
+  it("dates a book order from its request by what it asked, whatever the tip and the book", () => {
+    // Asked a cap at block time 50, half filled since.
+    const asked = fillableBuyer(CAP);
+    const own = new OrderGroup(
+      asked.master,
+      fillableBuyer(CAP / 2n).order,
+      asked.origin,
+      headerLike(1n, { timestamp: 50n }),
+    );
+    const due = 50n + 2n * BOT_TURN_MS;
 
-    expect(maturity(buyer(1n), state({ tip, orderBook: [paysMore] }))).toBe(
-      100n + 2n * BOT_TURN_MS,
-    );
-    expect(maturity(buyer(1n), state({ tip, orderBook: [paysLess] }))).toBe(
-      100n + BOT_TURN_MS,
-    );
-    expect(maturity(buyer(CAP), state({ tip, orderBook: [supply] }))).toBe(
-      100n + BOT_TURN_MS,
-    );
-    // At twice the DAO price, an equal buyer is ahead; a fillable one paying less is not.
-    const atDouble: Parameters<typeof maturity>[0] = {
-      info: Info.create(true, DOUBLE_PRICE),
-      amounts: { ckbValue: 1n, udtValue: 0n },
-    };
-    expect(maturity(atDouble, state({ tip, orderBook: [paysMore] }))).toBe(
-      100n + 2n * BOT_TURN_MS,
-    );
-    const paysBetween = fillableBuyer(CAP, { ckbScale: 2n, udtScale: 3n });
-    expect(maturity(atDouble, state({ tip, orderBook: [paysBetween] }))).toBe(
-      100n + BOT_TURN_MS,
-    );
-    // Supply beyond the request leaves the one turn.
+    expect(maturity(own, state({ tip }))).toBe(due);
     expect(
       maturity(
-        buyer(1n),
-        state({ tip, orderBook: [sittingSeller(1n, HALF_PRICE, 2n * CAP)] }),
+        own,
+        state({
+          tip: headerLike(9n, { timestamp: 10n ** 9n }),
+          orderBook: [own, fillableBuyer(10n * CAP), sittingSeller(1n, HALF_PRICE, CAP)],
+        }),
       ),
-    ).toBe(100n + BOT_TURN_MS);
-    // A buyer too small for the bot to take whole is not ahead of anyone.
-    expect(maturity(buyer(1n), state({ tip, orderBook: [fillableBuyer(10n)] }))).toBe(
-      100n + BOT_TURN_MS,
-    );
-    // Nor is one at par, which the bot gains nothing filling, however large.
-    expect(
-      maturity(buyer(CAP), state({ tip, orderBook: [fillableBuyer(10n * CAP, ratio)] })),
-    ).toBe(100n + 2n * BOT_TURN_MS);
-  });
-
-  it("leaves its own book order out of the queue ahead", () => {
-    const own = fillableBuyer(CAP);
-
-    expect(maturity(own.order, state({ tip, orderBook: [own] }))).toBe(
-      100n + 2n * BOT_TURN_MS,
-    );
+    ).toBe(due);
   });
 });

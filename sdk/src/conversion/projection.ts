@@ -265,7 +265,7 @@ function orderPart(group: OrderGroup, converting: Wait | undefined): Part {
  * transaction, not for the bot.
  */
 function orderWait(group: OrderGroup, system: SystemState): Wait {
-  const readyAt = maturity(group.order, system);
+  const readyAt = maturity(group, system);
   return {
     readyAt,
     isLate:
