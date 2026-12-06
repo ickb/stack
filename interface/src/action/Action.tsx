@@ -43,16 +43,13 @@ export default function Action({
   retryState,
 }: ActionProps): JSX.Element {
   const { phase, message, failure, confirmation, frozenPreview } = attempt;
-  const isPreparing = phase === "preparing";
+  const isFrozen = phase !== "idle";
   const commitLabel = {
     idle: undefined,
     preparing: undefined,
     signing: "Waiting for signature...",
     confirming: "Confirming...",
   }[phase];
-  const isCommitting = commitLabel !== undefined;
-  const isFrozen = frozenPreview !== undefined;
-  const isLocked = isPreparing || isFrozen;
   // The preview completes a real transaction, so it follows the amount only once typing settles.
   const settledAmount = useSettled(amount, PREVIEW_SETTLE_MS);
   const txPreviewQuery = useQuery({
@@ -68,7 +65,7 @@ export default function Action({
       String(settledAmount),
     ],
     queryFn: previewBuilder(l1State, isCkb2Udt, settledAmount) ?? skipToken,
-    enabled: !isLocked,
+    enabled: !isFrozen,
     retry: false,
   });
   if (l1State === undefined) {
@@ -90,21 +87,14 @@ export default function Action({
     hasCollectable,
     hasConverting,
     isFrozen,
-    isPreparing,
     isStateFetching,
     isTxPreviewFetching: txPreviewQuery.isFetching,
     message,
     unavailableMessage,
   });
   // A request needs a valid, settled preview and no attempt under way.
-  const isActionDisabled =
-    isCommitting ||
-    amount === undefined ||
-    isPreparing ||
-    isFetching ||
-    isFrozen ||
-    !isValid;
-  const isActionDone = !isFetching && !(isPreparing || isCommitting);
+  const isActionDisabled = isFrozen || amount === undefined || isFetching || !isValid;
+  const isActionDone = !isFetching && !isFrozen;
 
   return (
     <ActionLayout

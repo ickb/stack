@@ -112,16 +112,6 @@ describe("action status", () => {
     ).toBe("Finish entering the amount.");
   });
 
-  it("shows explicit refresh status while preparing a fresh preview", () => {
-    expect(
-      actionMessage(activeTxInfo(), {
-        ...flags(),
-        isPreparing: true,
-        message: "Refreshing",
-      }),
-    ).toBe("Refreshing");
-  });
-
   it.each([
     ["order", "Converts when a bot fills it, estimated below."],
     [
@@ -168,7 +158,6 @@ function flags(): ActionFlags {
     hasCollectable: false,
     hasConverting: false,
     isFrozen: false,
-    isPreparing: false,
     isStateFetching: false,
     isTxPreviewFetching: false,
     message: "",

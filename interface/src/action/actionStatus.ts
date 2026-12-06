@@ -11,8 +11,8 @@ export interface ActionFlags {
   readonly confirmation: string;
   readonly hasCollectable: boolean;
   readonly hasConverting: boolean;
+  /** An attempt is under way and shows its own message. */
   readonly isFrozen: boolean;
-  readonly isPreparing: boolean;
   readonly isStateFetching: boolean;
   readonly isTxPreviewFetching: boolean;
   readonly message: string;
@@ -30,7 +30,7 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
     return flags.confirmation;
   }
 
-  if (flags.isFrozen || flags.isPreparing) {
+  if (flags.isFrozen) {
     return flags.message;
   }
 
