@@ -76,7 +76,11 @@ export function collectionPlan(): ickb.ConversionTransactionResult {
 }
 
 export function failedPlan(
-  reason: "insufficient-ckb" | "insufficient-ickb" | "exceeds-one-transaction",
+  reason:
+    | "insufficient-ckb"
+    | "insufficient-ickb"
+    | "exceeds-one-transaction"
+    | "nothing-to-collect",
 ): FailedPlan {
   return { ok: false, reason };
 }

@@ -11,6 +11,8 @@ const conversionFailureMessages: Record<
   >,
   string
 > = {
+  // This screen offers a collection at an empty amount whether or not there is one.
+  "nothing-to-collect": noCollectionMessage,
   "insufficient-ckb": "More CKB than you have",
   "insufficient-ickb": "More iCKB than you have",
   "exceeds-one-transaction": "More than one transaction can convert",
@@ -37,10 +39,6 @@ export async function buildTransactionPreview(
   amount: bigint,
   walletConfig: WalletConfig,
 ): Promise<TxInfo> {
-  // The SDK refuses a collection with nothing to collect, which this screen offers anyway.
-  if (amount === 0n && !state.hasCollectable) {
-    return txInfoWithError(noCollectionMessage);
-  }
   try {
     const result = await ickb.buildConversionTransaction(
       walletConfig.signer,

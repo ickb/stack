@@ -117,10 +117,6 @@ async function stimulate(
   // the SDK's zero-amount conversion is exactly that transaction.
   if ("skip" in built) {
     Object.assign(log, { skip: built.skip });
-    if (!state.hasCollectable) {
-      Object.assign(log, { outcome: "skipped" });
-      return;
-    }
     const collection = await buildConversion(runtime, state, "ckb-to-ickb", 0n);
     if ("skip" in collection) {
       Object.assign(log, { collectSkip: collection.skip, outcome: "skipped" });

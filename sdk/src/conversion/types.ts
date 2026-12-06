@@ -79,6 +79,14 @@ export type ConversionTransactionResult =
   | {
       ok: false;
       /**
+       * An amount of zero with nothing to collect: a transaction that would only compact
+       * the account is not worth its fee. The state's `hasCollectable` tells beforehand.
+       */
+      reason: "nothing-to-collect";
+    }
+  | {
+      ok: false;
+      /**
        * An iCKB-to-CKB amount within the balance but past `ickbConvertible`, the iCKB one
        * transaction is offered. Each transaction compacts its share, so later ones take more.
        */
@@ -159,7 +167,7 @@ export interface State {
   ickbConvertible: bigint;
   /**
    * Whether the next transaction has anything to collect. A conversion of amount zero is
-   * that collection alone; with nothing to collect it throws.
+   * that collection alone; with nothing to collect it is `nothing-to-collect`.
    */
   hasCollectable: boolean;
   /** The account's ongoing conversions, newest first: each leaves once all of it is collected. */

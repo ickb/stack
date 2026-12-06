@@ -99,6 +99,7 @@ describe("buildTransactionPreview failure messages", () => {
       ["insufficient-ckb", "More CKB than you have"],
       ["insufficient-ickb", "More iCKB than you have"],
       ["exceeds-one-transaction", "More than one transaction can convert"],
+      ["nothing-to-collect", "Nothing to collect yet"],
     ];
 
     for (const [reason, message] of cases) {
@@ -138,17 +139,6 @@ describe("buildTransactionPreview failure messages", () => {
         buildTransactionPreview(state({ ckbNative: 1n }), isCkb2Udt, 1n, config),
       ).resolves.toMatchObject({ error: message });
     }
-  });
-
-  it("says nothing to do at amount zero with nothing to collect, without the SDK", async () => {
-    // The SDK throws for that request: the screen asks hasCollectable first.
-    const buildConversionTransaction = buildConversionTransactionMock();
-    const config = walletConfigWith({ buildConversionTransaction });
-
-    await expect(
-      buildTransactionPreview(state({ ckbNative: 1n }), true, 0n, config),
-    ).resolves.toEqual({ ok: false, error: "Nothing to collect yet" });
-    expect(buildConversionTransaction).not.toHaveBeenCalled();
   });
 
   it("asks the SDK for a collection when there is something to collect", async () => {

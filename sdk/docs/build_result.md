@@ -41,12 +41,13 @@ The cost is one more transaction to use what a conversion yields. Reopen when an
 
 ## Amount zero
 
-An amount of zero builds the collection alone. The projection sets `state.hasCollectable` when there's anything to collect (an available order, a receipt or a ready withdrawal). The interface, the generator and the bot read that one field.
+An amount of zero builds the collection alone. The projection sets `state.hasCollectable` when there's anything to collect (an available order, a receipt or a ready withdrawal). The interface and the bot read that one field; the generator asks for the collection and reads the reason.
 
-With nothing to collect the build throws: a transaction that would only compact the account isn't worth its fee. The caller can tell beforehand. A negative amount throws too. So does a direction other than the two, even at amount zero, since a typo from a plain-JS caller would otherwise read as iCKB to CKB.
+With nothing to collect the build returns `nothing-to-collect` rather than a transaction that would only compact the account, which isn't worth its fee. `state.hasCollectable` tells beforehand. A negative amount throws. So does a direction other than the two, even at amount zero, since a typo from a plain-JS caller would otherwise read as iCKB to CKB.
 
 The failure values left:
 
+- `nothing-to-collect`, at an amount of zero;
 - `insufficient-ckb`;
 - `insufficient-ickb`;
 - `exceeds-one-transaction`: an iCKB amount within the balance but past `ickbConvertible`, the iCKB one transaction is offered ([limits of one transaction](transaction_limits.md)).

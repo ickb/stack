@@ -79,6 +79,8 @@ function failureMessage(failure: Failure): string {
       return "no order can express this amount";
     case "amount-too-small":
       return `enter at least ${ccc.fixedPointToString(failure.minimum)} CKB`;
+    case "nothing-to-collect":
+      return "nothing to collect yet";
     case "insufficient-ckb":
       return "more CKB than you have";
     case "insufficient-ickb":

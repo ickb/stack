@@ -214,7 +214,7 @@ describe("buildConversionTransaction", () => {
     // Liquid cells alone would only be compacted, which is not worth a fee.
     await expect(
       buildConversionTransaction(stubSigner, state({ cells: [cell] }), CKB_TO_ICKB, 0n),
-    ).rejects.toThrow(new Error("Nothing to collect"));
+    ).resolves.toEqual({ ok: false, reason: "nothing-to-collect" });
   });
 });
 

@@ -44,9 +44,7 @@ type CollectSteps = Pick<
  * the signer's client cache marks unusable, spent by a send still pending, is
  * `inputs-pending`: build again once it settles (sdk/docs/signing_and_broadcast.md).
  * Misuse throws: a state `readState` of this SDK did not return ("state missing"), a
- * negative amount (`RangeError`), a direction that is neither of the two (`TypeError`), and
- * an amount of zero with nothing to collect, which the state's `hasCollectable` tells a
- * caller beforehand.
+ * negative amount (`RangeError`) and a direction that is neither of the two (`TypeError`).
  *
  * @param signer - Prepares the transaction for its lock while completion prices the fee,
  * and names the chain through its client; the send signs with it. The cells the
@@ -107,10 +105,9 @@ async function buildCollectOnlyConversion(
   signer: ccc.Signer,
   state: StateInternals,
 ): Promise<ConversionTransactionResult> {
-  // A transaction that would only compact the account is not worth its fee, and the
-  // caller can tell beforehand with state.hasCollectable, so asking for one is misuse.
+  // A transaction that would only compact the account is not worth its fee.
   if (!state.hasCollectable) {
-    throw new Error("Nothing to collect");
+    return { ok: false, reason: "nothing-to-collect" };
   }
   const tx = buildBaseTransaction(ccc.Transaction.default(), state);
   const done = await completeTransaction(tx, { signer, state });

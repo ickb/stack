@@ -114,6 +114,8 @@ function failureMessage(failure: Failure): string {
       return "no order can express this amount";
     case "amount-too-small":
       return `enter at least ${ccc.fixedPointToString(failure.minimum)} CKB`;
+    case "nothing-to-collect":
+      return "nothing to collect yet";
     case "insufficient-ckb":
       return "more CKB than you have";
     case "insufficient-ickb":
@@ -138,7 +140,7 @@ function unhandled(outcome: never): never {
 Every call takes what it reads from first, the signer then the state. Pass a state or a build result as it was returned, or a spread of it: a deep copy, such as JSON or `structuredClone`, loses what the SDK needs ([reading the state](docs/state_read.md#public-fields-and-internals)). Every outcome an app should handle comes back as a value with its `reason`, so one exhaustive `switch` is the whole error handling:
 
 - **quote:** `unrepresentable`, an amount no order can express (zero included).
-- **build:** `insufficient-ckb`, `insufficient-ickb`, `exceeds-one-transaction` (an iCKB amount past `ickbConvertible`), `insufficient-capacity`, `amount-too-small` with the `minimum` that works, or `inputs-pending`, an input a send not yet committed spends (build again once it settles: [the client cache](docs/signing_and_broadcast.md#the-client-cache)).
+- **build:** `nothing-to-collect` at an amount of zero, `insufficient-ckb`, `insufficient-ickb`, `exceeds-one-transaction` (an iCKB amount past `ickbConvertible`), `insufficient-capacity`, `amount-too-small` with the `minimum` that works, or `inputs-pending`, an input a send not yet committed spends (build again once it settles: [the client cache](docs/signing_and_broadcast.md#the-client-cache)).
 - **commit:** a step per `next()`. `sent` once with the `txHash` (a `cause` is what the first send got instead of a clear acceptance, which the next step settles), then `pending` (a `cause` is a failed read or send being retried) until `committed`, or a last `ok: false` step: `not-signed` (offer to sign again), `expired` (nothing was sent: build again), `abandoned` (past the deadline and no longer sent, though it may still land) or `rejected` (its `cause` says why). A `break` stops watching, not the transaction ([confirmation](docs/confirmation.md)).
 
 An amount of zero collects what's ready without converting anything new: `state.hasCollectable` says whether there's anything.
