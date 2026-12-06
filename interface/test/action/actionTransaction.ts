@@ -1,16 +1,11 @@
 import type { ickb } from "@ickb/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  transact,
-  type AttemptPhase,
-  type RefreshedTransactionPreview,
-} from "../../src/action/actionTransaction.ts";
+import { transact, type AttemptPhase } from "../../src/action/actionTransaction.ts";
 import { l1StateQueryKey, type L1StateType } from "../../src/app/queries.ts";
-import type { TxInfo, WalletConfig } from "../../src/shared/utils.ts";
+import type { SendableTx, TxInfo, WalletConfig } from "../../src/shared/utils.ts";
 import { l1State } from "../app/fixtures/l1State.ts";
 import { activeTxInfo } from "./fixtures/transaction.ts";
 
-const freshStateId = "fresh-state";
 const txHash = `0x${"ab".repeat(32)}` as const;
 const waiting = "Transaction sent. Waiting for network confirmation...";
 const retrying = "Transaction sent. Retrying network confirmation...";
@@ -63,8 +58,7 @@ describe("transact fresh preview boundary", () => {
       await Promise.resolve();
       return freshTxInfo;
     });
-    const preview = refreshedPreview({ txInfo: freshTxInfo, txBuilder: build });
-    const calls = transactionCalls(preview);
+    const calls = transactionCalls(freshState({ txBuilder: build }));
     const earlierTask = vi.fn<() => void>();
     setTimeout(earlierTask, 0);
     const promise = transact(calls);
@@ -78,7 +72,7 @@ describe("transact fresh preview boundary", () => {
 
     expect(calls.refreshState).toHaveBeenCalledTimes(1);
     expect(build).toHaveBeenCalledExactlyOnceWith(true, 1n);
-    expect(calls.freezePreview).toHaveBeenCalledWith(preview);
+    expect(calls.freezePreview).toHaveBeenCalledWith(freshTxInfo);
     expect(vi.mocked(calls.freezePreview).mock.invocationCallOrder[0]).toBeLessThan(
       commitTransaction.mock.invocationCallOrder[0] ?? 0,
     );
@@ -117,7 +111,7 @@ describe("transact fresh preview boundary", () => {
 
   it("refuses a refreshed preview that failed, without freezing it", async () => {
     const calls = transactionCalls(
-      refreshedPreview({
+      freshState({
         txBuilder: async () => {
           await Promise.resolve();
           return { ok: false, error: "fresh preview failed" };
@@ -237,19 +231,17 @@ describe("transact commit steps", () => {
   });
 });
 
-function transactionCalls(preview = refreshedPreview()): Parameters<
-  typeof transact
->[0] & {
+function transactionCalls(state = freshState()): Parameters<typeof transact>[0] & {
   refreshState: ReturnType<typeof vi.fn<() => Promise<L1StateType | undefined>>>;
 } {
   return {
     refreshState: vi.fn(async () => {
       await Promise.resolve();
-      return preview;
+      return state;
     }),
     isCkb2Udt: true,
     amount: 1n,
-    freezePreview: vi.fn<(value: RefreshedTransactionPreview | undefined) => void>(),
+    freezePreview: vi.fn<(value: SendableTx | undefined) => void>(),
     setMessage: vi.fn<(message: string) => void>(),
     setFailure: vi.fn<(failure: string) => void>(),
     setPhase: vi.fn<(phase: AttemptPhase) => void>(),
@@ -263,19 +255,14 @@ function phases(calls: Parameters<typeof transact>[0]): AttemptPhase[] {
   return vi.mocked(calls.setPhase).mock.calls.map(([phase]) => phase);
 }
 
-/** A fresh state whose builder returns the preview's transaction. */
-function refreshedPreview(
-  overrides: Partial<RefreshedTransactionPreview> = {},
-): RefreshedTransactionPreview {
-  const txInfo = overrides.txInfo ?? activeTxInfo("22");
+/** A fresh state with something to collect, whose builder returns a transaction. */
+function freshState(overrides: Partial<L1StateType> = {}): L1StateType {
   return {
     ...l1State(),
-    stateId: freshStateId,
     hasCollectable: true,
-    txInfo,
     txBuilder: async (): Promise<TxInfo> => {
       await Promise.resolve();
-      return txInfo;
+      return activeTxInfo("22");
     },
     ...overrides,
   };

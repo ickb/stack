@@ -307,7 +307,7 @@ function registerActionAttemptTests(): void {
     expect(view().isFrozen).toBe(true);
     expect(queryMock.options).toMatchObject({ enabled: false });
 
-    const preview = { ...l1State(), txInfo: activeTxInfo() };
+    const preview = activeTxInfo();
     await inAct(() => {
       params.freezePreview(preview);
       params.setPhase("confirming");
@@ -366,16 +366,12 @@ function registerActionAttemptTests(): void {
   it("renders the session's attempt: preparing, signing, confirming, then a failure", async () => {
     queryMock.result = { data: activeTxInfo(), isFetching: false };
     const preview = {
-      ...l1State(),
-      stateId: "fresh-state",
-      txInfo: {
-        ...activeTxInfo(),
-        plannedFee: 9n,
-        // Fee shows the sum of both.
-        conversionFee: 30n,
-        estimatedMaturity: 120_001n,
-        conversionKind: "direct-plus-order" as const,
-      },
+      ...activeTxInfo(),
+      plannedFee: 9n,
+      // Fee shows the sum of both.
+      conversionFee: 30n,
+      estimatedMaturity: 120_001n,
+      conversionKind: "direct-plus-order" as const,
     };
     const props = { ...actionProps(), l1State: l1State() };
 
@@ -468,27 +464,6 @@ function registerActionAttemptTests(): void {
       });
       expect(renderToStaticMarkup(<>{linked.message}</>)).toBe(`⚠\u{FE0E} ${markup}`);
     }
-  });
-
-  it("holds the action on the frozen preview's state before the wallet opens", async () => {
-    queryMock.result = { data: activeTxInfo(), isFetching: false };
-    const props = { ...actionProps(), amount: 0n, l1State: l1State() };
-    const signing = await actionLayout({
-      ...props,
-      attempt: {
-        phase: "preparing",
-        message: "Also collects converted funds.",
-        failure: "",
-        confirmation: "",
-        frozenPreview: { ...l1State(), hasCollectable: true, txInfo: activeTxInfo() },
-      },
-    });
-
-    // The live state has nothing to collect; the frozen one the wallet signs does.
-    expect(signing.action).toBe("collect converted funds");
-    expect(signing.disabled).toBe(true);
-    expect(signing.message).toBe("Also collects converted funds.");
-    expect(txPreviewQueryOptions().enabled).toBe(false);
   });
 }
 

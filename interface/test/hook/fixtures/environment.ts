@@ -56,7 +56,7 @@ const mocks = vi.hoisted(
         }
         const txInfo = await state.txBuilder(params.isCkb2Udt, params.amount);
         if (txInfo.ok) {
-          params.freezePreview({ ...state, txInfo });
+          params.freezePreview(txInfo);
         }
       }),
     },

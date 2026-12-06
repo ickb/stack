@@ -1,11 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type JSX } from "react";
-import {
-  transact,
-  type AttemptPhase,
-  type RefreshedTransactionPreview,
-} from "../action/actionTransaction.ts";
-import { parseAmountInput, type WalletConfig } from "../shared/utils.ts";
+import { transact, type AttemptPhase } from "../action/actionTransaction.ts";
+import { parseAmountInput, type SendableTx, type WalletConfig } from "../shared/utils.ts";
 import { WalletAppView } from "../view/WalletAppView.tsx";
 import { l1StateOptions, type L1StateType, type QuoteState } from "./queries.ts";
 
@@ -35,7 +31,7 @@ export default function App({
   // Shown only while an attempt prepares or holds a preview, and each attempt sets it first.
   // Stryker disable next-line StringLiteral: see above.
   const [message, setMessage] = useState("");
-  const [frozenPreview, setFrozenPreview] = useState<RefreshedTransactionPreview>();
+  const [frozenPreview, setFrozenPreview] = useState<SendableTx>();
   // The last attempt's failure or confirmation, kept until the next attempt or an edit of
   // the draft: React's pattern for state that depends on a prop, so a stale "enter a larger
   // amount" never advises on a draft the user has already changed.

@@ -7,9 +7,6 @@ import { transactionIntentMessage } from "./actionStatus.ts";
 const expiredMessage =
   "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
 
-/** The fresh state a send was built from, with the transaction it built. */
-export type RefreshedTransactionPreview = L1StateType & { readonly txInfo: SendableTx };
-
 /** Where the session's attempt is: none, building its preview, signing, or confirming. */
 export type AttemptPhase = "idle" | "preparing" | "signing" | "confirming";
 
@@ -20,11 +17,15 @@ export interface AttemptState {
   readonly failure: string;
   /** The last commit's confirmation, kept like the failure but shown as no failure. */
   readonly confirmation: string;
-  readonly frozenPreview: RefreshedTransactionPreview | undefined;
+  /**
+   * The transaction the attempt commits. The account read it was built from holds still until
+   * the attempt ends, so a view reads that state from the account query.
+   */
+  readonly frozenPreview: SendableTx | undefined;
 }
 
 export interface TransactionCallbacks {
-  readonly freezePreview: (preview: RefreshedTransactionPreview | undefined) => void;
+  readonly freezePreview: (preview: SendableTx | undefined) => void;
   readonly setMessage: (message: string) => void;
   readonly setFailure: (message: string) => void;
   readonly setPhase: (phase: AttemptPhase) => void;
@@ -64,7 +65,7 @@ export async function transact({
       callbacks.setFailure(txInfo.error);
       return;
     }
-    callbacks.freezePreview({ ...state, txInfo });
+    callbacks.freezePreview(txInfo);
     callbacks.setMessage(
       transactionIntentMessage(txInfo, state.hasCollectable, state.hasConverting),
     );

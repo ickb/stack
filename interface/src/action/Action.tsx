@@ -53,8 +53,6 @@ export default function Action({
   const isCommitting = commitLabel !== undefined;
   const isFrozen = frozenPreview !== undefined;
   const isLocked = isPreparing || isFrozen;
-  // While a preview is frozen its own sampled state stands in for the live one.
-  const sampled = frozenPreview ?? l1State;
   // The preview completes a real transaction, so it follows the amount only once typing settles.
   const settledAmount = useSettled(amount, PREVIEW_SETTLE_MS);
   const txPreviewQuery = useQuery({
@@ -64,7 +62,7 @@ export default function Action({
       // Any name apart from the other queries' keys works.
       // Stryker disable next-line StringLiteral: see above.
       "txInfo",
-      sampled?.stateId,
+      l1State?.stateId,
       isCkb2Udt,
       // The query's key hashing has no bigint.
       String(settledAmount),
@@ -77,12 +75,11 @@ export default function Action({
     return missingStateActionLayout(stateError, isStateFetching, retryState);
   }
 
-  const preview = frozenPreview?.txInfo ?? txPreviewQuery.data;
+  const preview = frozenPreview ?? txPreviewQuery.data;
   const isFetching = isStateFetching || txPreviewQuery.isFetching;
   const isValid = preview?.ok === true;
-  const state = sampled ?? l1State;
-  const { hasCollectable, hasConverting } = state;
-  const maturity = maturityLabel(preview, state);
+  const { hasCollectable, hasConverting } = l1State;
+  const maturity = maturityLabel(preview, l1State);
   const actionText = commitLabel ?? actionLabel(amount, hasCollectable);
   const unavailableMessage = unavailableConversionMessage(amount ?? 0n);
   const messageText = actionMessage(preview, {
