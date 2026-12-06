@@ -206,13 +206,12 @@ export type Position = {
   createdAt: Date;
 } & (
   | {
-      /** The next transaction collects all of it. */
+      /** All of it is collectable now. */
       collectable: "all";
     }
   | {
       /**
-       * How much of it the next transaction collects: `"some"` while other parts still
-       * convert, as when a direct withdrawal waits beside an order a bot already filled.
+       * How much of it is collectable now: `"some"` while other parts still convert, as when a direct withdrawal waits beside an order a bot already filled.
        * Collecting takes the collectable parts; the rest stays.
        */
       collectable: "none" | "some";

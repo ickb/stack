@@ -219,8 +219,8 @@ function convertibleCkb(
 }
 
 /**
- * One part of a conversion the account holds, valued as its position counts it. Whether the
- * next transaction collects it is the projection's split, not a date: a part it leaves
+ * One part of a conversion the account holds, valued as its position counts it. Whether it
+ * is collectable now is the projection's split, not a date: a part still converting
  * carries when it is expected collectable.
  */
 interface Part {
@@ -230,7 +230,7 @@ interface Part {
   amount: bigint;
   progress: number;
   createdAt: bigint;
-  /** Undefined when the next transaction collects it. */
+  /** Undefined when it is collectable now. */
   converting: Wait | undefined;
 }
 
