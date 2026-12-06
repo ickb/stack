@@ -41,6 +41,8 @@ jq -r 'select(.decision.match.reason == "matched") | "\(.decision.match.partialC
 jq -r '"\(.outcome) \(.draw.kind // "-") \(.draw.direction // "-") \(.skip.reason // "-") \(.collectSkip.reason // "-")"' "$STIMULUS" | sort | uniq -c
 ```
 
+Since the SDK returns `nothing-to-collect` as a value, a skipped turn with nothing to collect reads `conversion-not-buildable` in the last column; older lines read `-` there. `.collectSkip.conversion` names the reason.
+
 | Bot variant                            | Precondition                                                                              | Evidence                                                                     | Owner                                                                                    |
 | -------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Profitable match, one or many partials | Payable orders above the ten-fee floor                                                    | `match.reason` `matched`, `partialCount`                                     | unattended                                                                               |

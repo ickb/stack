@@ -265,6 +265,11 @@ describe("runStimulusTurn", () => {
     expect(log).toMatchObject({
       outcome: "skipped",
       skip: { reason: "nothing-to-spend" },
+      // The collection is asked for, and its refusal logged like any other.
+      collectSkip: {
+        reason: "conversion-not-buildable",
+        conversion: "nothing-to-collect",
+      },
     });
     expect(process.exitCode).toBeUndefined();
   });
