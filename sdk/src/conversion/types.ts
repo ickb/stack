@@ -198,8 +198,8 @@ export type Position = {
   amount: bigint;
   /**
    * How far it is, from 0 to 1, estimated: an order by the fill its cell shows, a direct
-   * withdrawal linearly in time from its request to its claim, a receipt or a part already
-   * collected done; the parts weighted by their amount.
+   * withdrawal linearly in time from its request to its claim, a part collectable now or
+   * already collected done; the parts weighted by their amount.
    */
   progress: number;
   /** The conversion's block time. */

@@ -44,9 +44,13 @@ function sell(
   }).group;
 }
 
-/** A buy of `2 * U` CKB at par that a fill has traded half of for as many iCKB. */
-function halfFilledBuy(byte: string, created: ccc.ClientBlockHeader): OrderGroup {
-  const options = { ownerLock: script("11"), txHashByte: byte, header: created };
+/** A buy of `2 * U` CKB, at par by default, that a fill has traded half of for `U` iCKB. */
+function halfFilledBuy(
+  byte: string,
+  created: ccc.ClientBlockHeader,
+  ratio?: { ckbScale: bigint; udtScale: bigint },
+): OrderGroup {
+  const options = { ownerLock: script("11"), txHashByte: byte, header: created, ratio };
   const occupied = ccc.fixedPointFrom(makeOrderGroup(options).orderCell.occupiedSize);
   const { group } = makeOrderGroup({ ...options, orderCapacity: occupied + 2n * U });
   const { cell, data } = group.order;
@@ -159,8 +163,8 @@ describe("projectState positions", () => {
         txHash: hash("72"),
         direction: "ickb-to-ckb",
         amount: 2n * U,
-        // The refused order unfilled, the request halfway to its claim.
-        progress: 0.25,
+        // The refused order done, collected as it stands; the request halfway to its claim.
+        progress: 0.75,
         createdAt: new Date(300),
         collectable: "some",
         readyAt: new Date(1700),
@@ -213,10 +217,15 @@ describe("projectState positions", () => {
     ];
     const receipt = receiptAt("73", created);
 
-    // The buy took 2U CKB, half traded at its own ratio.
+    // A buy the bot fills, at twice par: the U iCKB it got are worth 2U CKB at its own
+    // ratio, two thirds of its value. At par the bot refuses it, so the next transaction
+    // collects it as it stands: done.
+    expect(
+      position({}, [halfFilledBuy("74", created, { ckbScale: 1n, udtScale: 2n })]),
+    ).toEqual({ amount: 2n * U, progress: 2 / 3 });
     expect(position({}, [halfFilledBuy("74", created)])).toEqual({
       amount: 2n * U,
-      progress: 0.5,
+      progress: 1,
     });
     expect(position({ withdrawalGroups: request(1800n) }).progress).toBe(0.5);
     // Past its claim, or claimable as it was requested, it is done; requested after the

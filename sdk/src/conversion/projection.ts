@@ -243,8 +243,8 @@ interface Wait {
 
 /**
  * An order, at the fill its cell shows: the share of its value, at its own ratio, already
- * on its output side. It took what its mint offered; its master names the mint's
- * transaction.
+ * on its output side; done once the next transaction collects it, filled or not. It took
+ * what its mint offered; its master names the mint's transaction.
  */
 function orderPart(group: OrderGroup, converting: Wait | undefined): Part {
   const { origin, order } = group;
@@ -253,7 +253,7 @@ function orderPart(group: OrderGroup, converting: Wait | undefined): Part {
     txHash: group.master.cell.outPoint.txHash,
     direction: isCkb2Udt ? "ckb-to-ickb" : "ickb-to-ckb",
     amount: isCkb2Udt ? origin.ckbUnoccupied : origin.udtValue,
-    progress: fraction(order.absProgress, order.absTotal),
+    progress: converting === undefined ? 1 : fraction(order.absProgress, order.absTotal),
     createdAt: group.header.timestamp,
     converting,
   };
