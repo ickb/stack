@@ -14,7 +14,8 @@ export interface ActionFlags {
   /** An attempt is under way and shows its own message. */
   readonly isFrozen: boolean;
   readonly isStateFetching: boolean;
-  readonly isTxPreviewFetching: boolean;
+  /** The preview for the typed amount is being built, or its amount is still settling. */
+  readonly isPreviewPreparing: boolean;
   readonly message: string;
   readonly unavailableMessage: string;
 }
@@ -44,7 +45,7 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
     return "Refreshing iCKB data...";
   }
 
-  if (flags.isTxPreviewFetching) {
+  if (flags.isPreviewPreparing) {
     return "Preparing preview...";
   }
 

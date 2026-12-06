@@ -47,7 +47,7 @@ describe("action status", () => {
     expect(actionMessage(txInfo, { ...flags(), isStateFetching: true })).toBe(
       "Refreshing iCKB data...",
     );
-    expect(actionMessage(txInfo, { ...flags(), isTxPreviewFetching: true })).toBe(
+    expect(actionMessage(txInfo, { ...flags(), isPreviewPreparing: true })).toBe(
       "Preparing preview...",
     );
     expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe(
@@ -175,7 +175,7 @@ function flags(): ActionFlags {
     hasConverting: false,
     isFrozen: false,
     isStateFetching: false,
-    isTxPreviewFetching: false,
+    isPreviewPreparing: false,
     message: "",
     unavailableMessage: noRequestMessage,
   };

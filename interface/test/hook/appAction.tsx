@@ -171,6 +171,22 @@ function registerActionPreviewTests(): void {
     await empty.unmount();
   });
 
+  it("prepares a preview while the amount settles, rather than calling it unavailable", async () => {
+    vi.useFakeTimers();
+    queryMock.result = { data: undefined, isFetching: false };
+    const props = { ...actionProps(), amount: undefined, l1State: l1State() };
+    const { result, rerender, unmount } = await renderAction(props);
+
+    // A Max press: the typed amount is there, its preview not asked for yet.
+    await rerender({ ...props, amount: 2n * CKB });
+    expect(layout(result.current).message).toBe("Preparing preview...");
+    // With a preview already shown, it stays until the next one, as the settle wait has it.
+    queryMock.result = { data: activeTxInfo(), isFetching: false };
+    await rerender({ ...props, amount: 3n * CKB });
+    expect(layout(result.current).message).toMatch(/^Part converts at a fixed time/u);
+    await unmount();
+  });
+
   it("keys the preview by state and draft, following the amount once typing settles", async () => {
     vi.useFakeTimers();
     queryMock.result = { data: activeTxInfo(), isFetching: false };
