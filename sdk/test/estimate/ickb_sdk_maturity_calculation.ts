@@ -101,7 +101,9 @@ describe("maturity of a seller", () => {
       [sittingSeller(1n)],
       [sittingSeller(0n, { ckbScale: 2n, udtScale: 1n }, 10n)],
     ]) {
-      expect(maturity(cheap, state({ tip, orderBook: pool }))).toBe(100n + BOT_TURN_MS);
+      expect(
+        maturity(cheap, state({ tip, orderBook: pool, poolDeposits: [deposit] })),
+      ).toBe(100n + BOT_TURN_MS);
     }
     // An eighth of an 1800-block epoch is 225 blocks: fresh at 225, sitting at 226.
     const atEighth = (number: bigint): ccc.ClientBlockHeader =>

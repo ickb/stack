@@ -207,10 +207,18 @@ function registerActionAlternativeTests(): void {
       },
       isFetching: false,
     };
+    const collected = {
+      txHash: byte32FromByte("30"),
+      direction: "ckb-to-ickb" as const,
+      amount: CKB,
+      progress: 1,
+      createdAt: new Date(0),
+      collectable: "all" as const,
+    };
     const collect = await actionLayout({
       ...actionProps(),
       amount: 0n,
-      l1State: { ...l1State(), hasCollectable: true },
+      l1State: { ...l1State(), hasCollectable: true, positions: [collected] },
     });
     expect(collect.action).toBe("collect converted funds");
     expect(collect.disabled).toBe(false);

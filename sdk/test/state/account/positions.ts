@@ -138,9 +138,23 @@ describe("projectState positions", () => {
       requestHeader: header(100n),
     });
 
+    // The newest, a receipt, collected last in the account's order but listed first.
+    const receipt = receiptAt("73", header(400n));
+
     expect(
-      positions({ withdrawalGroups: [halfway, waiting, claimable] }, [filling, refused]),
+      positions(
+        { withdrawalGroups: [halfway, waiting, claimable], receipts: [receipt] },
+        [filling, refused],
+      ),
     ).toEqual([
+      {
+        txHash: hash("73"),
+        direction: "ckb-to-ickb",
+        amount: depositedCkb(decodeReceiptData(receipt.cell.outputData)),
+        progress: 1,
+        createdAt: new Date(400),
+        collectable: "all",
+      },
       {
         txHash: hash("72"),
         direction: "ickb-to-ckb",
@@ -226,11 +240,25 @@ describe("projectState positions", () => {
   });
 
   it("marks an order late once its date has passed and the bot has left it sitting", () => {
-    const filling = committed(sell("71", { ckbScale: 2n, udtScale: 1n }, header(200n)));
+    const created = header(200n);
+    const filling = committed(sell("71", { ckbScale: 2n, udtScale: 1n }, created));
+    // Its sibling request, claimable earlier, is never late: the position is.
+    const request = withdrawalValue({
+      ckbValue: 1n,
+      udtValue: U,
+      isReady: false,
+      maturityUnix: 1800n,
+      byte: "71",
+      requestHeader: created,
+    });
     // With the bot short of CKB, a turn from its request.
     const due = 200n + 600_000n;
     const at = (number: bigint, timestamp: bigint): Position | undefined =>
-      positions({}, [filling], headerLike(number, { timestamp }))[0];
+      positions(
+        { withdrawalGroups: [request] },
+        [filling],
+        headerLike(number, { timestamp }),
+      )[0];
 
     expect(at(9n, due)).toMatchObject({
       collectable: "none",
