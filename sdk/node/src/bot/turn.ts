@@ -5,7 +5,7 @@ import { internalsOf } from "../../../src/internal.ts";
 import { readyDeposits } from "../../../src/logic.ts";
 import { readRawState } from "../../../src/state.ts";
 import { ckbFromUdt } from "../../../src/udt.ts";
-import { COMMIT_BUDGET_MS } from "../shared/chain.ts";
+import { followCommit } from "../shared/chain.ts";
 import type { BotEventEmitter } from "./events.ts";
 import { spendableCkb } from "./policy.ts";
 import { buildTransaction } from "./transaction.ts";
@@ -68,43 +68,32 @@ async function commitBuiltTransaction({
   context: BotTurnContext;
   result: BuiltTransactionResult;
 }): Promise<void> {
+  // The journal keeps wall-clock times, which a stepped clock only misreports; the
+  // budget runs on the monotonic one.
   const startedAt = Date.now();
-  // The budget runs on the monotonic clock, since a wall clock stepped back would stretch
-  // it by the step; the journal keeps wall-clock times, which a step only misreports.
-  // Replaced at `sent`, which comes before any pending step.
-  let sentAt = performance.now();
-  for await (const step of context.runtime.commitTransaction(result)) {
-    const { txHash, cause } = step;
-    const elapsedMs = Date.now() - startedAt;
-    const outcome = step.ok ? step.status : step.reason;
-    if (outcome === "sent") {
+  const elapsedMs = (): number => Date.now() - startedAt;
+  await followCommit(context.runtime.commitTransaction(result), {
+    sent: ({ txHash, cause }) => {
       context.events.emit({
         type: "bot.transaction.sent",
         txHash,
-        elapsedMs,
+        elapsedMs: elapsedMs(),
         ...(cause === undefined
           ? { outcome: "broadcasted" }
           : { outcome: "broadcast_ambiguous", error: cause }),
       });
-      sentAt = performance.now();
-      continue;
-    }
-    // Nothing sent, a rejection or a failed read: the bot recovers by exiting, and the next
-    // process rebuilds from committed state.
-    if (!step.ok || cause !== undefined) {
-      throw new Error(`Transaction ${txHash} ${outcome}`, { cause: step });
-    }
-    if (outcome === "committed") {
-      context.events.emit({ type: "bot.transaction.committed", txHash, elapsedMs });
-      return;
-    }
-    // A send still pending is no failure: the next turn rebuilds over it on schedule, which
-    // replaces it at the node when the rebuild pays enough more.
-    if (performance.now() - sentAt >= COMMIT_BUDGET_MS) {
+    },
+    committed: ({ txHash }) => {
+      context.events.emit({
+        type: "bot.transaction.committed",
+        txHash,
+        elapsedMs: elapsedMs(),
+      });
+    },
+    unresolved: ({ txHash }) => {
       context.events.emit({ type: "bot.transaction.unresolved", txHash });
-      return;
-    }
-  }
+    },
+  });
 }
 
 /** Builds the state summary a turn journals as `bot.state.read`. */

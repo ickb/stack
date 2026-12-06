@@ -6,7 +6,7 @@ import { internalsOf, withInternal } from "../../../src/internal.ts";
 import { quoteOrder } from "../../../src/order/conversion.ts";
 import { mint } from "../../../src/order/order.ts";
 import { commitTransaction } from "../../../src/send/commit_transaction.ts";
-import { COMMIT_BUDGET_MS } from "../shared/chain.ts";
+import { followCommit } from "../shared/chain.ts";
 import { transactionShape } from "../shared/format.ts";
 import { logExecution } from "../shared/logging.ts";
 import { CKB_RESERVE } from "../shared/reserve.ts";
@@ -198,34 +198,20 @@ async function send(
       feeRate: internalsOf(state).feeRate,
     },
   });
-  // On the monotonic clock: a wall clock stepped back would stretch the budget by the step.
-  // Replaced at `sent`, which comes before any pending step.
-  let sentAt = performance.now();
-  for await (const step of commitTransaction(runtime.signer, built)) {
-    const { txHash } = step;
-    const outcome = step.ok ? step.status : step.reason;
-    if (outcome === "sent") {
-      // Unresolved until a later step says otherwise.
+  // A pending step past the budget leaves the outcome `sent` set: unresolved.
+  await followCommit(commitTransaction(runtime.signer, built), {
+    sent: ({ txHash }) => {
       Object.assign(log, { txHash, outcome: "unresolved" });
-      sentAt = performance.now();
-      continue;
-    }
-    if (outcome === "rejected") {
-      Object.assign(log, { outcome });
-    }
-    // Nothing sent, a rejection or a failed read fails the turn; the next one rebuilds.
-    if (!step.ok || step.cause !== undefined) {
-      throw new Error(`Transaction ${txHash} ${outcome}`, { cause: step });
-    }
-    if (outcome === "committed") {
-      Object.assign(log, { outcome });
-      return;
-    }
-    // Still pending with no failure: left unresolved for the next build.
-    if (performance.now() - sentAt >= COMMIT_BUDGET_MS) {
-      return;
-    }
-  }
+    },
+    failed: (step) => {
+      if (!step.ok && step.reason === "rejected") {
+        Object.assign(log, { outcome: "rejected" });
+      }
+    },
+    committed: () => {
+      Object.assign(log, { outcome: "committed" });
+    },
+  });
 }
 
 function balanceLog(state: StimulusState): NonNullable<StimulusLog["balance"]> {

@@ -1,5 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { CHAINS, type SupportedChain } from "../../../src/constants.ts";
+import type { CommitStep } from "../../../src/send/commit_transaction.ts";
 import { CACHE_SIZES } from "../../../src/utils/utils.ts";
 
 /**
@@ -8,6 +9,48 @@ import { CACHE_SIZES } from "../../../src/utils/utils.ts";
  * journalled from 15 October to 11 November 2026 (526 commits, 89 s at most).
  */
 export const COMMIT_BUDGET_MS = 120_000;
+
+/**
+ * Follows a commit's steps to its end, or to a clean pending step {@link COMMIT_BUDGET_MS}
+ * past `sent`, reporting each to the caller. A step that sent nothing, a rejection or a
+ * failed read throws, after `failed`: the caller recovers by exiting, and the next process
+ * rebuilds from committed state.
+ */
+export async function followCommit(
+  steps: AsyncIterable<CommitStep>,
+  on: {
+    sent: (step: CommitStep) => void;
+    failed?: (step: CommitStep) => void;
+    committed: (step: CommitStep) => void;
+    unresolved?: (step: CommitStep) => void;
+  },
+): Promise<void> {
+  // On the monotonic clock: a wall clock stepped back would stretch the budget by the step.
+  // Replaced at `sent`, which comes before any pending step.
+  let sentAt = performance.now();
+  for await (const step of steps) {
+    const outcome = step.ok ? step.status : step.reason;
+    if (outcome === "sent") {
+      on.sent(step);
+      sentAt = performance.now();
+      continue;
+    }
+    if (!step.ok || step.cause !== undefined) {
+      on.failed?.(step);
+      throw new Error(`Transaction ${step.txHash} ${outcome}`, { cause: step });
+    }
+    if (outcome === "committed") {
+      on.committed(step);
+      return;
+    }
+    // A send still pending is no failure: the next build replaces it at the node when it
+    // pays enough more.
+    if (performance.now() - sentAt >= COMMIT_BUDGET_MS) {
+      on.unresolved?.(step);
+      return;
+    }
+  }
+}
 
 /**
  * Refuses an RPC client whose genesis is not `chain`'s: the one identity check a public
