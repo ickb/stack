@@ -28,7 +28,7 @@ describe("order conversion and I/O", () => {
     // 0.01% of 100,000 shannons at one to one.
     expect(
       quoteConversion({ ckbScale: 1n, udtScale: 1n }, "ckb-to-ickb", 100000n),
-    ).toEqual({ ok: true, convertedAmount: 99990n, ckbFee: 10n });
+    ).toEqual({ ok: true, convertedAmount: 99990n });
   });
 
   it("refuses a direction that is neither of the two", () => {

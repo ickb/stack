@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { byte32FromByte } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { quoteConversion, quoteOrder } from "../../../src/order/conversion.ts";
+import { quoteOrder } from "../../../src/order/conversion.ts";
 import { Info } from "../../../src/order/info.ts";
 import { OrderMatcher } from "../../../src/order/matcher.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
@@ -66,7 +66,7 @@ describe(ORDER_MATCHER_SUITE, () => {
   it("quotes at the SDK's default fee when none is given", () => {
     const ratio = Ratio.from({ ckbScale: 1n, udtScale: 1n });
 
-    expect(quoteConversion(ratio, "ckb-to-ickb", 100000n)).toMatchObject({ ckbFee: 10n });
+    expect(quoteOrder(ratio, "ckb-to-ickb", 100000n)).toMatchObject({ ckbFee: 10n });
     expect(quoteOrder(ratio, "ckb-to-ickb", 100000n, { fee: 20n })).toMatchObject({
       ckbFee: 20n,
     });

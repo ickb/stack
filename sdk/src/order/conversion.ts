@@ -34,14 +34,17 @@ export function isCkbToIckb(direction: ConversionDirection): boolean {
 
 /** A quote, or `unrepresentable` when no Uint64 order ratio reproduces it. */
 export type QuoteConversionResult =
-  | { ok: true; convertedAmount: ccc.FixedPoint; ckbFee: ccc.FixedPoint }
+  | { ok: true; convertedAmount: ccc.FixedPoint }
   | { ok: false; reason: "unrepresentable" };
 
 /**
  * Quotes converting `amount` of the input side (CKB or iCKB, in shannons) at
- * `exchangeRatio` and the SDK's default order fee: the output-side amount and the CKB fee.
- * Zero, or an amount no Uint64 order ratio reproduces, is `unrepresentable`; a negative
- * amount throws a `RangeError`, as the build's does.
+ * `exchangeRatio` and the SDK's default order fee: the output-side amount. Zero, or an
+ * amount no Uint64 order ratio reproduces, is `unrepresentable`; a negative amount throws a
+ * `RangeError`, as the build's does.
+ *
+ * @remarks No fee: priced over the whole amount, it would overstate what a conversion with
+ * a direct part pays. The build's `conversionFee` prices its order alone.
  */
 export function quoteConversion(
   exchangeRatio: ExchangeRatio,
@@ -52,8 +55,7 @@ export function quoteConversion(
   if (!quote.ok) {
     return quote;
   }
-  const { convertedAmount, ckbFee } = quote;
-  return { ok: true, convertedAmount, ckbFee };
+  return { ok: true, convertedAmount: quote.convertedAmount };
 }
 
 /**

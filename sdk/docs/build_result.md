@@ -11,7 +11,7 @@ A built conversion carries:
 - `estimatedMaturity`: when this conversion alone is collectable, in unix ms from the tip: its direct claims plus its order estimate, or the tip for a collection. What is already converting is dated by the positions.
 - `conversionKind`: `order`, `direct-plus-order`, or `collect-only` for a collection.
 - `cellSpace`: the CKB the cells this conversion creates for the wallet hold beyond the amount: its order's occupied part and its master, its receipt and its withdrawal owner cells ([cell space](projection.md#cell-space)). Collecting them returns it. Zero for a collection.
-- `conversionFee`: the CKB the minted order gives up, its own amount priced as `quoteConversion` prices `ckbFee`. The direct part pays none, so a direct-plus-order conversion pays less than the quote of its whole amount, which is only the estimate before the build. Zero for a collection.
+- `conversionFee`: the CKB the minted order gives up, the CKB value of its amount less that of what its own ratio converts it to. The direct part pays none, which is why `quoteConversion` gives no fee: priced over the whole amount, it would overstate a direct-plus-order conversion. Zero for a collection.
   Every field is present on every result: one with nothing to say holds zero.
 
 A result that requests withdrawals also carries the deadline to send it by, under the SDK's own key ([public fields and internals](state_read.md#public-fields-and-internals)): no app reads it. Pass the whole result, or a spread copy, to `commitTransaction`, so the deadline can't get lost on the way.

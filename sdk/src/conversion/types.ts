@@ -43,11 +43,9 @@ export type ConversionTransactionResult =
       cellSpace: bigint;
       /**
        * CKB the minted order gives up, in shannons: the CKB value of the amount it carries
-       * less that of what its own ratio converts it to, as `quoteConversion`'s `ckbFee`
-       * prices a whole amount at the default fee. A direct part pays none, so a
-       * direct-plus-order conversion pays less than that quote; an iCKB-to-CKB dust order,
-       * priced above the default fee so a bot fills it, can pay more. Zero for a
-       * collection, which mints none.
+       * less that of what its own ratio converts it to. A direct part pays none; an
+       * iCKB-to-CKB dust order, priced above the default fee so a bot fills it, pays more
+       * than the default fee. Zero for a collection, which mints none.
        */
       conversionFee: bigint;
     }
