@@ -33,7 +33,7 @@ A seller waits for CKB. The supply, in time order:
 
 The demand is the CKB this order pays out, plus the CKB of every fillable seller priced at least as well, valued at the DAO ratio. A tie counts as ahead, since the bot fills ties in an order of its own choosing. An order already on the book is left out of its own queue.
 
-The date is the first one whose total supply covers the demand, plus one turn. When the sampled supply falls short, it's the last supply date plus one turn. That fallback waits on no DAO growth: the pool always covers an ask at or below par. An ask above par is never fillable whole, so it's collected rather than dated.
+The date is the first one whose total supply covers the demand, plus one turn. When the sampled supply falls short, it's the last supply date plus one turn. That fallback waits on no DAO growth: the pool always covers an ask at or below par. An ask above par is never fillable whole, so it's collectable and never dated by this model.
 
 ## A buyer (CKB to iCKB)
 

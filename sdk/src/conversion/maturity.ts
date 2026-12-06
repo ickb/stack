@@ -80,8 +80,8 @@ function ckbToIckbOrderMaturity(
  * zeroed when a fillable seller, this one included, has sat beyond the threshold, plus
  * dated pool supply. Return the first date covering demand, plus a turn. Insufficient
  * supply falls back to the last date, which waits on no DAO growth: the pool always covers
- * an ask at or below par, and an ask above par is never fillable whole, so it is collected
- * rather than dated. `self` is the order's master when it is on the book: the master names
+ * an ask at or below par, and an ask above par is never fillable whole, so it is collectable and
+ * never dated here. `self` is the order's master when it is on the book: the master names
  * the order for its whole life, where the order cell moves with every fill.
  */
 function ickbToCkbOrderMaturity(

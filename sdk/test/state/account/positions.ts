@@ -291,13 +291,20 @@ describe("projectState positions", () => {
       ),
     );
 
-    // The smallest waits for the transaction after, past its date and sitting, but not
-    // late: the bot is not the one it waits for.
+    // The smallest waits for the transaction after, not for the bot: dated at its request,
+    // not by a fill estimate, and sitting past that date but not late.
     expect(
       positions({}, refused, headerLike(9n, { timestamp: 10n ** 9n })).filter(
         ({ collectable }) => collectable !== "all",
       ),
-    ).toMatchObject([{ txHash: hash("00"), collectable: "none", isLate: false }]);
+    ).toMatchObject([
+      {
+        txHash: hash("00"),
+        collectable: "none",
+        readyAt: new Date(200),
+        isLate: false,
+      },
+    ]);
   });
 
   it("keeps apart the two directions of a transaction built outside the SDK", () => {

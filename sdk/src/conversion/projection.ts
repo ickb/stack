@@ -260,19 +260,17 @@ function orderPart(group: OrderGroup, converting: Wait | undefined): Part {
 }
 
 /**
- * A converting order's estimate. It is late once the estimate has passed while the bot,
- * which would still take it, has left it sitting; a ready order past the cap waits for a
- * transaction, not for the bot.
+ * A converting order's date. One the bot would still take has its fill estimate, and is
+ * late once that has passed while the bot left it sitting. A collectable one past the cap
+ * waits only for a later transaction, not for the bot: dated at its request, a real past
+ * date, as a matured withdrawal keeps its claim, and never late.
  */
 function orderWait(group: OrderGroup, system: SystemState): Wait {
+  if (isCollectable(group, system)) {
+    return { readyAt: group.header.timestamp, isLate: false };
+  }
   const readyAt = maturity(group, system);
-  return {
-    readyAt,
-    isLate:
-      readyAt <= system.tip.timestamp &&
-      sits(group, system) &&
-      !isCollectable(group, system),
-  };
+  return { readyAt, isLate: readyAt <= system.tip.timestamp && sits(group, system) };
 }
 
 /**

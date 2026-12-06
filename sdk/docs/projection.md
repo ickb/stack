@@ -39,7 +39,7 @@ The projection splits the account into what the next transaction collects and wh
 - **A withdrawal group:** collected once matured. Created at its request block, dated by its claim.
 - **A receipt:** collected at once. Created at its deposit block.
 
-One transaction completes at most 256 matured withdrawals. It collects at most 128 ready orders, the largest first ([limits of one transaction](transaction_limits.md)). A matured group or a ready order past its cap goes with a later transaction: it counts as converting, in the balances and on its position alike, dated like any converting part.
+One transaction completes at most 256 matured withdrawals. It collects at most 128 ready orders, the largest first ([limits of one transaction](transaction_limits.md)). A matured group or a ready order past its cap goes with a later transaction: it counts as converting, in the balances and on its position alike. A matured group keeps its claim; a ready order is dated at its request, since it waits for a transaction, not for the bot's fill estimate. Both are past dates.
 
 A date only describes what stays converting, and may lie in the past: an order's estimate counts [from its request](pool_maturity_estimates.md#the-anchor), and a matured withdrawal past the cap keeps its claim. Rejected: one internal date deciding the split, a date at or before the tip meaning ready. It would collect an order whose estimate has passed while the bot would still fill it, and a collectable part would need a made-up date at the tip.
 
