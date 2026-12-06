@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction } from "../../../src/complete.ts";
 import { broadcastBeforeOf } from "../../../src/internal.ts";
-import { baseTip, state } from "../../transaction/base/support/sdk_core_support.ts";
+import { state } from "../../transaction/base/support/sdk_core_support.ts";
 import {
   spentOutPoints,
   stubSigner,
@@ -128,14 +128,10 @@ describe("buildConversionTransaction", () => {
       state: collectable,
     });
 
-    expect(result).toMatchObject({
-      ok: true,
-      conversionKind: "collect-only",
-      // A collection takes only what is ready, so it is done at the tip.
-      estimatedMaturity: baseTip.timestamp,
-      // A collection mints no order, so it pays no conversion fee.
-      conversionFee: 0n,
-    });
+    // A collection takes only what is ready and mints no order: it has no date, no
+    // conversion fee and no cell space.
+    expect(result).toMatchObject({ ok: true, conversionKind: "collect-only" });
+    expect(Object.keys(result)).toEqual(["ok", "tx", "networkFee", "conversionKind"]);
     // A collection requests no withdrawal; the send still finds the key, or it would throw.
     expect(broadcastBeforeOf(result)).toBeUndefined();
     if (!result.ok) {

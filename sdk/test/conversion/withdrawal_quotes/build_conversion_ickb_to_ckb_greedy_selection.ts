@@ -58,7 +58,7 @@ describe("buildConversionTransaction", () => {
       ok: true,
       conversionKind: DIRECT_PLUS_ORDER,
       // The claim, half an hour out, is later than the remainder order's one bot turn.
-      estimatedMaturity: 30n * 60n * 1000n,
+      readyAt: new Date(30 * 60 * 1000),
     });
     // The claim, one epoch past the tip, less the wallet's reserve of three eighths.
     expect(broadcastBeforeOf(result)).toEqual({

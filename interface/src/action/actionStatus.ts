@@ -73,7 +73,7 @@ function previewMessage(
 }
 
 export function transactionIntentMessage(
-  txInfo: Pick<SendableTx, "conversionKind" | "cellSpace">,
+  txInfo: SendableTx,
   hasCollectable: boolean,
   hasConverting: boolean,
 ): string {

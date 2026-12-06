@@ -190,10 +190,7 @@ describe("runStimulusTurn", () => {
           ok: true as const,
           tx: ccc.Transaction.default(),
           networkFee: NETWORK_FEE,
-          estimatedMaturity: 0n,
           conversionKind: "collect-only" as const,
-          cellSpace: 0n,
-          conversionFee: 0n,
         },
         { broadcastBefore: DEADLINE },
       );
@@ -361,10 +358,7 @@ describe("runStimulusTurn", () => {
         ok: true,
         tx,
         networkFee: NETWORK_FEE,
-        estimatedMaturity: 0n,
         conversionKind: "collect-only",
-        cellSpace: 0n,
-        conversionFee: 0n,
       };
     });
     completing(500n * CKB);

@@ -111,14 +111,7 @@ async function buildCollectOnlyConversion(
     return buildFailure(done);
   }
   return withInternal(
-    {
-      ...done,
-      // A collection takes only what is ready: it is done at the tip.
-      estimatedMaturity: state.tip.timestamp,
-      conversionKind: "collect-only" as const,
-      cellSpace: 0n,
-      conversionFee: 0n,
-    },
+    { ...done, conversionKind: "collect-only" as const },
     // A collection requests no withdrawal, so it carries no send deadline.
     { broadcastBefore: undefined },
   );
@@ -171,7 +164,7 @@ async function buildConversion(
       ok: true as const,
       tx,
       networkFee,
-      estimatedMaturity: plan.estimatedMaturity,
+      readyAt: new Date(Number(plan.readyAt)),
       conversionKind:
         plan.depositCount > 0 || plan.selectedDeposits.length > 0
           ? ("direct-plus-order" as const)

@@ -28,7 +28,8 @@ export interface ConversionOrder {
 export interface ConversionPlan {
   depositCount: number;
   selectedDeposits: DepositCell[];
-  estimatedMaturity: bigint;
+  /** When the conversion alone is expected collectable, in unix milliseconds. */
+  readyAt: bigint;
   order: ConversionOrder;
 }
 
@@ -122,8 +123,7 @@ function ckbToIckbConversionPlan(
   return {
     depositCount,
     selectedDeposits: [],
-    // The conversion's own date: what the wallet already has converting dates its positions.
-    estimatedMaturity: ccc.numMax(state.tip.timestamp, estimate.maturity),
+    readyAt: estimate.maturity,
     order: { amounts, estimate },
   };
 }
@@ -133,14 +133,11 @@ function ickbToCkbConversionPlan(
   amount: bigint,
   selectedDeposits: DepositCell[],
 ): ConversionPlan | undefined {
-  let estimatedMaturity = state.tip.timestamp;
+  let readyAt = state.tip.timestamp;
   // Selected deposits are ready, so their sampled claim is their date: depositMaturity
   // never reads a rolled claim as ready, whatever the policy window.
   for (const deposit of selectedDeposits) {
-    estimatedMaturity = ccc.numMax(
-      estimatedMaturity,
-      deposit.claimEpoch.toUnix(state.tip),
-    );
+    readyAt = ccc.numMax(readyAt, deposit.claimEpoch.toUnix(state.tip));
   }
   // Every user conversion mints an order (see ckbToIckbConversionPlan); a zero remainder
   // quotes as unrepresentable, so the estimate drops this plan.
@@ -153,7 +150,7 @@ function ickbToCkbConversionPlan(
   return {
     depositCount: 0,
     selectedDeposits,
-    estimatedMaturity: ccc.numMax(estimatedMaturity, estimate.maturity),
+    readyAt: ccc.numMax(readyAt, estimate.maturity),
     order: { amounts, estimate },
   };
 }

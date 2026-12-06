@@ -4,7 +4,7 @@ Where the [estimated dates](pool_maturity_estimates.md) show up, what the order 
 
 ## The date on screen
 
-Each built conversion carries its own `estimatedMaturity`, counted from the tip: its direct claims and its order estimate, or the tip for a collection, which takes only what's ready.
+Each built conversion carries its own `readyAt`, counted from the tip: its direct claims and its order estimate. A collection, which takes only what's ready, carries none.
 
 Each position dates what the wallet already has converting by its `readyAt`: pending withdrawals at their claims, pending orders at their estimates.
 

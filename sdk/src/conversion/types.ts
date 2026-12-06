@@ -17,38 +17,41 @@ export type ConversionDirection = "ckb-to-ickb" | "ickb-to-ckb";
 export type ConversionKind = "order" | "direct-plus-order" | "collect-only";
 
 /**
- * Result of attempting to build a conversion transaction.
+ * Result of attempting to build a conversion transaction. A conversion carries its date and
+ * costs; a collection only what it takes, so it has neither.
  */
 export type ConversionTransactionResult =
-  | {
+  | ({
       ok: true;
       /** Completed transaction, funded from the signer's committed cells. Callers own signing and send. */
       tx: ccc.Transaction;
       /** The network fee completion priced, the most `commitTransaction` lets the signed transaction pay. */
       networkFee: bigint;
-      /**
-       * When this conversion alone is collectable, in unix milliseconds: its direct claims
-       * and its order's estimate; the read's time for a collection. Positions already
-       * converting are dated by their own `readyAt`.
-       */
-      estimatedMaturity: bigint;
-      /** Composition of the selected conversion path. */
-      conversionKind: ConversionKind;
-      /**
-       * Cell space: the CKB the cells this conversion creates for the wallet hold beyond the
-       * amount, its order's and master's, its receipt's and its withdrawal owner cells'.
-       * Collecting them returns it (sdk/docs/projection.md#cell-space). Zero for a
-       * collection, which creates none.
-       */
-      cellSpace: bigint;
-      /**
-       * CKB the minted order gives up, in shannons: the CKB value of the amount it carries
-       * less that of what its own ratio converts it to. A direct part pays none; an
-       * iCKB-to-CKB dust order, priced above the default fee so a bot fills it, pays more
-       * than the default fee. Zero for a collection, which mints none.
-       */
-      conversionFee: bigint;
-    }
+    } & (
+      | { conversionKind: "collect-only" }
+      | {
+          /** Composition of the selected conversion path. */
+          conversionKind: Exclude<ConversionKind, "collect-only">;
+          /**
+           * When this conversion alone is expected collectable: its direct claims and its
+           * order's estimate. Positions already converting are dated by their own `readyAt`.
+           */
+          readyAt: Date;
+          /**
+           * Cell space: the CKB the cells this conversion creates for the wallet hold beyond
+           * the amount, its order's and master's, its receipt's and its withdrawal owner
+           * cells'. Collecting them returns it (sdk/docs/projection.md#cell-space).
+           */
+          cellSpace: bigint;
+          /**
+           * CKB the minted order gives up, in shannons: the CKB value of the amount it
+           * carries less that of what its own ratio converts it to. A direct part pays none;
+           * an iCKB-to-CKB dust order, priced above the default fee so a bot fills it, pays
+           * more than the default fee.
+           */
+          conversionFee: bigint;
+        }
+    ))
   | {
       ok: false;
       reason: "amount-too-small";

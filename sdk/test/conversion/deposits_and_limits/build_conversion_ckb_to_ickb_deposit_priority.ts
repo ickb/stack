@@ -41,7 +41,7 @@ describe("buildConversionTransaction", () => {
       ok: true,
       conversionKind: DIRECT_PLUS_ORDER,
     });
-    if (!result.ok) {
+    if (!result.ok || result.conversionKind === "collect-only") {
       throw new Error("Expected a conversion");
     }
     // Two cap-sized deposits and their receipt first, then the remainder order and master.
@@ -81,8 +81,8 @@ describe("buildConversionTransaction", () => {
     );
 
     expect(result).toMatchObject({ ok: true, conversionKind: "direct-plus-order" });
-    if (!result.ok) {
-      throw new Error(result.reason);
+    if (!result.ok || result.conversionKind === "collect-only") {
+      throw new Error("Expected a conversion");
     }
     expect(result.cellSpace).toBeGreaterThan(0n);
     expect(

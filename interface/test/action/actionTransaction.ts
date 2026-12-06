@@ -51,7 +51,7 @@ describe("transact fresh preview boundary", () => {
     const cachedTx = activeTxInfo("11").tx;
     const freshTxInfo = activeTxInfo("22", {
       networkFee: 9n,
-      estimatedMaturity: 123n,
+      readyAt: new Date(123),
       conversionKind: "direct-plus-order",
     });
     const build = vi.fn(async () => {

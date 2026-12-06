@@ -239,7 +239,7 @@ function registerActionAlternativeTests(): void {
     expect(converting.fee).toBe("...");
     // A conversion due sooner than what is converting shows the later date: everything.
     queryMock.result = {
-      data: activeTxInfo("11", { estimatedMaturity: 60_000n }),
+      data: activeTxInfo("11", { readyAt: new Date(60_000) }),
       isFetching: false,
     };
     const sooner = await actionLayout({ ...actionProps(), l1State: convertingState });
@@ -370,7 +370,7 @@ function registerActionAttemptTests(): void {
       networkFee: 9n,
       // Fee shows the sum of both.
       conversionFee: 30n,
-      estimatedMaturity: 120_001n,
+      readyAt: new Date(120_001),
       conversionKind: "direct-plus-order" as const,
     };
     const props = { ...actionProps(), l1State: l1State() };

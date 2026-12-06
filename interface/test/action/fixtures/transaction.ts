@@ -11,7 +11,11 @@ import { testSigner } from "../../app/fixtures/query.ts";
 type BuildConversionTransactionMock = ReturnType<
   typeof vi.fn<typeof ickb.buildConversionTransaction>
 >;
-type SuccessfulPlan = Extract<ickb.ConversionTransactionResult, { ok: true }>;
+/** A built conversion: these fixtures build no collection. */
+type SuccessfulPlan = Extract<
+  ickb.ConversionTransactionResult,
+  { ok: true; conversionKind: "order" | "direct-plus-order" }
+>;
 type FailedPlan = Extract<ickb.ConversionTransactionResult, { ok: false }>;
 
 /**
@@ -54,11 +58,20 @@ export function successfulPlan(overrides: Partial<SuccessfulPlan> = {}): Success
     ok: true,
     tx: txWithInput("aa"),
     networkFee: 1n,
-    estimatedMaturity: 0n,
+    readyAt: new Date(0),
     conversionKind: "order",
     cellSpace: ORDER_CELLS,
     conversionFee: 0n,
     ...overrides,
+  };
+}
+
+export function collectionPlan(): ickb.ConversionTransactionResult {
+  return {
+    ok: true,
+    tx: txWithInput("aa"),
+    networkFee: 1n,
+    conversionKind: "collect-only",
   };
 }
 
@@ -69,13 +82,13 @@ export function failedPlan(reason: "insufficient-ckb" | "insufficient-ickb"): Fa
 /** A completed conversion ready to sign, spending one input from `txHashByte`. */
 export function activeTxInfo(
   txHashByte = "11",
-  overrides: Partial<SendableTx> = {},
-): SendableTx {
+  overrides: Partial<SuccessfulPlan> = {},
+): SuccessfulPlan & SendableTx {
   return {
     ok: true,
     tx: txWithInput(txHashByte),
     networkFee: 1n,
-    estimatedMaturity: 0n,
+    readyAt: new Date(0),
     conversionKind: "direct-plus-order",
     cellSpace: ORDER_CELLS,
     conversionFee: 0n,

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildTransactionPreview } from "../../src/action/transaction.ts";
 import {
   buildConversionTransactionMock,
+  collectionPlan,
   failedPlan,
   state,
   successfulPlan,
@@ -33,7 +34,7 @@ describe("buildTransactionPreview", () => {
       successfulPlan({
         tx,
         networkFee: 42n,
-        estimatedMaturity: 123n,
+        readyAt: new Date(123),
         cellSpace: 9n,
       }),
     );
@@ -53,7 +54,7 @@ describe("buildTransactionPreview", () => {
       ok: true,
       tx,
       networkFee: 42n,
-      estimatedMaturity: 123n,
+      readyAt: new Date(123),
       cellSpace: 9n,
     });
   });
@@ -77,7 +78,9 @@ describe("buildTransactionPreview", () => {
     async (kind) => {
       const config = walletConfigWith({
         buildConversionTransaction: buildConversionTransactionMock(
-          successfulPlan({ conversionKind: kind }),
+          kind === "collect-only"
+            ? collectionPlan()
+            : successfulPlan({ conversionKind: kind }),
         ),
       });
 
@@ -148,9 +151,7 @@ describe("buildTransactionPreview failure messages", () => {
   });
 
   it("asks the SDK for a collection when there is something to collect", async () => {
-    const buildConversionTransaction = buildConversionTransactionMock(
-      successfulPlan({ conversionKind: "collect-only" }),
-    );
+    const buildConversionTransaction = buildConversionTransactionMock(collectionPlan());
     const config = walletConfigWith({ buildConversionTransaction });
 
     await expect(

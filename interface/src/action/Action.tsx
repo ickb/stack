@@ -2,7 +2,12 @@ import { ccc } from "@ckb-ccc/ccc";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type JSX, type ReactNode } from "react";
 import type { L1StateType } from "../app/queries.ts";
-import { explorerUrl, type TxInfo, type WalletConfig } from "../shared/utils.ts";
+import {
+  explorerUrl,
+  type SendableTx,
+  type TxInfo,
+  type WalletConfig,
+} from "../shared/utils.ts";
 import { ActionLayout } from "./ActionLayout.tsx";
 import {
   actionLabel,
@@ -105,11 +110,7 @@ export default function Action({
       message={linkedHash(messageText, walletConfig.chain)}
       // Everything the conversion costs, the same sum as NervDAO's Fee: what the order gives
       // up to a bot plus the network fee.
-      fee={
-        isValid
-          ? `${ccc.fixedPointToString(preview.conversionFee + preview.networkFee)} CKB`
-          : "..."
-      }
+      fee={isValid ? `${ccc.fixedPointToString(costOf(preview))} CKB` : "..."}
       maturity={maturity}
     />
   );
@@ -126,11 +127,21 @@ function maturityLabel(preview: TxInfo | undefined, state: L1StateType): string 
   const now = BigInt(Date.now());
   const converting = ccc.numMax(0n, ...state.positions.map(({ readyAt }) => readyAt));
   if (preview?.ok === true) {
-    return timeUntilMaturity(ccc.numMax(preview.estimatedMaturity, converting), now);
+    // A collection takes only what is ready, so it is done now.
+    const own =
+      preview.conversionKind === "collect-only" ? now : BigInt(preview.readyAt.getTime());
+    return timeUntilMaturity(ccc.numMax(own, converting), now);
   }
   return preview !== undefined && state.hasConverting
     ? timeUntilMaturity(converting, now)
     : "...";
+}
+
+/** Everything a transaction costs: a collection only its network fee. */
+function costOf(preview: SendableTx): bigint {
+  return preview.conversionKind === "collect-only"
+    ? preview.networkFee
+    : preview.conversionFee + preview.networkFee;
 }
 
 /** The preview builder for the settled draft; the query parks while any part is missing. */

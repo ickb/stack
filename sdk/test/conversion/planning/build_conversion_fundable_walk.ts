@@ -147,8 +147,8 @@ describe("buildConversionTransaction fundable walk", () => {
       conversionKind: "direct-plus-order",
       cellSpace: MARKER_CKB + ORDER_CKB,
     });
-    if (!result.ok) {
-      throw new Error(result.reason);
+    if (!result.ok || result.conversionKind === "collect-only") {
+      throw new Error("Expected a conversion");
     }
     const daoOutputs = result.tx.outputs.filter(
       (output) => output.type?.eq(fixture.dao) === true,

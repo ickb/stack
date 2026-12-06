@@ -4,15 +4,19 @@ What `buildConversionTransaction` hands back, which lock owns its outputs, what 
 
 ## The result
 
-A built conversion carries:
+Every successful result carries:
 
 - `tx`: the completed transaction, funded from the cells of its state read. It never looks for more inputs while trying candidates.
 - `networkFee`: the fee completion priced, the limit the [send](signing_and_broadcast.md) refuses to exceed.
-- `estimatedMaturity`: when this conversion alone is collectable, in unix ms from the tip: its direct claims plus its order estimate, or the tip for a collection. What is already converting is dated by the positions.
 - `conversionKind`: `order`, `direct-plus-order`, or `collect-only` for a collection.
-- `cellSpace`: the CKB the cells this conversion creates for the wallet hold beyond the amount: its order's occupied part and its master, its receipt and its withdrawal owner cells ([cell space](projection.md#cell-space)). Collecting them returns it. Zero for a collection.
-- `conversionFee`: the CKB the minted order gives up, the CKB value of its amount less that of what its own ratio converts it to. The direct part pays none, which is why `quoteConversion` gives no fee: priced over the whole amount, it would overstate a direct-plus-order conversion. Zero for a collection.
-  Every field is present on every result: one with nothing to say holds zero.
+
+A conversion, `order` or `direct-plus-order`, also carries:
+
+- `readyAt`: a `Date`, when this conversion alone is expected collectable: its direct claims and its [order estimate](pool_maturity_estimates.md), counted from the tip. What is already converting is dated by the positions.
+- `cellSpace`: the CKB the cells this conversion creates for the wallet hold beyond the amount: its order's occupied part and its master, its receipt and its withdrawal owner cells ([cell space](projection.md#cell-space)). Collecting them returns it.
+- `conversionFee`: the CKB the minted order gives up, the CKB value of its amount less that of what its own ratio converts it to. The direct part pays none, which is why `quoteConversion` gives no fee: priced over the whole amount, it would overstate a direct-plus-order conversion.
+
+A collection carries none of the three: it takes only what is ready and creates no conversion cells. The result is a union on `conversionKind`, so a caller narrows on it before reading them. Rejected: every field on every result, a collection's zero. Its date was the read's tip, which an app showed as a countdown for something not converting at all, and its zeros read as figures rather than as absent.
 
 A result that requests withdrawals also carries the deadline to send it by, under the SDK's own key ([public fields and internals](state_read.md#public-fields-and-internals)): no app reads it. Pass the whole result, or a spread copy, to `commitTransaction`, so the deadline can't get lost on the way.
 

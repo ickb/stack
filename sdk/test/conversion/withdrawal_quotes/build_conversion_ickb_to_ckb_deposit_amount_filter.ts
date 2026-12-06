@@ -49,7 +49,7 @@ describe("buildConversionTransaction", () => {
     );
 
     expect(result).toMatchObject({ ok: true, conversionKind: "direct-plus-order" });
-    if (!result.ok) {
+    if (!result.ok || result.conversionKind === "collect-only") {
       throw new Error("Expected a conversion");
     }
     expect(spentOutPoints(result.tx)).toEqual(outPointsOf([fitting]));
@@ -84,7 +84,7 @@ describe("buildConversionTransaction", () => {
 
     // The only shorter prefix is none: the whole amount goes to the order.
     expect(result).toMatchObject({ ok: true, conversionKind: "order" });
-    if (!result.ok) {
+    if (!result.ok || result.conversionKind === "collect-only") {
       throw new Error("Expected a conversion");
     }
     expect(spentOutPoints(result.tx)).toEqual([]);
