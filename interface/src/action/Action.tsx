@@ -107,7 +107,7 @@ export default function Action({
       // up to a bot plus the network fee.
       fee={
         isValid
-          ? `${ccc.fixedPointToString(preview.conversionFee + preview.plannedFee)} CKB`
+          ? `${ccc.fixedPointToString(preview.conversionFee + preview.networkFee)} CKB`
           : "..."
       }
       maturity={maturity}

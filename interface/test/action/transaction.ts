@@ -32,7 +32,7 @@ describe("buildTransactionPreview", () => {
     const buildConversionTransaction = buildConversionTransactionMock(
       successfulPlan({
         tx,
-        plannedFee: 42n,
+        networkFee: 42n,
         estimatedMaturity: 123n,
         cellSpace: 9n,
       }),
@@ -52,7 +52,7 @@ describe("buildTransactionPreview", () => {
     expect(txInfo).toMatchObject({
       ok: true,
       tx,
-      plannedFee: 42n,
+      networkFee: 42n,
       estimatedMaturity: 123n,
       cellSpace: 9n,
     });

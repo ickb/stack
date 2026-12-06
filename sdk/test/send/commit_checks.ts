@@ -25,7 +25,7 @@ const CAPACITY = ccc.fixedPointFrom(100);
 const CREATING = creatingTransaction(CAPACITY);
 const INPUT_OUT_POINT = { txHash: CREATING.hash(), index: 0n };
 // The body fixtures spend exactly what they create, so the fee they plan is zero.
-const PLANNED_FEE = 0n;
+const NETWORK_FEE = 0n;
 const OVERPAID = "shannons of fee, more than the";
 const ALTERED_BODY_ERROR =
   "Signer altered the transaction inputs, outputs or outputs data";
@@ -61,7 +61,7 @@ describe("commitTransaction", () => {
     });
 
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).resolves.toEqual(SENT);
 
     // Marked once the node took it, before the caller sees the step.
@@ -78,14 +78,14 @@ describe("commitTransaction", () => {
     await expect(
       firstStep(signer, {
         tx: bodyTransaction(undefined, creating),
-        plannedFee: 1000n,
+        networkFee: 1000n,
       }),
     ).resolves.toEqual(SENT);
     send.mockClear();
     await expect(
       firstStep(signer, {
         tx: bodyTransaction(undefined, creating),
-        plannedFee: 999n,
+        networkFee: 999n,
       }),
     ).rejects.toThrow(OVERPAID);
     // A JavaScript caller can leave the planned fee out.
@@ -104,7 +104,7 @@ describe("commitTransaction input verification", () => {
     await expect(
       firstStep(signer, {
         tx: bodyTransaction(CAPACITY),
-        plannedFee: PLANNED_FEE,
+        networkFee: NETWORK_FEE,
       }),
     ).resolves.toEqual(SENT);
   });
@@ -115,7 +115,7 @@ describe("commitTransaction input verification", () => {
     await expect(
       firstStep(signer, {
         tx: bodyTransaction(CAPACITY - 1n),
-        plannedFee: PLANNED_FEE,
+        networkFee: NETWORK_FEE,
       }),
     ).rejects.toThrow(
       `Input ${ccc.OutPoint.from(INPUT_OUT_POINT).toHex()} differs from the cell its transaction created`,
@@ -133,7 +133,7 @@ describe("commitTransaction input verification", () => {
     }
 
     await expect(
-      firstStep(signer, { tx: requested, plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
     ).rejects.toThrow("differs from the cell its transaction created");
 
     expect(send).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe("commitTransaction input verification", () => {
     }
 
     await expect(
-      firstStep(signer, { tx: requested, plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
     ).rejects.toThrow("differs from the cell its transaction created");
 
     expect(send).not.toHaveBeenCalled();
@@ -160,7 +160,7 @@ describe("commitTransaction input verification", () => {
     );
 
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).rejects.toThrow(
       `Transaction ${INPUT_OUT_POINT.txHash} was answered with a body of another hash`,
     );
@@ -172,7 +172,7 @@ describe("commitTransaction input verification", () => {
     const { signer, send } = signerFixture(bodyTransaction(), []);
 
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).rejects.toThrow(
       `Input ${ccc.OutPoint.from(INPUT_OUT_POINT).toHex()} is not an output of a known transaction`,
     );
@@ -185,7 +185,7 @@ describe("commitTransaction input verification", () => {
     const { signer, send } = signerFixture(requested);
 
     await expect(
-      firstStep(signer, { tx: requested, plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
     ).rejects.toThrow(
       `Input ${ccc.OutPoint.from({ ...INPUT_OUT_POINT, index: 1n }).toHex()} is not an output of a known transaction`,
     );
@@ -216,7 +216,7 @@ describe("commitTransaction input verification", () => {
     });
 
     await expect(
-      firstStep(signer, { tx: requested, plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
     ).resolves.toEqual(SENT);
 
     expect(getTransaction).toHaveBeenCalledTimes(1);
@@ -239,7 +239,7 @@ describe("commitTransaction economic body", () => {
     const { signer } = signerFixture(prepared);
 
     await expect(
-      firstStep(signer, { tx: requested, plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
     ).resolves.toEqual(SENT);
   });
 
@@ -250,7 +250,7 @@ describe("commitTransaction economic body", () => {
     const { signer, send } = signerFixture(altered);
 
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).rejects.toThrow(ALTERED_BODY_ERROR);
     expect(send).not.toHaveBeenCalled();
   });
@@ -265,7 +265,7 @@ describe("commitTransaction economic body", () => {
     });
 
     await expect(
-      firstStep(signer, { tx: requested, plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
     ).rejects.toThrow(ALTERED_BODY_ERROR);
 
     expect(send).not.toHaveBeenCalled();
@@ -279,7 +279,7 @@ describe("commitTransaction economic body", () => {
     const { signer, send } = signerFixture(altered);
 
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).rejects.toThrow(ALTERED_BODY_ERROR);
 
     expect(send).not.toHaveBeenCalled();
@@ -293,7 +293,7 @@ describe("commitTransaction economic body", () => {
     await expect(
       firstStep(signer, {
         tx: bodyTransaction(undefined, creating),
-        plannedFee: PLANNED_FEE,
+        networkFee: NETWORK_FEE,
       }),
     ).rejects.toThrow(OVERPAID);
     expect(send).not.toHaveBeenCalled();
@@ -369,7 +369,7 @@ describe("commitTransaction DAO interest", () => {
     });
 
     await expect(
-      firstStep(signer, { tx: flat.tx, plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: flat.tx, networkFee: NETWORK_FEE }),
     ).resolves.toEqual(SENT);
 
     // The same body at a doubled rate collects the free capacity as interest: all fee, more
@@ -380,7 +380,7 @@ describe("commitTransaction DAO interest", () => {
       withdraw: withdrawDoubled,
     });
     await expect(
-      firstStep(fixture.signer, { tx: doubled.tx, plannedFee: PLANNED_FEE }),
+      firstStep(fixture.signer, { tx: doubled.tx, networkFee: NETWORK_FEE }),
     ).rejects.toThrow(OVERPAID);
   });
 
@@ -394,7 +394,7 @@ describe("commitTransaction DAO interest", () => {
       withdraw: deposit,
     });
 
-    await expect(firstStep(signer, { tx, plannedFee: PLANNED_FEE })).rejects.toThrow(
+    await expect(firstStep(signer, { tx, networkFee: NETWORK_FEE })).rejects.toThrow(
       `Transaction ${REQUEST} is not proven in block ${deposit.hash}`,
     );
     expect(send).not.toHaveBeenCalled();
@@ -424,7 +424,7 @@ describe("commitTransaction DAO interest", () => {
     const requestor = jsonRpcRequestor(signer.client);
     const requested = vi.spyOn(requestor, "request");
 
-    await expect(firstStep(signer, { tx, plannedFee: PLANNED_FEE })).resolves.toEqual(
+    await expect(firstStep(signer, { tx, networkFee: NETWORK_FEE })).resolves.toEqual(
       SENT,
     );
     expect(requested).toHaveBeenCalledExactlyOnceWith("get_transaction_proof", [
@@ -442,7 +442,7 @@ describe("commitTransaction DAO interest", () => {
       withdraw: withdrawElsewhere,
     });
 
-    await expect(firstStep(signer, { tx, plannedFee: PLANNED_FEE })).rejects.toThrow(
+    await expect(firstStep(signer, { tx, networkFee: NETWORK_FEE })).rejects.toThrow(
       `Transaction ${REQUEST} is not proven in block ${withdrawElsewhere.hash}`,
     );
     expect(send).not.toHaveBeenCalled();
@@ -456,7 +456,7 @@ describe("commitTransaction DAO interest", () => {
         withdraw: withdrawFlat,
       });
 
-      await expect(firstStep(signer, { tx, plannedFee: PLANNED_FEE })).rejects.toThrow(
+      await expect(firstStep(signer, { tx, networkFee: NETWORK_FEE })).rejects.toThrow(
         "is valued at a header the transaction does not name",
       );
       expect(send).not.toHaveBeenCalled();
@@ -533,7 +533,7 @@ describe("commitTransaction broadcast identity", () => {
     await expect(
       firstStep(signer, {
         tx: ccc.Transaction.default(),
-        plannedFee: PLANNED_FEE,
+        networkFee: NETWORK_FEE,
       }),
     ).resolves.toEqual(SENT);
   });
@@ -547,7 +547,7 @@ describe("commitTransaction signing", () => {
     prepareTransaction.mockRejectedValueOnce(unreachable);
 
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).rejects.toBe(unreachable);
     expect(signOnlyTransaction).not.toHaveBeenCalled();
   });
@@ -559,7 +559,7 @@ describe("commitTransaction signing", () => {
     prepareTransaction.mockResolvedValueOnce(prepared);
 
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).resolves.toEqual(SENT);
     expect(signOnlyTransaction).toHaveBeenCalledWith(prepared);
   });
@@ -578,12 +578,12 @@ describe("commitTransaction broadcast deadline", () => {
     await expect(
       firstStep(
         signer,
-        { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
+        { tx: bodyTransaction(), networkFee: NETWORK_FEE },
         deadline(TIP_EPOCH.add([0n, 1n, 2n])),
       ),
     ).resolves.toEqual(SENT);
     await expect(
-      firstStep(signer, { tx: bodyTransaction(), plannedFee: PLANNED_FEE }),
+      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).resolves.toEqual(SENT);
     expect(getTipHeader).toHaveBeenCalledTimes(1);
   });
@@ -594,7 +594,7 @@ describe("commitTransaction broadcast deadline", () => {
     await expect(
       firstStep(
         signer,
-        { tx: bodyTransaction(), plannedFee: PLANNED_FEE },
+        { tx: bodyTransaction(), networkFee: NETWORK_FEE },
         { epoch: TIP_EPOCH.add([0n, 1n, 2n]), tipMaxAgeMs: 1 },
       ),
     ).rejects.toThrow("ms old");

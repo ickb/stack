@@ -12,7 +12,7 @@ import {
   botRuntime,
   botState,
   marketOrder,
-  PLANNED_FEE,
+  NETWORK_FEE,
   readyDeposit,
 } from "../fixtures/bot.ts";
 
@@ -108,7 +108,7 @@ describe("buildTransaction deposit", () => {
           };
         }
         tx.addOutput({ capacity: ccc.fixedPointFrom(2000), lock: primaryLock }, "0x");
-        return { ok: true, tx, plannedFee: PLANNED_FEE };
+        return { ok: true, tx, networkFee: NETWORK_FEE };
       },
     );
     const runtime = botRuntime({ completeTransaction });

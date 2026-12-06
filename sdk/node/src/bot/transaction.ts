@@ -76,7 +76,7 @@ export async function buildTransaction(
   const decision = (
     core: Core,
     attempts: number,
-    built?: { tx: ccc.Transaction; plannedFee: bigint },
+    built?: { tx: ccc.Transaction; networkFee: bigint },
   ): BotDecision => buildDecision({ state, matched, plan, core, attempts, built });
 
   if (cores.length === 0) {
@@ -95,7 +95,7 @@ export async function buildTransaction(
   if (!completion.ok) {
     return skipped("no_fundable_candidate", decision({ kind: "none" }, attempts));
   }
-  const { candidate: core, tx, plannedFee } = completion;
+  const { candidate: core, tx, networkFee } = completion;
   const broadcastBefore =
     core.kind === "withdraw"
       ? broadcastDeadline(
@@ -107,8 +107,8 @@ export async function buildTransaction(
     {
       kind: "built" as const,
       tx,
-      plannedFee,
-      decision: decision(core, attempts, { tx, plannedFee }),
+      networkFee,
+      decision: decision(core, attempts, { tx, networkFee }),
     },
     { broadcastBefore },
   );
@@ -205,7 +205,7 @@ function buildDecision({
   plan: RebalancePlan;
   core: Core;
   attempts: number;
-  built?: { tx: ccc.Transaction; plannedFee: bigint };
+  built?: { tx: ccc.Transaction; networkFee: bigint };
 }): BotDecision {
   const { match } = matched;
   const actions: BotActions = {
@@ -250,7 +250,7 @@ function buildDecision({
     actions,
     ...(built === undefined
       ? {}
-      : { plannedFee: built.plannedFee, transactionShape: transactionShape(built.tx) }),
+      : { networkFee: built.networkFee, transactionShape: transactionShape(built.tx) }),
   };
 }
 

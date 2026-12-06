@@ -367,7 +367,7 @@ function registerActionAttemptTests(): void {
     queryMock.result = { data: activeTxInfo(), isFetching: false };
     const preview = {
       ...activeTxInfo(),
-      plannedFee: 9n,
+      networkFee: 9n,
       // Fee shows the sum of both.
       conversionFee: 30n,
       estimatedMaturity: 120_001n,

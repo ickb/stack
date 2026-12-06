@@ -414,7 +414,7 @@ describe("commitTransaction signing", () => {
     const { signer, prepareTransaction, signOnlyTransaction } = commitFixture();
 
     await expect(
-      first(commitTransaction(signer, { tx: ccc.Transaction.default(), plannedFee: 0n })),
+      first(commitTransaction(signer, { tx: ccc.Transaction.default(), networkFee: 0n })),
     ).rejects.toThrow("build result missing");
     expect(prepareTransaction).not.toHaveBeenCalled();
     expect(signOnlyTransaction).not.toHaveBeenCalled();
@@ -456,7 +456,7 @@ function built(
   broadcastBefore?: BroadcastDeadline,
 ): Parameters<typeof commitTransaction>[1] {
   return withInternal(
-    { tx: ccc.Transaction.default(), plannedFee: 0n },
+    { tx: ccc.Transaction.default(), networkFee: 0n },
     { broadcastBefore },
   );
 }

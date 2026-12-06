@@ -25,7 +25,7 @@ function registerFundingTests(): void {
     tx.addOutput({ capacity: ccc.fixedPointFrom(40), lock }, "0x");
     const feeRate = 1_000n;
 
-    const { tx: completed, plannedFee } = mustComplete(
+    const { tx: completed, networkFee } = mustComplete(
       await completeTransaction(tx, {
         signer,
         state: state({ feeRate, cells: [source] }),
@@ -39,8 +39,8 @@ function registerFundingTests(): void {
     expect(change?.cellOutput.lock.eq(lock)).toBe(true);
     expect(change?.cellOutput.type).toBeUndefined();
     expect(change?.outputData).toBe("0x");
-    expect(plannedFee).toBe(completed.estimateFee(feeRate));
-    await expect(completed.getFee(client)).resolves.toBe(plannedFee);
+    expect(networkFee).toBe(completed.estimateFee(feeRate));
+    await expect(completed.getFee(client)).resolves.toBe(networkFee);
     expect(tx.inputs).toHaveLength(0);
   });
 

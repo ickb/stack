@@ -69,7 +69,7 @@ export interface StimulusLog {
 
 type Built =
   // Each carries its send deadline under the SDK's key, as the build result does.
-  { tx: ccc.Transaction; plannedFee: bigint; action: Action } | { skip: Skip };
+  { tx: ccc.Transaction; networkFee: bigint; action: Action } | { skip: Skip };
 
 /** Runs one turn, writes its log line, and leaves the exit code set. */
 export async function runStimulusTurn({
@@ -162,7 +162,7 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
   return withInternal(
     {
       tx: done.tx,
-      plannedFee: done.plannedFee,
+      networkFee: done.networkFee,
       action: { order: { outputs: [orderOutput, orderOutput + 1] } },
     },
     // An order requests no withdrawal, so it carries no send deadline.
@@ -193,12 +193,12 @@ async function send(
   built: Extract<Built, { tx: ccc.Transaction }>,
   log: StimulusLog,
 ): Promise<void> {
-  const { tx, plannedFee, action } = built;
+  const { tx, networkFee, action } = built;
   Object.assign(log, {
     action,
     transactionShape: transactionShape(tx),
     txFee: {
-      fee: ccc.fixedPointToString(plannedFee),
+      fee: ccc.fixedPointToString(networkFee),
       feeRate: internalsOf(state).feeRate,
     },
   });

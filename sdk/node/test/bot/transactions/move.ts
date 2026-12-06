@@ -73,6 +73,6 @@ describe("buildTransaction with a second key", () => {
     expect(tx.getOutputsUdtBalance(ICKB_UDT)).toBe(BAND_ICKB_BALANCE);
     // Completion priced every key's witness: signing changes no size.
     const signed = await signer.signTransaction(tx.clone());
-    expect(signed.estimateFee(1000n)).toBe(result.plannedFee);
+    expect(signed.estimateFee(1000n)).toBe(result.networkFee);
   });
 });

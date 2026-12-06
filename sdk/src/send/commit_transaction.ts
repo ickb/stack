@@ -32,13 +32,13 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  *
  * @remarks Pass the whole build result, or a spread copy: it carries, out of an app's sight,
  * the deadline its withdrawal requests must be broadcast before; one without it, such as a
- * hand-built `{ tx, plannedFee }`, throws "build result missing". The signer gets `built.tx`
+ * hand-built `{ tx, networkFee }`, throws "build result missing". The signer gets `built.tx`
  * itself and may change it in place, as with CCC's `signTransaction`; committing it again,
  * as after a declined signature, is fine: CCC's signers reset the witness they sign.
  * Before the broadcast, a refused signature is the `not-signed` step and a passed deadline
  * the `expired` step; anything else that fails throws, a defect: a client that is not
  * JSON-RPC, an input that differs from the output that created it, a signer that changed
- * the body, a fee above `plannedFee`. After the broadcast nothing throws, since the
+ * the body, a fee above `networkFee`. After the broadcast nothing throws, since the
  * outcome exists on chain: a failed read is a `pending` step with its `cause`. Each step
  * after `sent` waits what is left of 10 seconds since the previous one; the generator
  * holds no timer between steps, so a caller's `break` stops it. Why each check and the
@@ -49,10 +49,10 @@ export async function* commitTransaction(
   signer: ccc.Signer,
   built: {
     tx: ccc.TransactionLike;
-    plannedFee: ccc.Num;
+    networkFee: ccc.Num;
   },
 ): AsyncGenerator<CommitStep, void, undefined> {
-  const { tx, plannedFee } = built;
+  const { tx, networkFee } = built;
   const broadcastBefore = broadcastBeforeOf(built);
   // The status reads need it, so a client without one fails before the wallet prompt.
   const requestor = jsonRpcRequestor(signer.client);
@@ -84,7 +84,7 @@ export async function* commitTransaction(
   const fee = await verifiedFee(client, signed, inputs);
   // A plain JavaScript caller can leave the fee out: numFrom throws on undefined, where a
   // bare comparison of a bigint with it is false and would skip the check.
-  const planned = ccc.numFrom(plannedFee);
+  const planned = ccc.numFrom(networkFee);
   if (fee > planned) {
     throw new Error(
       `Transaction ${txHash} pays ${String(fee)} shannons of fee, more than the ${String(planned)} planned`,

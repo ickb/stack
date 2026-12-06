@@ -67,7 +67,7 @@ export type BuildTransactionResult =
       kind: "built";
       tx: ccc.Transaction;
       /** The fee completion planned, which the send refuses to exceed. */
-      plannedFee: bigint;
+      networkFee: bigint;
       decision: BotDecision;
     }
   | { kind: "skipped"; reason: BuildTransactionSkipReason; decision: BotDecision };
@@ -129,6 +129,6 @@ export interface BotDecision {
   core: { kind: Core["kind"]; attempts: number };
   actions: BotActions;
   /** The fee completion planned, which the send refuses to exceed; absent without a transaction. */
-  plannedFee?: bigint;
+  networkFee?: bigint;
   transactionShape?: ReturnType<typeof transactionShape>;
 }

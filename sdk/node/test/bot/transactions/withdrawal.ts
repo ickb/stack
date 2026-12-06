@@ -18,7 +18,7 @@ import {
   FUNDED_CHANGE,
   l1AccountState,
   marketOrder,
-  PLANNED_FEE,
+  NETWORK_FEE,
   readyDeposit,
   testWithdrawal,
 } from "../fixtures/bot.ts";
@@ -43,7 +43,7 @@ function completingUpTo(maxRequests: number): Runtime["completeTransaction"] {
     if (requests.length === 0) {
       tx.addOutput({ capacity: FUNDED_CHANGE, lock: botState().changeLock }, "0x");
     }
-    return { ok: true, tx, plannedFee: PLANNED_FEE };
+    return { ok: true, tx, networkFee: NETWORK_FEE };
   };
 }
 

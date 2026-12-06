@@ -46,7 +46,7 @@ The cell count and the receipt count are the share offered to this transaction, 
 - **`match`:** reason, candidate count, count of profitable whole fills, mining fee per fill, shuffle seed, matched order outpoints. The reason is `matched`, `no_market_orders`, `no_gain` or `unfunded_gain`. The last means profitable fills exist but the balances can't pay them.
 - **`rebalance`:** the deposit reason (`low_ickb` or `ring_coverage`), the withdrawal candidates with the stress flag, the compact ring summary.
 - **`core`:** the completed choice (`none`, `deposit` or `withdraw`) with its candidate attempts.
-- **`actions`:** counts, the withdrawal requests among them. With `plannedFee` and `transactionShape`, it describes the result.
+- **`actions`:** counts, the withdrawal requests among them. With `networkFee` and `transactionShape`, it describes the result.
 
 The `reason` of the event explains a skip: `no_actions` (no match, collection, fundable rebalance or liquid cell away from the primary lock) or `no_fundable_candidate` (every candidate failed to complete). A skip ends the turn. The next turn reads the chain again. A built transaction whose `actions` are all zero moves liquid cells to the primary lock, such as [those of another key](changing_the_key.md). The [reserve is a sizing line](policy.md#why-the-reserve-is-not-a-final-check), not a check on the completed transaction.
 

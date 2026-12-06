@@ -29,9 +29,9 @@ describe("what the SDK returns, held in a query", () => {
 
   it("keeps a build result's send deadline through a refetch's structural sharing", () => {
     // The shape buildConversionTransaction returns for a plan that requests withdrawals.
-    const build = (plannedFee: bigint): object =>
+    const build = (networkFee: bigint): object =>
       withInternal(
-        { ok: true as const, plannedFee },
+        { ok: true as const, networkFee },
         {
           broadcastBefore: {
             epoch: ccc.Epoch.from([5n, 0n, 1n]),

@@ -30,7 +30,7 @@ describe("completeTransaction with collections", () => {
     expect(tx.inputs).toHaveLength(2);
     expect(tx.outputs).toHaveLength(0);
 
-    const { tx: completed, plannedFee } = mustComplete(
+    const { tx: completed, networkFee } = mustComplete(
       await completeTransaction(tx, {
         signer,
         state: state({ feeRate }),
@@ -42,8 +42,8 @@ describe("completeTransaction with collections", () => {
     const collected =
       group.owned.cell.cellOutput.capacity + group.owner.cell.cellOutput.capacity;
     const change = completed.outputs[0]?.capacity ?? 0n;
-    expect(plannedFee).toBe(completed.estimateFee(feeRate));
-    expect(collected - change).toBe(plannedFee);
+    expect(networkFee).toBe(completed.estimateFee(feeRate));
+    expect(collected - change).toBe(networkFee);
     // The deposit header leads, as dao.c reads one byte of its index; the priced tip trails.
     expect(completed.headerDeps).toEqual([
       group.owned.depositHeader.hash,

@@ -157,7 +157,7 @@ describe("buildConversionTransaction fundable walk", () => {
     expect(daoOutputs).toHaveLength(1);
     expect(result.tx.outputs).toHaveLength(5);
     // The walk returns the fee of the candidate it settled on, not of a dropped one.
-    expect(result.plannedFee).toBe(result.tx.estimateFee(state().feeRate));
+    expect(result.networkFee).toBe(result.tx.estimateFee(state().feeRate));
     // Only the order for the 1.5 deposits the withdrawal leaves pays the 0.01% conversion
     // fee, at par: less than the quote, which prices all 2.5.
     expect(result.conversionFee).toBe(ccc.fixedPointFrom(15));
@@ -330,7 +330,7 @@ describe("completeFirstFundable", () => {
       if (candidate.outputs.length === 3) {
         return { ok: false, reason: "dao-output-limit" };
       }
-      return { ok: true, tx: candidate, plannedFee: 0n };
+      return { ok: true, tx: candidate, networkFee: 0n };
     };
 
     const funded = await completeFirstFundable(

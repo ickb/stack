@@ -1,6 +1,6 @@
 # Signing and Broadcast
 
-`commitTransaction(signer, { tx, plannedFee })` signs locally, checks the result, sends it, then watches it to its outcome, one step per `next()` ([confirmation](confirmation.md)). It takes the build result whole, as `buildConversionTransaction` returns it or a spread copy, so passing it on can't drop the deadline the result carries under the SDK's own key. One without that key, such as a hand-built `{ tx, plannedFee }`, throws "build result missing" before the signer is asked: sent without it, a result that requests withdrawals would skip its deadline check unseen.
+`commitTransaction(signer, { tx, networkFee })` signs locally, checks the result, sends it, then watches it to its outcome, one step per `next()` ([confirmation](confirmation.md)). It takes the build result whole, as `buildConversionTransaction` returns it or a spread copy, so passing it on can't drop the deadline the result carries under the SDK's own key. One without that key, such as a hand-built `{ tx, networkFee }`, throws "build result missing" before the signer is asked: sent without it, a result that requests withdrawals would skip its deadline check unseen.
 
 Nothing is sent unless every check below passes. Before the send a commit can end in one of two steps a caller has its own next step for, `not-signed` or `expired`; otherwise its first step is `sent`. A failed check throws: it's a defect, a node or signer answer that can't be trusted. The status reads need a JSON-RPC client, so a client without one throws before the wallet asks.
 
@@ -22,7 +22,7 @@ The fee check values the verified inputs. It values the interest of each phase-2
 
 ## The fee
 
-The chain fee must not go past `plannedFee`: the `tx.estimateFee(feeRate)` of completion, met exactly by the CCC fee completion. Completion computes it once then returns it beside the transaction, so no caller prices it again.
+The chain fee must not go past `networkFee`: the `tx.estimateFee(feeRate)` of completion, met exactly by the CCC fee completion. Completion computes it once then returns it beside the transaction, so no caller prices it again.
 
 Why: completion valued phase-2 interest at whatever header the node named. A header that hashes right can still be one the chain doesn't use. A lower rate there shortens the change. Checking only the CCC maximum fee rate let that difference go to the miner, up to about 0.1 CKB per kB. Amounts are compared, not rates, so the signed size doesn't matter.
 

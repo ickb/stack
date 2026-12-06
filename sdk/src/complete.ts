@@ -23,7 +23,7 @@ export interface CompletedTransaction {
    * The fee completion priced, `tx.estimateFee(feeRate)`, which CCC's fee completion meets
    * exactly: the limit `commitTransaction` checks the verified fee against.
    */
-  plannedFee: bigint;
+  networkFee: bigint;
 }
 
 /**
@@ -93,7 +93,7 @@ export async function completeTransaction(
   if (exceedsDaoOutputLimit(tx)) {
     return { ok: false, reason: "dao-output-limit" };
   }
-  return { ok: true, tx, plannedFee: tx.estimateFee(feeRate) };
+  return { ok: true, tx, networkFee: tx.estimateFee(feeRate) };
 }
 
 /** iCKB: the inputs, every offered iCKB cell among them, must cover the outputs; then change. */

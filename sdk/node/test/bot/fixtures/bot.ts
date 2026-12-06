@@ -53,7 +53,7 @@ export const hash = byte32FromByte;
 /** Plain change the default test completion returns: comfortably above the reserve. */
 export const FUNDED_CHANGE = ccc.fixedPointFrom(2000);
 /** The fee every test completion reports as planned. */
-export const PLANNED_FEE = 1000n;
+export const NETWORK_FEE = 1000n;
 /** An iCKB balance inside the band: above the refill line, below the withdrawal line. */
 export const BAND_ICKB_BALANCE = ccc.fixedPointFrom(50_000);
 export const NO_DEPOSITS: DepositCell[] = [];
@@ -246,7 +246,7 @@ export function botRuntime(overrides: BotRuntimeOptions = {}): Runtime {
         await Promise.resolve();
         const completed = ccc.Transaction.from(tx).clone();
         completed.addOutput({ capacity: FUNDED_CHANGE, lock: primaryLock }, "0x");
-        return { ok: true, tx: completed, plannedFee: PLANNED_FEE };
+        return { ok: true, tx: completed, networkFee: NETWORK_FEE };
       }),
     commitTransaction:
       overrides.commitTransaction ??

@@ -80,7 +80,7 @@ const STEP_MS = 10_000;
 // The first broadcast takes this long before `sent`, so the budget counts from the send.
 const SEND_MS = 15_000;
 const SENT: CommitStep = { ok: true, status: "sent", txHash: TX_HASH };
-const PLANNED_FEE = 1000n;
+const NETWORK_FEE = 1000n;
 const fundedAccount = accountState({ capacityCells: [plainCell(FUNDED_CKB, "b1")] });
 const orderDraw: Override = {
   kind: "order",
@@ -153,7 +153,7 @@ function completing(change: bigint): void {
     const tx = ccc.Transaction.from(txLike).clone();
     tx.addInput(plainCell(FUNDED_CKB, "b1"));
     tx.addOutput({ capacity: change, lock: PRIMARY_LOCK });
-    return { ok: true, tx, plannedFee: PLANNED_FEE };
+    return { ok: true, tx, networkFee: NETWORK_FEE };
   });
 }
 
@@ -189,7 +189,7 @@ describe("runStimulusTurn", () => {
         {
           ok: true as const,
           tx: ccc.Transaction.default(),
-          plannedFee: PLANNED_FEE,
+          networkFee: NETWORK_FEE,
           estimatedMaturity: 0n,
           conversionKind: "collect-only" as const,
           cellSpace: 0n,
@@ -288,11 +288,11 @@ describe("runStimulusTurn", () => {
       draw: { kind: "order", direction: "ckb-to-ickb", amount: "500000000", fee: "1" },
       action: { order: { outputs: [0, 1] } },
       transactionShape: { inputs: 3, outputs: 3 },
-      txFee: { fee: ccc.fixedPointToString(PLANNED_FEE) },
+      txFee: { fee: ccc.fixedPointToString(NETWORK_FEE) },
       txHash: TX_HASH,
     });
     // The send refuses a fee above the one completion planned, the one journaled.
-    expect(commitMock.mock.calls[0]?.[1].plannedFee).toBe(PLANNED_FEE);
+    expect(commitMock.mock.calls[0]?.[1].networkFee).toBe(NETWORK_FEE);
     // An order requests no withdrawal; the send still finds the key, or it would throw.
     expect(broadcastBeforeOf(commitMock.mock.calls[0]?.[1] ?? {})).toBeUndefined();
     expect(log).not.toHaveProperty("skip");
@@ -360,7 +360,7 @@ describe("runStimulusTurn", () => {
       return {
         ok: true,
         tx,
-        plannedFee: PLANNED_FEE,
+        networkFee: NETWORK_FEE,
         estimatedMaturity: 0n,
         conversionKind: "collect-only",
         cellSpace: 0n,

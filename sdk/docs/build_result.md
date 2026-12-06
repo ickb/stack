@@ -7,7 +7,7 @@ What `buildConversionTransaction` hands back, which lock owns its outputs, what 
 A built conversion carries:
 
 - `tx`: the completed transaction, funded from the cells of its state read. It never looks for more inputs while trying candidates.
-- `plannedFee`: the fee completion priced, the limit the [send](signing_and_broadcast.md) refuses to exceed.
+- `networkFee`: the fee completion priced, the limit the [send](signing_and_broadcast.md) refuses to exceed.
 - `estimatedMaturity`: when this conversion alone is collectable, in unix ms from the tip: its direct claims plus its order estimate, or the tip for a collection. What is already converting is dated by the positions.
 - `conversionKind`: `order`, `direct-plus-order`, or `collect-only` for a collection.
 - `cellSpace`: the CKB the cells this conversion creates for the wallet hold beyond the amount: its order's occupied part and its master, its receipt and its withdrawal owner cells ([cell space](projection.md#cell-space)). Collecting them returns it. Zero for a collection.

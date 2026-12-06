@@ -53,7 +53,7 @@ export function successfulPlan(overrides: Partial<SuccessfulPlan> = {}): Success
   return {
     ok: true,
     tx: txWithInput("aa"),
-    plannedFee: 1n,
+    networkFee: 1n,
     estimatedMaturity: 0n,
     conversionKind: "order",
     cellSpace: ORDER_CELLS,
@@ -74,7 +74,7 @@ export function activeTxInfo(
   return {
     ok: true,
     tx: txWithInput(txHashByte),
-    plannedFee: 1n,
+    networkFee: 1n,
     estimatedMaturity: 0n,
     conversionKind: "direct-plus-order",
     cellSpace: ORDER_CELLS,

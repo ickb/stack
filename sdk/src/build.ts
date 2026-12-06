@@ -165,12 +165,12 @@ async function buildConversion(
   if (!done.ok) {
     return buildFailure(done);
   }
-  const { candidate: plan, tx, plannedFee } = done;
+  const { candidate: plan, tx, networkFee } = done;
   return withInternal(
     {
       ok: true as const,
       tx,
-      plannedFee,
+      networkFee,
       estimatedMaturity: plan.estimatedMaturity,
       conversionKind:
         plan.depositCount > 0 || plan.selectedDeposits.length > 0

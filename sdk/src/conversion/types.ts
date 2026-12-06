@@ -24,8 +24,8 @@ export type ConversionTransactionResult =
       ok: true;
       /** Completed transaction, funded from the signer's committed cells. Callers own signing and send. */
       tx: ccc.Transaction;
-      /** The fee completion planned: the `plannedFee` to pass to `commitTransaction`. */
-      plannedFee: bigint;
+      /** The network fee completion priced, the most `commitTransaction` lets the signed transaction pay. */
+      networkFee: bigint;
       /**
        * When this conversion alone is collectable, in unix milliseconds: its direct claims
        * and its order's estimate; the read's time for a collection. Positions already

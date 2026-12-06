@@ -18,7 +18,7 @@ import {
   botSystem,
   hash,
   l1AccountState,
-  PLANNED_FEE,
+  NETWORK_FEE,
   readyDeposit,
   testMatch,
   testWithdrawal,
@@ -153,9 +153,9 @@ it("commits explicitly and journals the commit at the step that finds it", async
     elapsedMs: SEND_MS,
   });
   // The planned fee the send refuses to exceed is the one the built decision journaled.
-  expect(harness.commitTransaction.mock.calls[0]?.[0].plannedFee).toBe(PLANNED_FEE);
+  expect(harness.commitTransaction.mock.calls[0]?.[0].networkFee).toBe(NETWORK_FEE);
   expect(harness.events[1]).toMatchObject({
-    decision: { plannedFee: String(PLANNED_FEE) },
+    decision: { networkFee: String(NETWORK_FEE) },
   });
   expect(harness.events[3]).toMatchObject({
     txHash: harness.sentHash(),

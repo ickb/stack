@@ -13,7 +13,7 @@ import {
   botState,
   hash,
   marketOrder,
-  PLANNED_FEE,
+  NETWORK_FEE,
   testReceipt,
   testWithdrawal,
 } from "../fixtures/bot.ts";
@@ -230,7 +230,7 @@ describe("buildTransaction matching", () => {
           fee: partialOrderFee([buyer], 1n),
         },
         core: { kind: "none", attempts: 1 },
-        plannedFee: PLANNED_FEE,
+        networkFee: NETWORK_FEE,
       },
     });
     expect(typeof result.decision.match.seed).toBe("number");
