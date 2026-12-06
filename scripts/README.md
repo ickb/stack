@@ -10,7 +10,7 @@ Everything here runs from the root `package.json` scripts. Nothing here ships in
 
 Three more runs sit outside it:
 
-- **`pnpm fresh`:** the checks that depend on the date. It runs `pnpm audit`, checks for outdated dependencies and GitHub Actions, then fails when the pinned Node major has a newer security release ([`pins.ts`](tooling/pins.ts)). The dependency policy lives in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml).
+- **`pnpm fresh`:** the checks that depend on the date. It runs `pnpm audit`, then checks for outdated dependencies and GitHub Actions, the pnpm and Node pins included. The dependency policy lives in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml).
 - **`pnpm mutate:changed`:** mutation testing on the lines a pull request adds.
 - **`pnpm mutate`:** the full mutation run.
 
@@ -33,7 +33,6 @@ Full coverage only proves the code ran: a guard could still go without a test fa
 - `tooling/build/rewrite-dts-imports.ts`: rewrites the relative `.ts` specifiers `tsgo` leaves in the emitted SDK declarations. The SDK build runs it.
 - `tooling/dead-members.ts`: the dead-member check, run by `pnpm lint:knip`.
 - `tooling/mutate-changed.ts`: `pnpm mutate:changed`.
-- `tooling/pins.ts`: the Node release check of `pnpm fresh`.
 - `tooling/eslint-plugin-types.d.ts`: the declaration shim for the ESLint plugins that publish no types.
 - `test/`: tests run by the Node test runner (`node --test 'scripts/test/**/*.ts'`) after vitest in `pnpm lint:coverage`.
 - `test/build/native-source-smoke.ts`: proves the workspace runs from TypeScript source. No deprecated `punycode` loads. The bot and the generator fail fast without config.

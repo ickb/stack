@@ -54,6 +54,11 @@ catalog:
 # unadopted, and three days is what a pulled or regressed release needs to show (user
 # decision 2026-10-25, back from the seven days chosen on 2026-09-14).
 minimumReleaseAge: 4320
+# The pnpm and Node pins, packageManager and devEngines.runtime, stay as current as every
+# other dependency past this floor (user decision 2026-12-06): the pnpm pin had fallen
+# three releases behind unnoticed, missing a security fix, and Node had moved only for
+# security releases. pnpm outdated, which pnpm fresh runs, reports both since pnpm 12.17
+# and applies this age to them, so no script of our own audits either.
 minimumReleaseAgeStrict: true
 # A package whose registry metadata has no publish time fails resolution instead of
 # skipping the age check, which pnpm has done by default since 11.

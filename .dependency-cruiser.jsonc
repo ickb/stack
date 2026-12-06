@@ -9,7 +9,6 @@
           "\\.d\\.(c|m)?ts$",
           "^scripts/tooling/build/rewrite-dts-imports[.](?:mts|ts)$",
           "^scripts/tooling/dead-members[.]ts$",
-          "^scripts/tooling/pins[.]ts$",
           "^scripts/test/.+[.](?:mts|ts)$",
           "^sdk/node/test/.+[.]ts$",
           // The README examples import the SDK by its package name, as readers do.
