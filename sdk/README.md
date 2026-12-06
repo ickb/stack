@@ -163,8 +163,8 @@ export async function positionsAndHistory(signer: ccc.Signer): Promise<void> {
   }
 
   // Newest first, across every address of the wallet; a break stops the reads.
-  for await (const { timestamp, direction, amount } of ickb.readHistory(signer)) {
-    console.log(new Date(Number(timestamp)), direction, ccc.fixedPointToString(amount));
+  for await (const { createdAt, direction, amount } of ickb.readHistory(signer)) {
+    console.log(createdAt, direction, ccc.fixedPointToString(amount));
   }
 }
 ```

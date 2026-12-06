@@ -173,7 +173,7 @@ describe("readHistory", () => {
     await expect(all(signer)).resolves.toEqual([
       {
         txHash: tx.hash(),
-        timestamp: 5000n,
+        createdAt: new Date(5000),
         direction: "ckb-to-ickb",
         // Two deposits of 1,000 CKB free and 82 occupied, then the order's 300.
         amount: ccc.fixedPointFrom(2 * 1082 + 300),
@@ -196,7 +196,7 @@ describe("readHistory", () => {
     await expect(all(signer)).resolves.toEqual([
       {
         txHash: tx.hash(),
-        timestamp: 5000n,
+        createdAt: new Date(5000),
         direction: "ickb-to-ckb",
         amount: ICKB_DEPOSIT_CAP + 9n + DEPOSIT_AMOUNT + ORDER_ICKB,
       },

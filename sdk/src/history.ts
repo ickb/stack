@@ -12,8 +12,8 @@ import { cacheFirstTransaction, verifiedClient } from "./utils/verified_client.t
 /** One conversion of the account: one transaction, newest first. */
 export interface HistoryEntry {
   txHash: ccc.Hex;
-  /** The block's timestamp, in unix milliseconds. */
-  timestamp: bigint;
+  /** When the conversion was requested: its block's time. */
+  createdAt: Date;
   direction: ConversionDirection;
   /** What the account put in, in the source unit: CKB in shannons, or iCKB. */
   amount: bigint;
@@ -61,7 +61,7 @@ export async function* readHistory(signer: ccc.Signer): AsyncGenerator<HistoryEn
     if (direction !== undefined && others.length === 0) {
       yield {
         txHash,
-        timestamp: header.timestamp,
+        createdAt: new Date(Number(header.timestamp)),
         direction,
         amount: await amountOf(client, parts),
       };
