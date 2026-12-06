@@ -49,6 +49,7 @@ The failure values left:
 
 - `insufficient-ckb`;
 - `insufficient-ickb`;
+- `exceeds-one-transaction`: an iCKB amount within the balance but past `ickbConvertible`, the iCKB one transaction is offered ([limits of one transaction](transaction_limits.md)).
 - `amount-too-small` with its `minimum`;
 - `insufficient-capacity` from completion, with the CCC capacity error as its `cause`.
 - `inputs-pending`: an input of the completed transaction is marked unusable in the client cache of the signer, spent by a send not yet committed ([the client cache](signing_and_broadcast.md#the-client-cache)).

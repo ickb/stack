@@ -73,11 +73,16 @@ export type ConversionTransactionResult =
     }
   | {
       ok: false;
-      /**
-       * The amount exceeds the balance, or, for `insufficient-ickb`, completion found the
-       * given iCKB cells short of what the outputs need.
-       */
+      /** The amount exceeds the balance. */
       reason: "insufficient-ckb" | "insufficient-ickb";
+    }
+  | {
+      ok: false;
+      /**
+       * An iCKB-to-CKB amount within the balance but past `ickbConvertible`, the iCKB one
+       * transaction is offered. Each transaction compacts its share, so later ones take more.
+       */
+      reason: "exceeds-one-transaction";
     }
   | {
       ok: false;

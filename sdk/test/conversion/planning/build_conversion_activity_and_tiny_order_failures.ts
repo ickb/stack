@@ -60,6 +60,25 @@ describe("buildConversionTransaction", () => {
         2n,
       ),
     ).resolves.toMatchObject({ ok: false, reason: "insufficient-ickb" });
+    // Within the balance but past what one transaction is offered: iCKB only, since every
+    // iCKB-to-CKB plan spends the whole amount in iCKB.
+    const pastShare = state({
+      ckbAvailable: 5n,
+      ckbConvertible: 1n,
+      ickbAvailable: 5n,
+      ickbConvertible: 1n,
+    });
+    await expect(
+      buildConversionTransaction(stubSigner, pastShare, ICKB_TO_CKB, 2n),
+    ).resolves.toEqual({ ok: false, reason: "exceeds-one-transaction" });
+    for (const [direction, amount] of [
+      [ICKB_TO_CKB, 1n],
+      [CKB_TO_ICKB, 2n],
+    ] as const) {
+      await expect(
+        buildConversionTransaction(stubSigner, pastShare, direction, amount),
+      ).resolves.not.toMatchObject({ reason: "exceeds-one-transaction" });
+    }
   });
 
   it("refuses a direction that is neither of the two, at any amount", async () => {

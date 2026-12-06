@@ -45,7 +45,9 @@ export type TestState = State & StateInternals;
 /**
  * A state of an empty account at `baseTip`, one to one, with every field the test names
  * replaced: totals and `hasCollectable` are not derived from the positions, so a test sets
- * the ones it reads. It carries itself as its internals, so the build reads the same fields.
+ * the ones it reads, except that the iCKB Max follows the available iCKB unless set, so a
+ * test of one transaction's share sets it. It carries itself as its internals, so the
+ * build reads the same fields.
  */
 export function state(overrides: Partial<TestState> = {}): TestState {
   const exchangeRatio = overrides.exchangeRatio ?? ratio;
@@ -78,7 +80,7 @@ export function state(overrides: Partial<TestState> = {}): TestState {
     ckbAvailable: 0n,
     ickbAvailable: 0n,
     ckbConvertible: 0n,
-    ickbConvertible: 0n,
+    ickbConvertible: overrides.ickbAvailable ?? 0n,
     positions: [],
     ...overrides,
   };

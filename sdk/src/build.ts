@@ -39,7 +39,8 @@ type CollectSteps = Pick<
  * wins, so a wallet short of CKB degrades to fewer direct actions plus a larger standing
  * order rather than failing. Failure results are
  * expected planning outcomes; when no plan can be funded the last shortfall is the result,
- * `insufficient-capacity` or `insufficient-ickb`. A completed transaction with an input
+ * `insufficient-capacity`. An iCKB amount past what one transaction is offered is
+ * `exceeds-one-transaction`, before any plan. A completed transaction with an input
  * the signer's client cache marks unusable, spent by a send still pending, is
  * `inputs-pending`: build again once it settles (sdk/docs/signing_and_broadcast.md).
  * Misuse throws: a state `readState` of this SDK did not return ("state missing"), a
@@ -72,6 +73,12 @@ export async function buildConversionTransaction(
   }
   if (!ckbToIckb && amount > internals.ickbAvailable) {
     return { ok: false, reason: "insufficient-ickb" };
+  }
+  // Every iCKB-to-CKB plan spends the whole amount in iCKB, so none completes past what one
+  // transaction is offered. The CKB side's Max also sets aside cells and a fee, so its gap
+  // stays completion's insufficient-capacity.
+  if (!ckbToIckb && amount > internals.ickbConvertible) {
+    return { ok: false, reason: "exceeds-one-transaction" };
   }
   const result =
     amount === 0n

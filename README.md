@@ -83,6 +83,8 @@ function failureMessage(failure: Failure): string {
       return "more CKB than you have";
     case "insufficient-ickb":
       return "more iCKB than you have";
+    case "exceeds-one-transaction":
+      return "more than one transaction can convert; convert less";
     case "insufficient-capacity":
       return "not enough spare CKB for the cells and the network fee";
     case "inputs-pending":

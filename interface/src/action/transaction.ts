@@ -4,11 +4,6 @@ import type { TxInfo, WalletConfig } from "../shared/utils.ts";
 
 export const noCollectionMessage = "Nothing to collect yet";
 export const noRequestMessage = "No conversion request available for this amount";
-// iCKB past Max but within the balance: only the share of one transaction binds there. On
-// the CKB side Max also sets aside the cells and the fee every transaction pays again, so
-// that gap isn't about the share and keeps its own message.
-const tooBigForOneMessage = "More than one transaction can convert";
-
 const conversionFailureMessages: Record<
   Exclude<
     Extract<ickb.ConversionTransactionResult, { ok: false }>["reason"],
@@ -18,6 +13,7 @@ const conversionFailureMessages: Record<
 > = {
   "insufficient-ckb": "More CKB than you have",
   "insufficient-ickb": "More iCKB than you have",
+  "exceeds-one-transaction": "More than one transaction can convert",
   // Completion fails past the SDK's pre-check when the change cells, an order's master cell
   // or the fee do not fit: the amount was within the balance, so the message names what ran
   // out. It never says to lower the amount: at the displayed minimum there is nothing to
@@ -53,15 +49,7 @@ export async function buildTransactionPreview(
       amount,
     );
     if (!result.ok) {
-      return txInfoWithError(
-        !isCkb2Udt &&
-          result.reason !== "amount-too-small" &&
-          result.reason !== "inputs-pending" &&
-          state.ickbConvertible < amount &&
-          amount <= state.ickbNative + state.ickbCollectable
-          ? tooBigForOneMessage
-          : conversionFailureMessage(result, isCkb2Udt),
-      );
+      return txInfoWithError(conversionFailureMessage(result, isCkb2Udt));
     }
 
     // The SDK returns the transaction completed and funded; only signing remains.

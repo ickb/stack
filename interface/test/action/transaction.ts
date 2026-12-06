@@ -95,9 +95,10 @@ describe("buildTransactionPreview", () => {
 
 describe("buildTransactionPreview failure messages", () => {
   it("maps SDK planner failures to interface copy", async () => {
-    const cases: Array<["insufficient-ckb" | "insufficient-ickb", string]> = [
+    const cases: Array<[Parameters<typeof failedPlan>[0], string]> = [
       ["insufficient-ckb", "More CKB than you have"],
       ["insufficient-ickb", "More iCKB than you have"],
+      ["exceeds-one-transaction", "More than one transaction can convert"],
     ];
 
     for (const [reason, message] of cases) {
@@ -218,77 +219,6 @@ describe("buildTransactionPreview thrown failures", () => {
         true,
         1n,
         config,
-      ),
-    ).resolves.toEqual({
-      ok: false,
-      error: "Not enough spare CKB for the cells and the network fee",
-    });
-  });
-
-  it("names an iCKB amount past Max but within the balance as too big for one transaction", async () => {
-    const config = walletConfigWith({
-      buildConversionTransaction: buildConversionTransactionMock(
-        failedPlan("insufficient-ickb"),
-      ),
-    });
-    // Ten iCKB held, four in the wallet and six to collect.
-    const held = state({ ickbNative: 4n, ickbCollectable: 6n, ickbConvertible: 5n });
-
-    for (const amount of [6n, 10n]) {
-      await expect(buildTransactionPreview(held, false, amount, config)).resolves.toEqual(
-        {
-          ok: false,
-          error: "More than one transaction can convert",
-        },
-      );
-    }
-    // At Max, or past the balance, the reason keeps its own message.
-    await expect(buildTransactionPreview(held, false, 5n, config)).resolves.toEqual({
-      ok: false,
-      error: "More iCKB than you have",
-    });
-    await expect(buildTransactionPreview(held, false, 11n, config)).resolves.toEqual({
-      ok: false,
-      error: "More iCKB than you have",
-    });
-    // So does a pending input, which no amount changes.
-    const pending = walletConfigWith({
-      buildConversionTransaction: buildConversionTransactionMock({
-        ok: false,
-        reason: "inputs-pending",
-      }),
-    });
-    await expect(buildTransactionPreview(held, false, 6n, pending)).resolves.toEqual({
-      ok: false,
-      error: "Another transaction is confirming",
-    });
-    // Too small stays too small, whatever Max is.
-    const tooSmall = walletConfigWith({
-      buildConversionTransaction: buildConversionTransactionMock({
-        ok: false,
-        reason: "amount-too-small",
-        minimum: 7n,
-      }),
-    });
-    await expect(buildTransactionPreview(held, false, 6n, tooSmall)).resolves.toEqual({
-      ok: false,
-      error: "Enter at least 0.00000007 iCKB",
-    });
-    // CKB past Max is the cells and the fee every transaction pays: its own message, even
-    // where the same amount would be past iCKB Max too.
-    const ckb = walletConfigWith({
-      buildConversionTransaction: buildConversionTransactionMock({
-        ok: false,
-        reason: "insufficient-capacity",
-        cause: new ccc.ErrorTransactionInsufficientCapacity(1n),
-      }),
-    });
-    await expect(
-      buildTransactionPreview(
-        state({ ...held, ckbNative: 10n, ckbConvertible: 5n }),
-        true,
-        6n,
-        ckb,
       ),
     ).resolves.toEqual({
       ok: false,
