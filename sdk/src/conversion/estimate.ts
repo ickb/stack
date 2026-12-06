@@ -43,11 +43,11 @@ export function estimateConversionOrder(
     return undefined;
   }
   const { convertedAmount, ckbFee, info } = quote;
-  const estimatedMaturity =
+  const readyAt =
     ckbFee >= estimateMaturityFeeThreshold(system)
       ? maturity({ info, amounts }, system, takenDeposits)
       : undefined;
-  return { convertedAmount, ckbFee, info, maturity: estimatedMaturity };
+  return { convertedAmount, ckbFee, info, maturity: readyAt };
 }
 
 /**
