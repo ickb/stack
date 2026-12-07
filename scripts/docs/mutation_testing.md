@@ -18,9 +18,7 @@ A full run takes far longer than the gate, so it runs outside `pnpm check`, when
 - It keeps the changed files the `mutate` globs of the config select, exclusions included, since a `--mutate` list replaces those globs. Each added hunk goes to Stryker as a line range.
 - With nothing left it exits 0 without starting Stryker. Otherwise it runs without `--incremental`.
 
-Run it locally before opening or updating a pull request. CI runs it on every pull request against the base tip, as a step of the required `build` job.
-
-A local rule alone was tried first: [pull request #67](https://github.com/ickb/stack/pull/67) was updated without the run, so its six survivors surfaced only before the merge. The cost of the run follows the diff: all of #67 took about 3 minutes on the CI runner (2026-11-01). A large pull request pays a slower required check, capped at 30 minutes.
+CI runs it on every pull request against the base tip, as a step of the required `build` job, besides the local run [the gate](../../AGENTS.md#the-gate) asks for. A local rule alone was tried first: [pull request #67](https://github.com/ickb/stack/pull/67) was updated without the run, so its six survivors surfaced only before the merge. The cost of the run follows the diff: all of #67 took about 3 minutes on the CI runner (2026-11-01). A large pull request pays a slower required check, capped at 30 minutes.
 
 The full `pnpm mutate` isn't a CI step (owner decision, 2026-11-11). Its cost doesn't follow the diff, so every push of every pull request would pay it. The accepted tradeoff: a merge can land without it, as #67 was once updated without the diff-scoped run.
 

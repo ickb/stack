@@ -18,7 +18,7 @@ When each one runs is a rule of the [working agreement](../AGENTS.md#the-gate).
 
 ## Lint rules
 
-The custom ESLint rules sit beside their reasons in [`eslint.config.mts`](../eslint.config.mts). Each has a test that it still matches what it bans. [`dependency-cruiser`](../.dependency-cruiser.jsonc) holds the import boundaries. A [dead-member check](tooling/dead-members.ts) finds the class members knip can't see. The [lint rules](docs/lint_rules.md) page has the details.
+The custom ESLint rules sit beside their reasons in [`eslint.config.mts`](../eslint.config.mts). [`dependency-cruiser`](../.dependency-cruiser.jsonc) holds the import boundaries. A [dead-member check](tooling/dead-members.ts) finds the class members knip can't see.
 
 ## Coverage
 
@@ -26,7 +26,7 @@ The SDK and the Node actors need 100% coverage. The test kit and the interface h
 
 ## Mutation testing
 
-Full coverage only proves the code ran: a guard could still go without a test failing. Mutation testing makes one small edit to the code at a time, then reports every edit no test notices. `pnpm mutate:changed` fails on any such mutant within the added lines. The [mutation testing](docs/mutation_testing.md) page covers both runs, their gaps and how to mark an equivalent mutant.
+The [mutation testing](docs/mutation_testing.md) page covers both runs, their gaps and how to mark an equivalent mutant.
 
 ## Layout
 
