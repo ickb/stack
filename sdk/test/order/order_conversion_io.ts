@@ -7,18 +7,18 @@ describe("order conversion and I/O", () => {
     const unrepresentable = { ok: false, reason: "unrepresentable" };
 
     expect(() => {
-      quoteOrder({ ckbScale: 1n, udtScale: 1n }, "ckb-to-ickb", -1n, options);
+      quoteOrder({ ckbScale: 1n, udtScale: 1n }, true, -1n, options);
     }).toThrow("Order conversion amounts cannot be negative");
     // One misuse type with the build's own negative amount.
     expect(() => {
       quoteConversion({ ckbScale: 1n, udtScale: 1n }, "ckb-to-ickb", -1n);
     }).toThrow(RangeError);
-    expect(
-      quoteOrder({ ckbScale: 1n, udtScale: 1n }, "ckb-to-ickb", 0n, options),
-    ).toEqual(unrepresentable);
-    expect(
-      quoteOrder({ ckbScale: 1n << 80n, udtScale: 1n }, "ckb-to-ickb", 1n, options),
-    ).toEqual(unrepresentable);
+    expect(quoteOrder({ ckbScale: 1n, udtScale: 1n }, true, 0n, options)).toEqual(
+      unrepresentable,
+    );
+    expect(quoteOrder({ ckbScale: 1n << 80n, udtScale: 1n }, true, 1n, options)).toEqual(
+      unrepresentable,
+    );
     expect(quoteConversion({ ckbScale: 1n, udtScale: 1n }, "ckb-to-ickb", 0n)).toEqual(
       unrepresentable,
     );

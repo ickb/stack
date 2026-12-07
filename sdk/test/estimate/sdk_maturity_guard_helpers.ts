@@ -1,6 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
 import { describe, expect, it } from "vitest";
-import { estimateConversionOrder } from "../../src/conversion/estimate.ts";
 import { maturity } from "../../src/conversion/maturity.ts";
 import { ringSegmentIndex } from "../../src/conversion/withdrawal_ring.ts";
 import { WALLET_LOCK_UP } from "../../src/dao.ts";
@@ -47,18 +46,6 @@ describe("sdk maturity and withdrawal guard helpers", () => {
         highFeeSystem,
       ),
     ).toBe(600100n);
-    expect(
-      estimateConversionOrder(true, { ckbValue: 0n, udtValue: 0n }, highFeeSystem, {
-        fee: 0n,
-        feeBase: 100000n,
-      }),
-    ).toBeUndefined();
-    expect(() =>
-      estimateConversionOrder(true, { ckbValue: -1n, udtValue: 0n }, highFeeSystem, {
-        fee: 0n,
-        feeBase: 100000n,
-      }),
-    ).toThrow("Order conversion amounts cannot be negative");
   });
 
   it("rejects invalid ring target epochs", () => {

@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   estimateIckbToCkbOrder,
   minimumOrderAmount,
+  orderFeeThreshold,
 } from "../../src/conversion/estimate.ts";
 import { Ratio } from "../../src/order/ratio.ts";
 import { state } from "../transaction/base/support/sdk_core_support.ts";
-import { ESTIMATE_SUITE, estimate } from "./support/estimate_support.ts";
+import { ESTIMATE_SUITE, quote } from "./support/estimate_support.ts";
 
 describe(`${ESTIMATE_SUITE} minimum order amount`, () => {
   const ratios = [
@@ -18,12 +19,11 @@ describe(`${ESTIMATE_SUITE} minimum order amount`, () => {
       for (const exchangeRatio of ratios) {
         const sampled = state({ feeRate, exchangeRatio });
         const minimum = minimumOrderAmount(true, sampled);
-        const accepted = estimate(true, { ckbValue: minimum, udtValue: 0n }, sampled);
+        const feeOf = (ckbValue: bigint): bigint =>
+          quote(true, { ckbValue, udtValue: 0n }, sampled).ckbFee;
 
-        expect(typeof accepted.maturity).toBe("bigint");
-        expect(
-          estimate(true, { ckbValue: minimum / 2n, udtValue: 0n }, sampled).maturity,
-        ).toBeUndefined();
+        expect(feeOf(minimum)).toBeGreaterThanOrEqual(orderFeeThreshold(sampled));
+        expect(feeOf(minimum / 2n)).toBeLessThan(orderFeeThreshold(sampled));
         // Ten mining fees at 0.001%: about a million times the fee rate.
         expect(minimum).toBeGreaterThan(feeRate * 100_000n);
         expect(minimum).toBeLessThan(feeRate * 100_000n + 20_000n);

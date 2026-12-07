@@ -1,10 +1,12 @@
 import { ccc } from "@ckb-ccc/core";
 import { DAO_OUTPUT_LIMIT } from "../dao.ts";
 import { readyDeposits, type DepositCell } from "../logic.ts";
+import { quoteOrder } from "../order/conversion.ts";
 import type { ValueComponents } from "../utils/utils.ts";
 import {
-  estimateConversionOrder,
+  datedEstimate,
   estimateIckbToCkbOrder,
+  orderFeeThreshold,
   type ConversionOrderEstimate,
 } from "./estimate.ts";
 import { sumUdt } from "./projection.ts";
@@ -100,7 +102,7 @@ export function ickbToCkbConversionPlans(
 
 /**
  * A plan of `depositCount` deposits and an order for the remainder, or none when the
- * remainder is zero or unrepresentable.
+ * remainder is zero, unrepresentable or pays less than the order fee threshold.
  *
  * @remarks Every user conversion mints an order: its CKB goes to the bot, which is
  * usually short of it, and a conversion of deposits alone would leave the bot nothing to
@@ -116,10 +118,11 @@ function ckbToIckbConversionPlan(
     ckbValue: amount - state.depositCapacity * BigInt(depositCount),
     udtValue: 0n,
   };
-  const estimate = estimateConversionOrder(true, amounts, state);
-  if (estimate?.maturity === undefined) {
+  const quote = quoteOrder(state.exchangeRatio, true, amounts.ckbValue);
+  if (!quote.ok || quote.ckbFee < orderFeeThreshold(state)) {
     return undefined;
   }
+  const estimate = datedEstimate(quote, amounts, state);
   return {
     depositCount,
     selectedDeposits: [],

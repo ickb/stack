@@ -28,7 +28,7 @@ describe("sdk package barrel", () => {
       "findOrders",
       "completeFirstFundable",
       "quoteOrder",
-      "estimateConversionOrder",
+      "estimateIckbToCkbOrder",
       "buildBaseTransaction",
       "readyAt",
       "Ratio",

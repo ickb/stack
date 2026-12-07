@@ -17,7 +17,7 @@ describe("estimate dust fee search", () => {
     const { estimateIckbToCkbOrder } = await import("../../src/conversion/estimate.ts");
 
     expect(
-      estimateIckbToCkbOrder({ ckbValue: 0n, udtValue: 10n }, state({ feeRate: 0n }), []),
+      estimateIckbToCkbOrder({ ckbValue: 0n, udtValue: 10n }, state({ feeRate: 1n }), []),
     ).toMatchObject({
       maturity: 600000n,
     });
@@ -46,18 +46,14 @@ function mockUnrepresentableQuote(blocked: { fee: bigint; feeBase: bigint }): vo
       ...actual,
       quoteOrder: (
         _exchangeRatio: unknown,
-        direction: string,
+        isCkb2Udt: boolean,
         _amount: unknown,
         {
           fee = DEFAULT_ORDER_FEE,
           feeBase = DEFAULT_ORDER_FEE_BASE,
         }: { fee?: bigint; feeBase?: bigint } = {},
       ): ReturnType<typeof actual.quoteOrder> => {
-        if (
-          direction === "ickb-to-ckb" &&
-          fee === blocked.fee &&
-          feeBase === blocked.feeBase
-        ) {
+        if (!isCkb2Udt && fee === blocked.fee && feeBase === blocked.feeBase) {
           return { ok: false, reason: "unrepresentable" };
         }
         return {

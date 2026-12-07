@@ -5,7 +5,7 @@ import { quoteOrder } from "../../src/order/conversion.ts";
 import { CKB_MIN_MATCH_LOG_DEFAULT } from "../../src/order/info.ts";
 import { Ratio } from "../../src/order/ratio.ts";
 import { headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
-import { ESTIMATE_SUITE, estimate, sittingSeller } from "./support/estimate_support.ts";
+import { ESTIMATE_SUITE, quote, sittingSeller } from "./support/estimate_support.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -21,13 +21,13 @@ describe(ESTIMATE_SUITE, () => {
     const amounts = { ckbValue: 0n, udtValue: 1000000n };
 
     expect(
-      quoteOrder(exchangeRatio, "ickb-to-ckb", amounts.udtValue, {
+      quoteOrder(exchangeRatio, false, amounts.udtValue, {
         fee: 1n,
         feeBase: 100000n,
       }),
     ).toMatchObject({ ok: true, convertedAmount: 999990n });
 
-    const result = estimate(
+    const result = quote(
       false,
       amounts,
       state({
@@ -44,12 +44,12 @@ describe(ESTIMATE_SUITE, () => {
   it("prices an order whose default fee clears the threshold at that fee, not the dust one", () => {
     const amounts = { ckbValue: 0n, udtValue: 10n ** 12n };
     const system = state();
-    const quote = quoteOrder(system.exchangeRatio, "ickb-to-ckb", amounts.udtValue);
+    const base = quote(false, amounts, system);
 
-    expect(quote.ok).toBe(true);
-    expect(estimateIckbToCkbOrder(amounts, system, [])).toMatchObject(
-      quote.ok ? { ckbFee: quote.ckbFee, convertedAmount: quote.convertedAmount } : {},
-    );
+    expect(estimateIckbToCkbOrder(amounts, system, [])).toMatchObject({
+      ckbFee: base.ckbFee,
+      info: base.info,
+    });
   });
 
   it("dates a sell order even with a sitting seller and no pool", () => {

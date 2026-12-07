@@ -51,7 +51,7 @@ export function quoteConversion(
   direction: ConversionDirection,
   amount: ccc.FixedPoint,
 ): QuoteConversionResult {
-  const quote = quoteOrder(exchangeRatio, direction, amount);
+  const quote = quoteOrder(exchangeRatio, isCkbToIckb(direction), amount);
   if (!quote.ok) {
     return quote;
   }
@@ -59,7 +59,8 @@ export function quoteConversion(
 }
 
 /**
- * Quotes a new order for `amount` of the input side (CKB or iCKB, in shannons): the
+ * Quotes a new order for `amount` of the input side (CKB when `isCkb2Udt`, else iCKB, in
+ * shannons): the
  * output-side amount, the CKB fee, and the order info. Fee and fee base default to the SDK's.
  *
  * @remarks
@@ -71,7 +72,7 @@ export function quoteConversion(
  */
 export function quoteOrder(
   exchangeRatio: ExchangeRatio,
-  direction: ConversionDirection,
+  isCkb2Udt: boolean,
   amount: ccc.FixedPoint,
   {
     fee = DEFAULT_ORDER_FEE,
@@ -80,7 +81,6 @@ export function quoteOrder(
 ):
   | { ok: true; convertedAmount: ccc.FixedPoint; ckbFee: ccc.FixedPoint; info: Info }
   | { ok: false; reason: "unrepresentable" } {
-  const isCkb2Udt = isCkbToIckb(direction);
   const base = Ratio.from(exchangeRatio);
   const { aScale, bScale } = feeAdjustedScales(base, isCkb2Udt, fee, feeBase);
   // The quote is the input times a positive ratio, rounded up, so its sign is the input's.

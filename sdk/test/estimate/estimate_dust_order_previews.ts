@@ -2,20 +2,15 @@ import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ICKB_UDT, ORDER } from "../../src/constants.ts";
-import {
-  estimateConversionOrder,
-  estimateIckbToCkbOrder,
-} from "../../src/conversion/estimate.ts";
-import { DEFAULT_ORDER_FEE_BASE } from "../../src/order/conversion.ts";
+import { estimateIckbToCkbOrder } from "../../src/conversion/estimate.ts";
 import { partialOrderFee } from "../../src/order/fee.ts";
 import type { Info } from "../../src/order/info.ts";
 import { OrderMatcher } from "../../src/order/matcher.ts";
 import { OrderData } from "../../src/order/order_data.ts";
 import { Ratio } from "../../src/order/ratio.ts";
 import { resolveOrderGroupFixture } from "../conversion/planning/support/sdk_order_support.ts";
-import { projectionReadyDeposit } from "../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
 import { hash, headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
-import { ESTIMATE_SUITE, estimate } from "./support/estimate_support.ts";
+import { ESTIMATE_SUITE, quote } from "./support/estimate_support.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -89,19 +84,6 @@ describe(ESTIMATE_SUITE, () => {
     expect(result).toBeUndefined();
   });
 
-  it("returns no estimate for an unrepresentable direct quote", () => {
-    expect(
-      estimateConversionOrder(
-        true,
-        { ckbValue: 1n << 80n, udtValue: 0n },
-        state({
-          exchangeRatio: Ratio.from({ ckbScale: 1n, udtScale: 1n << 80n }),
-        }),
-        { fee: 0n, feeBase: DEFAULT_ORDER_FEE_BASE },
-      ),
-    ).toBeUndefined();
-  });
-
   it("returns no iCKB-to-CKB estimate when default and dust quotes are unrepresentable", () => {
     const result = estimateIckbToCkbOrder(
       { ckbValue: 0n, udtValue: 1n },
@@ -125,35 +107,6 @@ describe(ESTIMATE_SUITE, () => {
 });
 
 describe(`${ESTIMATE_SUITE} dust fallback`, () => {
-  it("uses a dust estimate when the default iCKB-to-CKB quote is unrepresentable", () => {
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 1n },
-      state({
-        exchangeRatio: Ratio.from({ ckbScale: 1n << 80n, udtScale: 1n }),
-        feeRate: 0n,
-        // At this ratio the bot's deposit is worth no CKB: one pool deposit supplies the one.
-        poolDeposits: [projectionReadyDeposit(1n, 0n, { ckbValue: 1n })],
-      }),
-      [],
-    );
-
-    expect(result).toMatchObject({
-      maturity: 600000n,
-    });
-  });
-
-  it("keeps a base estimate without fee search when fee thresholds are disabled", () => {
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 1n },
-      state({ feeRate: 0n }),
-      [],
-    );
-
-    expect(result).toMatchObject({
-      maturity: 600000n,
-    });
-  });
-
   it("returns no iCKB-to-CKB estimate when the base quote converts to zero", () => {
     const result = estimateIckbToCkbOrder(
       { ckbValue: 0n, udtValue: 1n },
@@ -199,10 +152,10 @@ describe(`${ESTIMATE_SUITE} dust fallback`, () => {
 
 describe(`${ESTIMATE_SUITE} dust order validity`, () => {
   it("keeps one-sat iCKB-to-CKB dust state-valid but not bot-actionable", async () => {
-    const quote = estimate(false, { ckbValue: 0n, udtValue: 1n }, state(), {
+    const dust = quote(false, { ckbValue: 0n, udtValue: 1n }, state(), {
       fee: 0n,
     });
-    const order = await orderFromEstimate(quote.info, {
+    const order = await orderFromEstimate(dust.info, {
       ckbValue: 0n,
       udtValue: 1n,
     });
@@ -249,7 +202,6 @@ describe(`${ESTIMATE_SUITE} dust order validity`, () => {
     }
     expect(result.maturity).toBe(601234n);
     expect(result.ckbFee).toBeGreaterThanOrEqual(332220n);
-    expect(result.convertedAmount).toBeGreaterThan(0n);
     expect(result.info.udtToCkb.ckbScale).toBeLessThanOrEqual(maxUint64);
     expect(result.info.udtToCkb.udtScale).toBeLessThanOrEqual(maxUint64);
   });

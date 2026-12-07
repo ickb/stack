@@ -131,11 +131,11 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
   if (draw.kind === "conversion") {
     return buildConversion(runtime, state, draw.direction, draw.amount);
   }
-  const amounts =
-    draw.direction === "ckb-to-ickb"
-      ? { ckbValue: draw.amount, udtValue: 0n }
-      : { ckbValue: 0n, udtValue: draw.amount };
-  const quote = quoteOrder(state.exchangeRatio, draw.direction, draw.amount, {
+  const isCkb2Udt = draw.direction === "ckb-to-ickb";
+  const amounts = isCkb2Udt
+    ? { ckbValue: draw.amount, udtValue: 0n }
+    : { ckbValue: 0n, udtValue: draw.amount };
+  const quote = quoteOrder(state.exchangeRatio, isCkb2Udt, draw.amount, {
     fee: draw.fee,
   });
   if (!quote.ok) {
