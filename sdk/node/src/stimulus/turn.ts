@@ -10,7 +10,7 @@ import { followCommit } from "../shared/chain.ts";
 import { transactionShape } from "../shared/format.ts";
 import { logExecution } from "../shared/logging.ts";
 import { CKB_RESERVE } from "../shared/reserve.ts";
-import type { RpcEndpointIdentity } from "../shared/runtime_config.ts";
+import type { ActorIdentity } from "../shared/runtime_config.ts";
 import { type Draw, drawTurn, type Override } from "./draw.ts";
 import {
   MAX_LIVE_ORDERS,
@@ -18,14 +18,6 @@ import {
   type Runtime,
   type StimulusState,
 } from "./state.ts";
-
-/** Public identity of the stimulus process: who acted, on which chain, through which endpoint. */
-export interface StimulusIdentity {
-  chain: "testnet";
-  address: string;
-  primaryLock: { codeHash: ccc.Hex; hashType: ccc.HashType; args: ccc.Hex };
-  rpcEndpoints: RpcEndpointIdentity[];
-}
 
 /** Every way a turn ends; `committed` is the only one that proves stimulus reached the chain. */
 type Outcome = "committed" | "unresolved" | "rejected" | "skipped" | "failed";
@@ -48,7 +40,8 @@ type Action =
 export interface StimulusLog {
   type?: "stimulus.turn";
   timestamp?: string;
-  identity?: StimulusIdentity;
+  // The chain rides in the identity: the generator's line has no envelope that names it.
+  identity?: ActorIdentity & { chain: "testnet" };
   balance?: {
     CKB: { liquid: string; budget: string; reserve: string };
     ICKB: { budget: string };
@@ -79,7 +72,7 @@ export async function runStimulusTurn({
   random,
 }: {
   runtime: Runtime;
-  identity: StimulusIdentity;
+  identity: NonNullable<StimulusLog["identity"]>;
   override: Override;
   random: () => number;
 }): Promise<void> {

@@ -1,3 +1,4 @@
+import type { ccc } from "@ckb-ccc/core";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { SupportedChain } from "../../../src/constants.ts";
@@ -14,6 +15,13 @@ export interface RpcEndpointIdentity {
   protocol: "http:" | "https:" | "ws:" | "wss:";
   hostname: string;
   port: string;
+}
+
+/** Public identity of an actor process, as its journal shows it: who acts, through which endpoints. */
+export interface ActorIdentity {
+  address: string;
+  primaryLock: { codeHash: ccc.Hex; hashType: ccc.HashType; args: ccc.Hex };
+  rpcEndpoints: RpcEndpointIdentity[];
 }
 
 /** Runtime configuration read from one prefix of environment variables. */

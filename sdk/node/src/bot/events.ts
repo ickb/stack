@@ -1,19 +1,12 @@
 import type { ccc } from "@ckb-ccc/core";
 import type { SupportedChain } from "../../../src/constants.ts";
 import { writeJsonLine } from "../shared/logging.ts";
-import type { RpcEndpointIdentity } from "../shared/runtime_config.ts";
+import type { ActorIdentity } from "../shared/runtime_config.ts";
 import type {
   BotDecision,
   BotStateSummary,
   BuildTransactionSkipReason,
 } from "./types.ts";
-
-/** Public identity of one bot process, emitted once its chain preflight passes. */
-interface BotIdentity {
-  address: string;
-  primaryLock: { codeHash: ccc.Hex; hashType: ccc.HashType; args: ccc.Hex };
-  rpcEndpoints: RpcEndpointIdentity[];
-}
 
 /**
  * The nine bot events, each carrying what is new at its step; one turn emits at most six. A turn emits `bot.turn.started`,
@@ -25,7 +18,8 @@ interface BotIdentity {
  */
 export type BotEvent =
   | { type: "bot.turn.started" }
-  | { type: "bot.chain.preflight"; identity: BotIdentity }
+  // Emitted once the chain preflight passes; the envelope names the chain.
+  | { type: "bot.chain.preflight"; identity: ActorIdentity }
   | ({ type: "bot.state.read" } & BotStateSummary)
   | {
       type: "bot.decision.skipped";

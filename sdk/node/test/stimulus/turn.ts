@@ -19,11 +19,7 @@ import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { CKB_RESERVE } from "../../src/shared/reserve.ts";
 import type { Override } from "../../src/stimulus/draw.ts";
 import { MAX_LIVE_ORDERS, type Runtime } from "../../src/stimulus/state.ts";
-import {
-  runStimulusTurn,
-  type StimulusIdentity,
-  type StimulusLog,
-} from "../../src/stimulus/turn.ts";
+import { runStimulusTurn, type StimulusLog } from "../../src/stimulus/turn.ts";
 import {
   accountState,
   CKB,
@@ -67,7 +63,7 @@ const SHORTFALL = {
 } as const;
 const TX_HASH = byte32FromByte("46");
 const DEADLINE = { epoch: ccc.Epoch.from([5n, 0n, 1n]), tipMaxAgeMs: 1_800_000 };
-const identity: StimulusIdentity = {
+const identity: Parameters<typeof runStimulusTurn>[0]["identity"] = {
   chain: "testnet",
   address: "ckt1stimulus",
   primaryLock: { codeHash: PRIMARY_LOCK.codeHash, hashType: "type", args: "0x" },
