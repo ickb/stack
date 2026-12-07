@@ -25,8 +25,10 @@ import type {
 } from "./types.ts";
 
 // Each input kind's share of one transaction's 2,048 inputs, the largest first; an account
-// with more waits for later transactions. Why each share:
-// sdk/docs/transaction_limits.md#shares-of-the-inputs; input_shares.ts checks the sum.
+// with more waits for later transactions. Collected orders take two inputs each (order and
+// master), ready withdrawals two (request and owner), and a plan keeps 90: up to 32
+// withdrawn pool deposits and the bot's 58 matches. input_shares.ts checks the sum
+// (sdk/docs/transaction_limits.md#shares-of-the-inputs).
 
 /** Receipts one transaction completes. */
 export const MAX_OFFERED_RECEIPTS = 128;
