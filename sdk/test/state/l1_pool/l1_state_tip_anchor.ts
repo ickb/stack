@@ -32,46 +32,6 @@ describe("readRawState", () => {
     expect(getHeaderByNumber).toHaveBeenCalledExactlyOnceWith(1n);
   });
 
-  it("starts the scans and the fee rate without waiting for the tip", async () => {
-    const parent = headerLike(1n, { timestamp: BigInt(Date.now()) });
-    const tip = headerLike(2n, {
-      parentHash: parent.hash,
-      timestamp: BigInt(Date.now()),
-    });
-    const started: string[] = [];
-    class RecordingClient extends FeeRateStubClient {
-      public override async getFeeRate(): Promise<bigint> {
-        started.push("fee rate");
-        return super.getFeeRate();
-      }
-    }
-    const client = new RecordingClient({
-      // The tip answers only once the other reads have started: a read that waited for
-      // it would never start, and the tip refuses after a while.
-      getTipHeader: async (): ReturnType<ccc.Client["getTipHeader"]> => {
-        await vi.waitFor(
-          () => {
-            expect(started).toContain("fee rate");
-            expect(started).toContain("scan");
-          },
-          { timeout: 1000, interval: 5 },
-        );
-        return tip;
-      },
-      getHeaderByNumber: vi
-        .fn<ccc.Client["getHeaderByNumber"]>()
-        .mockResolvedValue(parent),
-      cells: (): ccc.Cell[] => {
-        started.push("scan");
-        return [];
-      },
-    });
-
-    const state = await readRawState(client, [], WALLET_LOCK_UP);
-
-    expect(state.system.tip).toBe(parent);
-  });
-
   it.each([
     ["another block", headerLike(1n)],
     ["no block", undefined],

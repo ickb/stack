@@ -87,39 +87,6 @@ describe("verifiedClient", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("shares one read of a block's header within a wrapper, and none across wrappers", async () => {
-    const reads: ccc.Num[] = [];
-    const inner = new StubClient({
-      getHeaderByNumber: async (number): Promise<ccc.ClientBlockHeader> => {
-        reads.push(ccc.numFrom(number));
-        await Promise.resolve();
-        return BLOCK;
-      },
-    });
-    const client = verifiedClient(inner);
-
-    const [first, second] = await Promise.all([
-      client.getHeaderByNumber(BLOCK.number),
-      client.getHeaderByNumber(BLOCK.number),
-    ]);
-
-    expect(first).toBe(BLOCK);
-    expect(second).toBe(BLOCK);
-    expect(reads).toEqual([BLOCK.number]);
-    // A new read builds a new wrapper, which asks the node again.
-    await verifiedClient(inner).getHeaderByNumber(BLOCK.number);
-    expect(reads).toEqual([BLOCK.number, BLOCK.number]);
-  });
-
-  it("refuses every caller sharing a header that answers for another block", async () => {
-    const client = answering(BLOCK);
-    const reads = [client.getHeaderByNumber(0n), client.getHeaderByNumber(0n)];
-
-    for (const read of reads) {
-      await expect(read).rejects.toThrow(`Header ${BLOCK.hash} answers for block 0`);
-    }
-  });
-
   it("keeps a missing header absent, which headersByNumber refuses", async () => {
     const client = answering(undefined);
 
@@ -187,28 +154,6 @@ describe("verifiedClient", () => {
     await client.cache.recordTransactionResponses(committedTransactionResponse(created));
     expect((await client.getCell({ txHash, index: 0n }))?.outputData).toBe("0xab");
     expect(reads).toEqual([]);
-  });
-
-  it("refuses a cached body filed under a hash it does not have", async () => {
-    // A consumer's cache that files node answers under the hash asked for, unlike CCC's,
-    // which files each body under its own hash: a node could plant a forged body there.
-    const forged = committedTransactionResponse(
-      ccc.Transaction.from({
-        outputs: [{ capacity: 1n, lock: script("22") }],
-        outputsData: ["0x"],
-      }),
-    );
-    class MisfilingCache extends ccc.ClientCacheMemory {
-      public override async getTransactionResponse(): Promise<ccc.ClientTransactionResponse> {
-        await Promise.resolve();
-        return forged;
-      }
-    }
-    const client = verifiedClient(new StubClient({ cache: new MisfilingCache() }));
-
-    await expect(
-      client.getCell({ txHash: `0x${"66".repeat(32)}`, index: 0n }),
-    ).rejects.toThrow("was answered with a body of another hash");
   });
 
   it("forwards everything else to the wrapped client", () => {

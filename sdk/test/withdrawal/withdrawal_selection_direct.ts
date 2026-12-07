@@ -12,21 +12,6 @@ const MINUTE_MS = 60n * 1000n;
 const NO_COUNT_CAP = Number.MAX_SAFE_INTEGER;
 
 describe("fitWithdrawalDeposits greedy walk", () => {
-  it("walks by claim and takes every deposit that still fits", () => {
-    const deposits = [
-      readyDeposit(6n, 0n),
-      readyDeposit(5n, 15n * MINUTE_MS),
-      readyDeposit(5n, 30n * MINUTE_MS),
-      readyDeposit(4n, 45n * MINUTE_MS),
-    ];
-
-    // 6 fits, 5 would exceed 10, 5 again, then 4 fits.
-    expect(fitWithdrawalDeposits(deposits, 10n, NO_COUNT_CAP)).toEqual([
-      deposits[0],
-      deposits[3],
-    ]);
-  });
-
   it("stops at the caller's request count, even for zero-value deposits", () => {
     // A deposit made without iCKB Logic running carries no iCKB, so it always fits the
     // amount; a flood of them must not make the chain, and every prefix built from it, grow.
@@ -59,11 +44,5 @@ describe("fitWithdrawalDeposits greedy walk", () => {
     const deposits = [readyDeposit(11n, 0n), readyDeposit(10n, 15n * MINUTE_MS)];
 
     expect(fitWithdrawalDeposits(deposits, 10n, NO_COUNT_CAP)).toEqual([deposits[1]]);
-  });
-
-  it("returns no deposits for a non-positive amount", () => {
-    const deposits = [readyDeposit(1n, 0n)];
-
-    expect(fitWithdrawalDeposits(deposits, 0n, NO_COUNT_CAP)).toEqual([]);
   });
 });

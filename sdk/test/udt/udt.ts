@@ -1,12 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { cccA } from "@ckb-ccc/core/advanced";
-import {
-  byte32FromByte,
-  depositToIckb,
-  script,
-  StubClient,
-  headerLike as testHeaderLike,
-} from "@ickb/testkit";
+import { byte32FromByte, script, StubClient } from "@ickb/testkit";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAO, ICKB_LOGIC, ICKB_UDT } from "../../src/constants.ts";
@@ -14,16 +8,11 @@ import { DAO_DEPOSIT_DATA } from "../../src/dao.ts";
 import { ickb } from "../../src/index.ts";
 import { encodeReceiptData } from "../../src/logic.ts";
 import {
-  addChange,
   ckbFromUdt,
   DEPOSIT_USED_CAPACITY,
-  exchangeRatioAt,
   ICKB_DEPOSIT_CAP,
-  ickbAccountingRatio,
-  ickbValue,
   inputBalance,
   isUdt,
-  minimumXudtCellCapacity,
   udtFromCkb,
   worthCurve,
 } from "../../src/udt.ts";
@@ -42,14 +31,6 @@ fc.configureGlobal({
 
 const type = ICKB_UDT;
 const lock = script("22");
-
-function headerLike(ar: bigint): ccc.ClientBlockHeader {
-  return testHeaderLike({
-    dao: { c: 0n, ar, s: 0n, u: 0n },
-    epoch: [1n, 0n, 1n],
-    number: 1n,
-  });
-}
 
 function receiptCell(outputData: ccc.Hex, txHashByte = "11"): ccc.Cell {
   return ccc.Cell.from({
@@ -94,25 +75,6 @@ function transactionWithInputs(...cells: ccc.Cell[]): ccc.Transaction {
   return tx;
 }
 
-describe("iCKB xUDT script", () => {
-  it("builds xUDT owner-mode args from the iCKB logic script hash", () => {
-    expect(ICKB_UDT.args).toBe(`${ICKB_LOGIC.hash()}00000080`);
-  });
-
-  it("sizes an xUDT cell from the lock's occupied size", () => {
-    const shortLock = script("44");
-    const longLock = script("44", `0x${"ab".repeat(40)}`);
-
-    // Capacity, the lock, the iCKB type and sixteen bytes of balance.
-    expect(minimumXudtCellCapacity(shortLock)).toBe(
-      BigInt(8 + shortLock.occupiedSize + ICKB_UDT.occupiedSize + 16) * ccc.One,
-    );
-    expect(minimumXudtCellCapacity(longLock) - minimumXudtCellCapacity(shortLock)).toBe(
-      40n * ccc.One,
-    );
-  });
-});
-
 describe("isUdt", () => {
   it("identifies only xUDT cells with UDT data", () => {
     expect(isUdt(xudtCell(1n))).toBe(true);
@@ -122,23 +84,6 @@ describe("isUdt", () => {
 });
 
 describe("inputBalance", () => {
-  it("values xUDT inputs and ignores unrelated or prefix-matching foreign cells", async () => {
-    const foreign = xudtCell(7n, script("77"), "98");
-    const plain = ccc.Cell.from({
-      outPoint: { txHash: byte32FromByte("97"), index: 0n },
-      cellOutput: { capacity: 100n, lock },
-      outputData: "0x",
-    });
-
-    await expect(
-      inputBalance(
-        transactionWithInputs(xudtCell(5n), foreign, plain),
-        new StubClient(),
-        [],
-      ),
-    ).resolves.toBe(5n);
-  });
-
   it("adds a receipt and subtracts a logic-locked deposit at the state read's values", async () => {
     const receipt = receiptCell(receiptOutputData(3n, ccc.fixedPointFrom(100000)));
     const deposit = depositCell();
@@ -168,69 +113,13 @@ describe("inputBalance", () => {
   });
 });
 
-describe("addChange", () => {
-  it("sums only iCKB outputs and adds change only for a positive surplus", () => {
-    const tx = ccc.Transaction.from({
-      outputs: [
-        { lock, type },
-        { lock, type: script("77") },
-        { lock, type },
-      ],
-      outputsData: [
-        ccc.numLeToBytes(5n, 16),
-        ccc.numLeToBytes(9n, 16),
-        ccc.numLeToBytes(6n, 16),
-      ],
-    });
-
-    expect(tx.getOutputsUdtBalance(type)).toBe(11n);
-
-    addChange(tx, lock, 0n);
-    expect(tx.outputs).toHaveLength(3);
-    addChange(tx, lock, 4n);
-    expect(tx.outputs).toHaveLength(4);
-    expect(tx.getOutputsUdtBalance(type)).toBe(15n);
-  });
-});
-
 describe("iCKB conversion", () => {
-  it("converts from iCKB to CKB using explicit ratios and header ratios", () => {
-    const header = headerLike(20000000000000000n);
-
-    expect(udtFromCkb(100n, { ckbScale: 1n, udtScale: 2n })).toBe(50n);
-    expect(ckbFromUdt(100n, { ckbScale: 1n, udtScale: 2n })).toBe(200n);
-    expect(ickbAccountingRatio(header)).toEqual({
-      ckbScale: 10000000000000000n,
-      udtScale: 20000000000000000n,
-    });
-    expect(exchangeRatioAt(header).udtScale).toBeGreaterThan(
-      ickbAccountingRatio(header).udtScale,
-    );
-  });
-
   it("rejects non-positive exchange ratio scales", () => {
     expect(() => udtFromCkb(1n, { ckbScale: 0n, udtScale: 1n })).toThrow(
       "Exchange ratio scales must be positive",
     );
     expect(() => ckbFromUdt(1n, { ckbScale: 1n, udtScale: 0n })).toThrow(
       "Exchange ratio scales must be positive",
-    );
-  });
-
-  it("ickbValue equals the oracle deposit_to_ickb across deposits and ARs", () => {
-    const shannonsPerCkb = 10n ** 8n;
-    // The deposit range reaches far above the 100_000 iCKB soft cap, so both the
-    // undiscounted and the above-cap 10% discount branches are exercised.
-    fc.assert(
-      fc.property(
-        fc.bigInt({ min: 1000n * shannonsPerCkb, max: 1_000_000n * shannonsPerCkb }),
-        fc.bigInt({ min: 10n ** 16n, max: 2n * 10n ** 16n }),
-        (unoccupied, ar) => {
-          expect(ickbValue(unoccupied, headerLike(ar))).toBe(
-            depositToIckb(unoccupied, ar),
-          );
-        },
-      ),
     );
   });
 

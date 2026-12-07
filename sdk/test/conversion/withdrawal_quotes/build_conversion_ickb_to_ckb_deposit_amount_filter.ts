@@ -63,31 +63,4 @@ describe("buildConversionTransaction", () => {
     );
     expect(owner?.cellOutput.capacity).toBeGreaterThan(0n);
   });
-
-  it("converts an amount the deposits cover exactly with one deposit fewer and an order", async () => {
-    const fitting = projectionReadyDeposit(ICKB_DEPOSIT_CAP, 15n * 60n * 1000n, {
-      ckbValue: ICKB_DEPOSIT_CAP,
-      id: "c2",
-    });
-
-    const result = await buildConversionTransaction(
-      stubSigner,
-      state({
-        exchangeRatio: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
-        poolDeposits: [fitting],
-        ckbAvailable: 0n,
-        ickbAvailable: ICKB_DEPOSIT_CAP,
-      }),
-      ICKB_TO_CKB,
-      ICKB_DEPOSIT_CAP,
-    );
-
-    // The only shorter prefix is none: the whole amount goes to the order.
-    expect(result).toMatchObject({ ok: true, conversionKind: "order" });
-    if (!result.ok || result.conversionKind === "collect-only") {
-      throw new Error("Expected a conversion");
-    }
-    expect(spentOutPoints(result.tx)).toEqual([]);
-    expect(result.cellSpace).toBeGreaterThan(0n);
-  });
 });

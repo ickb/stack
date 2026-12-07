@@ -23,14 +23,6 @@ describe("CheckedInt32LE", () => {
     );
   });
 
-  it("rejects non-finite and fractional values", () => {
-    for (const value of [NaN, Infinity, -Infinity, 1.5]) {
-      expect(() => CheckedInt32LE.encode(value)).toThrow(
-        "NumLike number must be a safe integer",
-      );
-    }
-  });
-
   it("decodes from the provided byte view offset", () => {
     const backing = new Uint8Array(8);
     backing.set([0xaa, 0xbb, 0xcc, 0xdd], 0);

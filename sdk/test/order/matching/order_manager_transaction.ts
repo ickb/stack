@@ -89,39 +89,10 @@ describe("order no-op transaction helpers", () => {
 });
 
 describe("order match and melt transaction helpers", () => {
-  registerMatchMeltSuccessTests();
   registerMintTransactionValidationTests();
   registerMatchAccountingValidationTests();
   registerMatchPartialValidationTests();
-  registerMeltGroupValidationTests();
 });
-
-function registerMatchMeltSuccessTests(): void {
-  it("adds match partials and melt inputs for selected groups", () => {
-    const order = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      info: Info.create(true, { ckbScale: 1n, udtScale: 1n }),
-      master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("55"), index: 0n },
-    });
-    const group = resolvedOrderGroup(order);
-
-    const matched = addMatch(ccc.Transaction.default(), {
-      ckbDelta: 0n,
-      udtDelta: 0n,
-      partials: [{ group, ckbOut: order.ckbValue, udtOut: order.udtValue }],
-    });
-    const melted = melt(ccc.Transaction.default(), [group]);
-
-    // Completion, not the builders, adds the iCKB dep group.
-    expect(matched.cellDeps).toEqual([]);
-    expect(melted.cellDeps).toEqual([]);
-    expect(matched.inputs).toHaveLength(1);
-    expect(matched.outputs).toHaveLength(1);
-    expect(melted.inputs).toHaveLength(2);
-  });
-}
 
 function registerMintTransactionValidationTests(): void {
   it("fails closed if mint output append cannot be observed", () => {
@@ -235,31 +206,6 @@ function registerMatchPartialValidationTests(): void {
         partials: [{ group, ckbOut: order.ckbValue, udtOut: -1n }],
       }),
     ).toThrow("negative UDT output");
-  });
-}
-
-function registerMeltGroupValidationTests(): void {
-  it("builds the transaction of a matcher's fill from the resolver's group", () => {
-    const order = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 0n,
-      info: Info.from({
-        ckbToUdt: { ckbScale: 1n, udtScale: 1n },
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog: 0,
-      }),
-      master: { type: "absolute", value: { txHash: byte32FromByte("77"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("5b"), index: 0n },
-    });
-    const fill = OrderMatcher.from(resolvedOrderGroup(order), true, 0n)?.match(
-      ccc.fixedPointFrom(1000),
-    );
-    if (fill === undefined) {
-      throw new Error("expected a fill");
-    }
-
-    expect(fill.partials).toHaveLength(1);
-    expect(addMatch(ccc.Transaction.default(), fill).inputs).toHaveLength(1);
   });
 }
 

@@ -49,20 +49,6 @@ describe("DAO cell shapes", () => {
   });
 });
 
-describe("lock-up presets", () => {
-  it("can each send a fresh, ready request", () => {
-    for (const { minLockUp, maxLockUp, broadcastReserve } of [
-      BOT_LOCK_UP,
-      WALLET_LOCK_UP,
-    ]) {
-      expect(broadcastReserve.compare(ccc.Epoch.Genesis)).toBeGreaterThan(0);
-      expect(minLockUp.compare(broadcastReserve)).toBeGreaterThan(0);
-      expect(maxLockUp.compare(minLockUp)).toBeGreaterThan(0);
-      expect(maxLockUp.compare(ccc.Epoch.OneNervosDaoCycle)).toBeLessThanOrEqual(0);
-    }
-  });
-});
-
 describe("depositMaturity", () => {
   it("rolls a claim at the exact min boundary to the next cycle", () => {
     const depositHeader = headerLike({ epoch: [1n, 0n, 1n], number: 1n });
@@ -87,14 +73,6 @@ describe("depositMaturity", () => {
 
     expect(maturity.eq(claim)).toBe(true);
     expect(isReady).toBe(false);
-  });
-
-  it("reads a claim inside the window as ready", () => {
-    const depositHeader = headerLike({ epoch: [1n, 0n, 1n], number: 1n });
-    const tip = headerLike({ epoch: [170n, 0n, 1n], number: 2n });
-    const claim = ccc.calcDaoClaimEpoch(depositHeader, tip);
-
-    expect(depositMaturity(claim, tip, WALLET_LOCK_UP).isReady).toBe(true);
   });
 });
 

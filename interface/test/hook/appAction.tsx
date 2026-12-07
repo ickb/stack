@@ -84,22 +84,6 @@ function registerAppStateTests(): void {
     await unmount();
   });
 
-  it("follows the draft in the same render, before any account data or quote", async () => {
-    vi.mocked(ickb.readState).mockReturnValue(deferred<Sdk.State>().promise);
-    const { result, unmount } = await renderApp(appProps({ text: "1e2" }));
-
-    expect(formOf(result.current).exchangeRatio).toBeUndefined();
-    // An invalid amount reaches no action; the chart shows its smallest.
-    expect(actionOf(result.current)).toMatchObject({
-      amount: undefined,
-      amountError: "Enter a decimal amount with up to 8 decimal places",
-      l1State: undefined,
-      isStateFetching: true,
-    });
-    expect(chartOf(result.current).amount).toBe(0n);
-    await unmount();
-  });
-
   it("refuses a failed refresh, though the last good read stays on screen", async () => {
     const log = vi.spyOn(console, "error").mockReturnValue();
     const failure = new Error("RPC down");

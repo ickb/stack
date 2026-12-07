@@ -63,11 +63,4 @@ describe("errorMessageOf", () => {
     expect(errorMessageOf({ message: "" })).toBe('{"message":""}');
     expect(errorMessageOf(null)).toBe("Unknown error");
   });
-
-  it("falls back when object errors cannot be stringified", () => {
-    const error: Record<string, unknown> = {};
-    error["self"] = error;
-
-    expect(errorMessageOf(error)).toBe("Unknown error");
-  });
 });

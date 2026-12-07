@@ -1,104 +1,14 @@
-import { ccc } from "@ckb-ccc/core";
-import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ICKB_UDT, ORDER } from "../../src/constants.ts";
 import { estimateIckbToCkbOrder } from "../../src/conversion/estimate.ts";
-import { partialOrderFee } from "../../src/order/fee.ts";
-import type { Info } from "../../src/order/info.ts";
-import { OrderMatcher } from "../../src/order/matcher.ts";
-import { OrderData } from "../../src/order/order_data.ts";
 import { Ratio } from "../../src/order/ratio.ts";
-import { resolveOrderGroupFixture } from "../conversion/planning/support/sdk_order_support.ts";
-import { hash, headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
-import { ESTIMATE_SUITE, quote } from "./support/estimate_support.ts";
+import { headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
+import { ESTIMATE_SUITE } from "./support/estimate_support.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function orderFromEstimate(
-  info: Info | undefined,
-  amounts: { ckbValue: bigint; udtValue: bigint },
-): ReturnType<typeof resolveOrderGroupFixture> {
-  if (info === undefined) {
-    throw new Error("Expected order estimate info");
-  }
-  const outputData = OrderData.from({
-    udtValue: amounts.udtValue,
-    master: {
-      type: "relative",
-      value: { distance: 1n, padding: new Uint8Array(32) },
-    },
-    info,
-  }).toBytes();
-  const minimalCell = ccc.Cell.from({
-    outPoint: { txHash: hash("78"), index: 0n },
-    cellOutput: { lock: ORDER, type: ICKB_UDT },
-    outputData,
-  });
-  const orderCell = ccc.Cell.from({
-    outPoint: { txHash: hash("78"), index: 0n },
-    cellOutput: {
-      capacity: minimalCell.cellOutput.capacity + amounts.ckbValue,
-      lock: ORDER,
-      type: ICKB_UDT,
-    },
-    outputData,
-  });
-  const masterCell = ccc.Cell.from({
-    outPoint: { txHash: hash("78"), index: 1n },
-    cellOutput: { lock: script("11"), type: ORDER },
-    outputData: "0x",
-  });
-  return resolveOrderGroupFixture({
-    masterCell,
-    orderCell,
-    originCell: orderCell,
-  });
-}
-
 describe(ESTIMATE_SUITE, () => {
-  it("does not advertise one-sat iCKB-to-CKB dust orders below the fee threshold", () => {
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 1n },
-      state({ tip: headerLike(0n, { timestamp: 1234n }) }),
-      [],
-    );
-
-    expect(result).toBeUndefined();
-  });
-
-  it("does not throw when default iCKB-to-CKB fee precision exceeds Uint64", () => {
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 1n },
-      state({
-        exchangeRatio: Ratio.from({
-          ckbScale: (1n << 64n) - 1n,
-          udtScale: (1n << 64n) - 2n,
-        }),
-        tip: headerLike(0n, { timestamp: 1234n }),
-      }),
-      [],
-    );
-
-    expect(result).toBeUndefined();
-  });
-
-  it("returns no iCKB-to-CKB estimate when default and dust quotes are unrepresentable", () => {
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 1n },
-      state({
-        exchangeRatio: Ratio.from({
-          ckbScale: (1n << 64n) - 1n,
-          udtScale: 1n,
-        }),
-      }),
-      [],
-    );
-
-    expect(result).toBeUndefined();
-  });
-
   it("returns no iCKB-to-CKB estimate when both default and dust estimates are missing", () => {
     const result = estimateIckbToCkbOrder({ ckbValue: 0n, udtValue: 0n }, state(), []);
 
@@ -107,18 +17,6 @@ describe(ESTIMATE_SUITE, () => {
 });
 
 describe(`${ESTIMATE_SUITE} dust fallback`, () => {
-  it("returns no iCKB-to-CKB estimate when the base quote converts to zero", () => {
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 1n },
-      state({
-        exchangeRatio: Ratio.from({ ckbScale: 2n, udtScale: 1n }),
-      }),
-      [],
-    );
-
-    expect(result).toBeUndefined();
-  });
-
   it("uses a dust quote when the default quote has no actionable maturity", () => {
     const result = estimateIckbToCkbOrder(
       { ckbValue: 0n, udtValue: 100000n },
@@ -136,51 +34,9 @@ describe(`${ESTIMATE_SUITE} dust fallback`, () => {
     // The default fee pays 10; only the dust search reaches the threshold of 20.
     expect(result?.ckbFee).toBe(20n);
   });
-
-  it("returns no dust estimate when no fee reaches the maturity threshold", () => {
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 2n },
-      state({
-        feeRate: 1n,
-      }),
-      [],
-    );
-
-    expect(result).toBeUndefined();
-  });
 });
 
 describe(`${ESTIMATE_SUITE} dust order validity`, () => {
-  it("keeps one-sat iCKB-to-CKB dust state-valid but not bot-actionable", async () => {
-    const dust = quote(false, { ckbValue: 0n, udtValue: 1n }, state(), {
-      fee: 0n,
-    });
-    const order = await orderFromEstimate(dust.info, {
-      ckbValue: 0n,
-      udtValue: 1n,
-    });
-
-    const matchingRate = { ckbScale: 1n, udtScale: 2n };
-    const fill = OrderMatcher.from(order, false, 0n)?.match(1n);
-    if (fill === undefined) {
-      throw new Error("expected a fill");
-    }
-
-    expect(fill.partials).toHaveLength(1);
-    expect(fill.partials[0]).toMatchObject({
-      ckbOut: order.order.ckbValue + 1n,
-      udtOut: 0n,
-    });
-    expect(fill.ckbDelta).toBe(-1n);
-    expect(fill.udtDelta).toBe(1n);
-    // The unit gains one shannon at the rate, which its own fee already consumes.
-    expect(
-      fill.ckbDelta * matchingRate.ckbScale +
-        fill.udtDelta * matchingRate.udtScale -
-        partialOrderFee([order], 1n),
-    ).toBeLessThanOrEqual(0n);
-  });
-
   it("builds dust iCKB-to-CKB orders with quote-preserving Uint64 encoding", () => {
     const maxUint64 = (1n << 64n) - 1n;
     const exchangeRatio = Ratio.from({

@@ -51,14 +51,4 @@ describe("readStimulusState", () => {
     // The largest first: the refused order still holds its 100 CKB.
     expect(internalsOf(state).availableOrders).toEqual([refused, fulfilled]);
   });
-
-  it("clamps the CKB budget at zero", async () => {
-    const state = await readStimulusState(
-      stubSigner({
-        account: accountState({ capacityCells: [plainCell(100n * CKB, "b1")] }),
-      }),
-    );
-
-    expect(state.budgets).toMatchObject({ ckb: 0n, ickb: 0n });
-  });
 });

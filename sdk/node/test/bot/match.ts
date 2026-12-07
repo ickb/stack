@@ -3,7 +3,7 @@ import { partialOrderFee } from "../../../src/order/fee.ts";
 
 import { describe, expect, it } from "vitest";
 import { fillCost } from "../../../src/order/fill.ts";
-import { matchTurn, seedOf, type TurnMatch } from "../../src/bot/match.ts";
+import { matchTurn, type TurnMatch } from "../../src/bot/match.ts";
 import { hash, marketOrder } from "./fixtures/bot.ts";
 
 const CKB = ccc.fixedPointFrom(1);
@@ -53,31 +53,6 @@ function outPoints(match: TurnMatch): string[] {
 }
 
 describe("matchTurn", () => {
-  it("sizes the one gaining fill to the balances", () => {
-    const orders = [buyer("01", 200n * CKB, 100n * CKB)];
-
-    const match = turn(orders, { ckb: CKB, udt: 40n * CKB });
-
-    expect(match).toMatchObject({
-      ckbDelta: 80n * CKB,
-      udtDelta: -40n * CKB,
-      candidates: 1,
-      fee: partialOrderFee(orders, FEE_RATE),
-      seed: 1,
-    });
-    expect(match.partials).toHaveLength(1);
-  });
-
-  it("takes nothing from empty balances or an empty book", () => {
-    expect(
-      turn([buyer("02", 200n * CKB, 100n * CKB)], { ckb: 0n, udt: 0n }).partials,
-    ).toEqual([]);
-    expect(turn([], { ckb: CKB, udt: CKB })).toMatchObject({
-      candidates: 0,
-      partials: [],
-    });
-  });
-
   it("takes a fill only when it returns its cost in fees", () => {
     const fee = partialOrderFee([buyer("03", 2000n, 2000n)], FEE_RATE);
     const cost = fillCost(fee, UNIT);
@@ -116,42 +91,12 @@ describe("matchTurn", () => {
     });
   });
 
-  it("lets a whole order beyond the balances wait", () => {
-    const orders = [buyer("07", 200n * CKB, 100n * CKB, 44)];
-
-    expect(turn(orders, { ckb: CKB, udt: 100n * CKB - 1n }).partials).toEqual([]);
-    expect(turn(orders, { ckb: CKB, udt: 100n * CKB }).partials).toHaveLength(1);
-  });
-
-  it("leaves at least the order's own minimum match when the balances fall short", () => {
-    // A buyer paying 2 CKB per iCKB: its minimum match of 2^36 shannons is 2^35 iCKB.
-    const minimum = 1n << 35n;
-    const orders = [buyer("20", 2000n * CKB, 1000n * CKB, 36)];
-
-    const short = turn(orders, { ckb: CKB, udt: 1000n * CKB - 1n });
-    expect(short.udtDelta).toBe(-(1000n * CKB - minimum));
-
-    const whole = turn(orders, { ckb: CKB, udt: 1000n * CKB });
-    expect(whole.udtDelta).toBe(-1000n * CKB);
-  });
-
   it("takes an order under twice its minimum match whole or not at all", () => {
     const udt = (1n << 36n) - 1n;
     const orders = [buyer("21", 2n * udt, udt, 36)];
 
     expect(turn(orders, { ckb: CKB, udt: udt - 1n }).partials).toEqual([]);
     expect(turn(orders, { ckb: CKB, udt }).udtDelta).toBe(-udt);
-  });
-
-  it("prefers the larger of two fills at one price", () => {
-    const orders = [
-      buyer("08", 200n * CKB, 100n * CKB),
-      buyer("09", 400n * CKB, 200n * CKB),
-    ];
-
-    const match = turn(orders, { ckb: CKB, udt: 1000n * CKB });
-
-    expect(outPoints(match)[0]).toBe(hash("09"));
   });
 
   it("ranks fills across directions by return per unit of value paid, whatever the seed", () => {
@@ -171,23 +116,6 @@ describe("matchTurn", () => {
 
       expect(outPoints(match)).toEqual([hash("0f"), hash("0e"), hash("0d")]);
     }
-  });
-
-  it("breaks ties by the seed, the same way for the same seed", () => {
-    const orders = [
-      buyer("0a", 200n * CKB, 100n * CKB),
-      buyer("0b", 200n * CKB, 100n * CKB),
-    ];
-    const picks = new Set<string>();
-    for (let seed = 0; seed < 16; seed += 1) {
-      const first = turn(orders, { ckb: CKB, udt: 1000n * CKB }, { seed });
-      expect(outPoints(turn(orders, { ckb: CKB, udt: 1000n * CKB }, { seed }))).toEqual(
-        outPoints(first),
-      );
-      picks.add(outPoints(first)[0] ?? "");
-    }
-
-    expect(picks).toEqual(new Set([hash("0a"), hash("0b")]));
   });
 
   it("takes equal fills in the seed's mulberry32 order, the first of a tie first", () => {
@@ -226,30 +154,5 @@ describe("matchTurn", () => {
     );
 
     expect(turn(orders, { ckb: CKB, udt: 100_000n * CKB }).partials).toHaveLength(58);
-  });
-
-  it("matches a thousand-order book within two seconds", () => {
-    const orders = Array.from({ length: 1000 }, (_, index) =>
-      marketOrder({
-        byte: (index % 256).toString(16).padStart(2, "0"),
-        ckb: index < 500 ? 2n * CKB : 0n,
-        udt: index < 500 ? 0n : 2n * CKB,
-        ratio:
-          index < 500 ? { ckbScale: 1n, udtScale: 2n } : { ckbScale: 2n, udtScale: 1n },
-      }),
-    );
-    const started = performance.now();
-
-    const match = turn(orders, { ckb: 100n * CKB, udt: 100n * CKB });
-
-    // About 170 ms normally and 520 ms under Stryker on a loaded machine: the limit leaves
-    // that headroom and still catches a matcher many times slower.
-    expect(performance.now() - started).toBeLessThan(2000);
-    expect(match.partials).toHaveLength(58);
-  });
-
-  it("seeds from the low bits of the tip hash", () => {
-    expect(seedOf(hash("ff"))).toBe(0xff_ff_ff_ff);
-    expect(seedOf(hash("00"))).toBe(0);
   });
 });

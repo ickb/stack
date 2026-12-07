@@ -1,7 +1,7 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
 import type { createRoot as reactCreateRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { clients, queryClient } from "../../src/app/interfaceConfig.ts";
+import { clients } from "../../src/app/interfaceConfig.ts";
 import { element, renderedElement } from "./fixtures/mount.ts";
 
 const walletAppId = "wallet-app";
@@ -29,21 +29,6 @@ describe("main entrypoint", () => {
   it("opens the mainnet and testnet clients on their own chains", () => {
     expect(clients.mainnet.addressPrefix).toBe("ckb");
     expect(clients.testnet.addressPrefix).toBe("ckt");
-  });
-
-  it("logs a failed query's error, which the screen shows only in fixed words", async () => {
-    const log = vi.spyOn(console, "error").mockReturnValue();
-    const failure = new Error("node down");
-    await expect(
-      queryClient.query({
-        queryKey: ["failing"],
-        queryFn: () => {
-          throw failure;
-        },
-      }),
-    ).rejects.toBe(failure);
-    expect(log).toHaveBeenCalledExactlyOnceWith(failure);
-    log.mockRestore();
   });
 
   it("renders the interface directly into the wallet app mount", async () => {

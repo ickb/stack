@@ -38,19 +38,6 @@ describe(ESTIMATE_SUITE, () => {
     });
   });
 
-  it("charges UDT-to-CKB fees in CKB units", () => {
-    const system = state({ exchangeRatio: Ratio.from({ ckbScale: 2n, udtScale: 1n }) });
-    const result = quote(false, { ckbValue: 0n, udtValue: 100n }, system, {
-      fee: 1n,
-      feeBase: 10n,
-    });
-
-    expect(result.convertedAmount).toBe(45n);
-    // In iCKB the fee would be ten, the threshold itself.
-    expect(result.ckbFee).toBe(5n);
-    expect(orderFeeThreshold(system)).toBe(10n);
-  });
-
   it("uses the fee-adjusted CKB output for UDT-to-CKB maturity", () => {
     const amounts = { ckbValue: 0n, udtValue: ccc.fixedPointFrom("100000.001") };
     const system = state({

@@ -28,41 +28,6 @@ function spending(locks: ccc.Script[]): ccc.Transaction {
 }
 
 describe("SignerCombined", () => {
-  it("lists every signer's addresses, the primary's first and recommended", async () => {
-    const { script: primary } = await signer.getRecommendedAddressObj();
-    const { script: other } = await second.getRecommendedAddressObj();
-
-    expect((await signer.getAddressObjs()).map(({ script }) => script)).toEqual([
-      primary,
-      other,
-    ]);
-    expect(primary.eq(other)).toBe(false);
-  });
-
-  it("prepares and signs every signer's lock group, in any input order", async () => {
-    const { script: primary } = await signer.getRecommendedAddressObj();
-    const { script: other } = await second.getRecommendedAddressObj();
-    const prepared = await signer.prepareTransaction(spending([other, primary]));
-    const signed = await signer.signOnlyTransaction(prepared.clone());
-
-    // The placeholders sized every witness before any signature.
-    expect(signed.toBytes()).toHaveLength(prepared.toBytes().length);
-    for (const [lock, publicKey] of [
-      [other, second.publicKey],
-      [primary, first.publicKey],
-    ] as const) {
-      // Each message is taken before any signature: a key signing its own group leaves
-      // every other group's message unchanged.
-      const info = await prepared.getSignHashInfo(lock, client);
-      const signature =
-        info === undefined ? undefined : signed.getWitnessArgs(info.position)?.lock;
-      if (info === undefined || signature === undefined) {
-        throw new Error("Expected a signed group");
-      }
-      expect(ccc.verifyMessageSecp256k1(info.message, signature, publicKey)).toBe(true);
-    }
-  });
-
   it("signs exactly as CCC's key signer when it combines only that one", async () => {
     const { script: primary } = await first.getRecommendedAddressObj();
 

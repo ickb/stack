@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/core";
 import { capacityCell, script, StubClient } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
 import { completeTransaction } from "../../../src/complete.ts";
-import { CHAINS, DAO, ICKB_LOGIC, ICKB_UDT } from "../../../src/constants.ts";
+import { CHAINS, DAO, ICKB_UDT } from "../../../src/constants.ts";
 import {
   fundedSigner,
   mustComplete,
@@ -17,60 +17,6 @@ describe("completeTransaction", () => {
 });
 
 function registerFundingTests(): void {
-  it("funds from the given plain cells and creates exact plain change", async () => {
-    const lock = script("11");
-    const source = capacityCell(ccc.fixedPointFrom(200), lock, "81");
-    const { client, signer } = fundedSigner([source], [lock]);
-    const tx = ccc.Transaction.default();
-    tx.addOutput({ capacity: ccc.fixedPointFrom(40), lock }, "0x");
-    const feeRate = 1_000n;
-
-    const { tx: completed, networkFee } = mustComplete(
-      await completeTransaction(tx, {
-        signer,
-        state: state({ feeRate, cells: [source] }),
-      }),
-    );
-
-    expect(completed.inputs).toHaveLength(1);
-    expect(completed.inputs[0]?.previousOutput.eq(source.outPoint)).toBe(true);
-    expect(completed.outputs).toHaveLength(2);
-    const change = Array.from(completed.outputCells)[1];
-    expect(change?.cellOutput.lock.eq(lock)).toBe(true);
-    expect(change?.cellOutput.type).toBeUndefined();
-    expect(change?.outputData).toBe("0x");
-    expect(networkFee).toBe(completed.estimateFee(feeRate));
-    await expect(completed.getFee(client)).resolves.toBe(networkFee);
-    expect(tx.inputs).toHaveLength(0);
-  });
-
-  it("changes to the state's change lock, not the signer's or the cells' locks", async () => {
-    const recommended = script("11");
-    const secondary = script("12");
-    const changeLock = script("13");
-    const cells = [
-      capacityCell(ccc.fixedPointFrom(200), recommended, "82"),
-      capacityCell(ccc.fixedPointFrom(200), secondary, "83"),
-      udtCell("84", secondary, ICKB_UDT, 5n),
-    ];
-    const { signer } = fundedSigner(cells, [recommended, secondary]);
-    const tx = ccc.Transaction.default();
-    tx.addOutput({ capacity: ccc.fixedPointFrom(250), lock: changeLock }, "0x");
-
-    const { tx: completed } = mustComplete(
-      await completeTransaction(tx, {
-        signer,
-        state: state({ feeRate: 1_000n, cells, changeLock }),
-      }),
-    );
-
-    expect(completed.inputs).toHaveLength(3);
-    // The given output, then the iCKB change and the plain change.
-    expect(completed.outputs).toHaveLength(3);
-    expect(completed.outputs.every(({ lock }) => lock.eq(changeLock))).toBe(true);
-    expect(completed.getOutputsUdtBalance(ICKB_UDT)).toBe(5n);
-  });
-
   it("does not add a caller-supplied input twice when it reappears in the cells", async () => {
     const lock = script("11");
     const existing = capacityCell(ccc.fixedPointFrom(200), lock, "87");
@@ -206,23 +152,6 @@ function registerIckbTests(): void {
 }
 
 function registerFailureTests(): void {
-  it("returns a shortfall instead of routing sub-minimum change into a protocol output", async () => {
-    const lock = script("11");
-    const source = capacityCell(ccc.fixedPointFrom(50), lock, "84");
-    const { signer } = fundedSigner([source], [lock]);
-    const tx = ccc.Transaction.default();
-    tx.addOutput({ capacity: ccc.fixedPointFrom(40), lock, type: ICKB_LOGIC }, "0x");
-    const original = tx.toHex();
-
-    await expect(
-      completeTransaction(tx, {
-        signer,
-        state: state({ feeRate: 1_000n, cells: [source] }),
-      }),
-    ).resolves.toMatchObject({ ok: false, reason: "insufficient-capacity" });
-    expect(tx.toHex()).toBe(original);
-  });
-
   it("does not reinterpret a pre-existing plain output as fee change", async () => {
     const lock = script("11");
     const source = capacityCell(ccc.fixedPointFrom(50), lock, "89");

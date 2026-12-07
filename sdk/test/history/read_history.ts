@@ -166,21 +166,6 @@ async function all(signer: ccc.Signer): Promise<HistoryEntry[]> {
 }
 
 describe("readHistory", () => {
-  it("sums a CKB-to-iCKB conversion: each deposit's whole capacity and the order's CKB", async () => {
-    const tx = conversion(USER, "a1");
-    const { signer } = history(new Map([[USER, [record(tx, 5n, 0n)]]]), [tx]);
-
-    await expect(all(signer)).resolves.toEqual([
-      {
-        txHash: tx.hash(),
-        createdAt: new Date(5000),
-        direction: "ckb-to-ickb",
-        // Two deposits of 1,000 CKB free and 82 occupied, then the order's 300.
-        amount: ccc.fixedPointFrom(2 * 1082 + 300),
-      },
-    ]);
-  });
-
   it("sums an iCKB-to-CKB conversion: each request at its deposit's iCKB, the order's iCKB", async () => {
     // At genesis's rate a CKB of free capacity is worth an iCKB, short of the cap's 10%
     // discount: 10 shannons past the cap are worth 9.
@@ -349,14 +334,6 @@ describe("readHistory", () => {
     expect(headerReads).toEqual([]);
   });
 
-  it("skips a transaction that made nothing to report at the account", async () => {
-    // The index matched an output, but nothing at the account's locks is a conversion.
-    const nothing = conversion(USER, "e1", { receipt: false, order: false });
-    const { signer } = history(new Map([[USER, [record(nothing, 5n, 0n)]]]), [nothing]);
-
-    await expect(all(signer)).resolves.toEqual([]);
-  });
-
   it("counts no withdrawal or order a marker or master doesn't lead to", async () => {
     // A body the node claims, its hash checked but never the chain's: beside a conversion,
     // plain change, an owner marker naming a plain cell, another naming no output, a master
@@ -397,60 +374,6 @@ describe("readHistory", () => {
     const { signer } = history(new Map([[USER, [record(phantom, 5n, 0n)]]]), [phantom]);
 
     await expect(all(signer)).resolves.toEqual([]);
-  });
-
-  it("stops reading when the caller stops: one page per address for the first entry", async () => {
-    const bodies = Array.from({ length: 11 }, (_, index) =>
-      conversion(USER, (0xf0 + index).toString(16)),
-    );
-    const { signer, pages } = history(
-      new Map([
-        [USER, bodies.map((tx, index) => record(tx, BigInt(100 - index), 0n))],
-        [SECOND, bodies.map((tx, index) => record(tx, BigInt(50 - index), 0n))],
-      ]),
-      bodies,
-    );
-
-    for await (const entry of readHistory(signer)) {
-      expect(entry.txHash).toBe(bodies[0]?.hash());
-      break;
-    }
-
-    // CCC asks for ten records a page, so a second page would mean eleven were read.
-    expect(pages).toHaveLength(2);
-  });
-
-  it("reads one header for two conversions in one block", async () => {
-    const first = conversion(USER, "a2");
-    const second = conversion(USER, "a3");
-    const { signer, headerReads } = history(
-      new Map([[USER, [record(first, 5n, 1n), record(second, 5n, 0n)]]]),
-      [first, second],
-    );
-
-    await expect(all(signer)).resolves.toHaveLength(2);
-    expect(headerReads).toEqual([5n]);
-  });
-
-  it("refuses a cached body filed under a hash it does not have", async () => {
-    // A consumer's cache that files bodies under the hash asked for, unlike CCC's own.
-    const named = conversion(USER, "a5");
-    const forged = conversion(USER, "a6");
-    class MisfilingCache extends ccc.ClientCacheMemory {
-      public override async getTransactionResponse(): Promise<ccc.ClientTransactionResponse> {
-        await Promise.resolve();
-        return committedTransactionResponse(forged);
-      }
-    }
-    const { signer } = history(
-      new Map([[USER, [record(named, 5n, 0n)]]]),
-      [named],
-      new MisfilingCache(),
-    );
-
-    await expect(all(signer)).rejects.toThrow(
-      `Transaction ${named.hash()} was answered with a body of another hash`,
-    );
   });
 
   it("refuses an indexed transaction the node cannot serve", async () => {

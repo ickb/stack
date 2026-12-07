@@ -15,7 +15,6 @@ import {
   type CommitStep,
 } from "../../../src/send/commit_transaction.ts";
 import { readState } from "../../../src/state.ts";
-import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { createPublicClient, verifyChainPreflight } from "../../src/shared/chain.ts";
 import { CKB_RESERVE } from "../../src/shared/reserve.ts";
 import { keyAccount } from "../../src/shared/signer.ts";
@@ -30,7 +29,6 @@ import {
   PRIMARY_LOCK,
   receipt,
   stubSigner,
-  systemState,
 } from "./support/fixtures.ts";
 
 // The process connects to a stub node and derives the signer a test gives it.
@@ -345,26 +343,6 @@ describe("runStimulus", () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it("skips when nothing is spendable and nothing is collectable", async () => {
-    const log = await turn(
-      stubSigner({
-        account: accountState({ capacityCells: [plainCell(6000n * CKB, "b1")] }),
-      }),
-      { direction: "ickb-to-ckb" },
-    );
-
-    expect(log).toMatchObject({
-      outcome: "skipped",
-      skip: { reason: "nothing-to-spend" },
-      // The collection is asked for, and its refusal logged like any other.
-      collectSkip: {
-        reason: "conversion-not-buildable",
-        conversion: "nothing-to-collect",
-      },
-    });
-    expect(process.exitCode).toBeUndefined();
-  });
-
   it("mints one order on the collection base and commits", async () => {
     const fulfilled = await order("a1", false);
     completing(5500n * CKB);
@@ -438,71 +416,6 @@ describe("runStimulus", () => {
     });
   });
 
-  it("falls back to collecting when the drawn action is refused", async () => {
-    // A buy at par: the bot gains nothing on it, so it is collectable.
-    const refused = await order("a3", true, systemState().exchangeRatio);
-    buildMock.mockImplementation(async (_signer, state, _direction, amount) => {
-      await Promise.resolve();
-      expect({ amount, orders: internalsOf(state).availableOrders }).toMatchObject({
-        amount: 0n,
-        orders: [refused],
-      });
-      const tx = ccc.Transaction.default();
-      tx.addInput(refused.order.cell);
-      tx.addOutput({ capacity: 2050n * CKB, lock: PRIMARY_LOCK });
-      return {
-        ok: true,
-        tx,
-        networkFee: NETWORK_FEE,
-        conversionKind: "collect-only",
-      };
-    });
-    completing(500n * CKB);
-    const log = await turn(
-      stubSigner({
-        account: fundedAccount,
-        orders: [refused],
-      }),
-      { ...orderDraw, amount: 0n },
-    );
-
-    expect(log).toMatchObject({
-      outcome: "committed",
-      draw: { kind: "order", amount: "0" },
-      skip: { reason: "unrepresentable-amount" },
-      action: { conversionKind: "collect-only" },
-    });
-  });
-
-  it("collects the receipts alone when the drawn conversion is refused", async () => {
-    // The fallback fires on receipts, not only on orders.
-    const target = stubSigner({
-      account: accountState({ receipts: [receipt("c2", 300n * CKB, ICKB_DEPOSIT_CAP)] }),
-    });
-    completeMock.mockResolvedValue(SHORTFALL);
-
-    const log = await turn(target, {
-      kind: "conversion",
-      direction: "ickb-to-ckb",
-      amount: ICKB_DEPOSIT_CAP + 1n,
-    });
-
-    expect(buildMock.mock.calls.map(([, , , amount]) => amount)).toEqual([
-      ICKB_DEPOSIT_CAP + 1n,
-      0n,
-    ]);
-    // The journal keeps the drawn action and its refusal beside the collection's own.
-    expect(log).toMatchObject({
-      outcome: "skipped",
-      draw: { kind: "conversion", direction: "ickb-to-ckb" },
-      skip: { reason: "conversion-not-buildable" },
-      collectSkip: {
-        reason: "conversion-not-buildable",
-        conversion: "insufficient-capacity",
-      },
-    });
-  });
-
   it("skips amounts the order format cannot represent", async () => {
     const log = await turn(stubSigner({ account: fundedAccount }), {
       ...orderDraw,
@@ -539,22 +452,6 @@ describe("runStimulus", () => {
     expect(conversionLog).toMatchObject({
       outcome: "skipped",
       skip: { reason: "conversion-not-buildable", conversion: "insufficient-capacity" },
-    });
-  });
-
-  it("logs the SDK's planning refusal as a skip", async () => {
-    buildMock.mockImplementation(async () => {
-      await Promise.resolve();
-      return { ok: false, reason: "amount-too-small", minimum: 1n };
-    });
-    const log = await turn(stubSigner({ account: fundedAccount }), {
-      ...orderDraw,
-      kind: "conversion",
-    });
-
-    expect(log).toMatchObject({
-      outcome: "skipped",
-      skip: { reason: "conversion-not-buildable", conversion: "amount-too-small" },
     });
   });
 

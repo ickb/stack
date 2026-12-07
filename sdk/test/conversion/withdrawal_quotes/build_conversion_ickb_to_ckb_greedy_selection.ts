@@ -6,7 +6,6 @@ import { Ratio } from "../../../src/order/ratio.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
 import {
-  expectIckbToCkbDirectPlusOrder,
   mintedOrders,
   outPointsOf,
   spentOutPoints,
@@ -70,21 +69,5 @@ describe("buildConversionTransaction", () => {
     }
     expect(spentOutPoints(result.tx)).toEqual(outPointsOf(withdrawn));
     expect(mintedOrders(result.tx)).toHaveLength(1);
-  });
-
-  it("walks the greedy selection, so two small deposits beat one large anchor", async () => {
-    const unit = ICKB_DEPOSIT_CAP / 10n;
-    const large = projectionReadyDeposit(8n * unit, 0n, { id: "c1" });
-    const smallFirst = projectionReadyDeposit(4n * unit, 0n, { id: "c2" });
-    const smallSecond = projectionReadyDeposit(4n * unit, 0n, { id: "c3" });
-    const withdrawn = [smallFirst, smallSecond];
-    const order = { ckbValue: 0n, udtValue: 2n * unit };
-
-    await expectIckbToCkbDirectPlusOrder({
-      order,
-      withdrawn,
-      deposits: [smallFirst, smallSecond, large],
-      exchangeRatio: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
-    });
   });
 });

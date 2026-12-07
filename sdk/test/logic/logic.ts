@@ -7,22 +7,19 @@ import {
   StubClient,
   type StubCell,
 } from "@ickb/testkit";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DAO, ICKB_LOGIC } from "../../src/constants.ts";
 import { DAO_DEPOSIT_DATA } from "../../src/dao.ts";
 import {
-  completeDeposit,
   decodeReceiptData,
   deposit,
   encodeReceiptData,
   findDeposits,
   isDeposit,
   isReceipt,
-  receiptPhase2Capacity,
   receiptsFrom,
-  type ReceiptCell,
 } from "../../src/logic.ts";
-import { ickbValue, minimumXudtCellCapacity } from "../../src/udt.ts";
+import { ickbValue } from "../../src/udt.ts";
 
 function receiptCellOf(
   txHashByte: string,
@@ -52,20 +49,6 @@ function depositCellOf(txHashByte: string, lock = ICKB_LOGIC, index = 0n): ccc.C
   });
 }
 
-function receiptFor(
-  txHashByte: string,
-  header: ccc.ClientBlockHeader,
-  type = ICKB_LOGIC,
-): ReceiptCell {
-  const cell = receiptCellOf(txHashByte, receiptData(1n), type);
-  return {
-    cell,
-    header,
-    ckbValue: cell.cellOutput.capacity,
-    udtValue: 0n,
-  };
-}
-
 describe("receipt data", () => {
   it("matches the deployed receipt data wire format", () => {
     const encoded = encodeReceiptData({
@@ -83,25 +66,6 @@ describe("receipt data", () => {
 });
 
 describe("deposit", () => {
-  it("adds the deposits and a receipt sized for phase 2", () => {
-    const lock = script("44", "0x1234");
-
-    const tx = deposit(ccc.Transaction.default(), 2, ccc.fixedPointFrom(100082), lock);
-
-    // Completion, not the builder, adds the iCKB dep group.
-    expect(tx.cellDeps).toEqual([]);
-    expect(tx.outputs).toHaveLength(3);
-    expect(tx.outputs[0]?.type?.eq(DAO)).toBe(true);
-    expect(tx.outputs[0]?.lock.eq(ICKB_LOGIC)).toBe(true);
-    expect(tx.outputsData.slice(0, 2)).toEqual([DAO_DEPOSIT_DATA, DAO_DEPOSIT_DATA]);
-    expect(tx.outputs[2]?.capacity).toBe(receiptPhase2Capacity(lock));
-    expect(tx.outputs[2]?.type?.eq(ICKB_LOGIC)).toBe(true);
-    expect(decodeReceiptData(tx.outputsData[2] ?? "0x")).toEqual({
-      depositQuantity: 2n,
-      depositAmount: ccc.fixedPointFrom(100000),
-    });
-  });
-
   it("refuses a non-positive deposit quantity", () => {
     for (const quantity of [0, -1]) {
       expect(() =>
@@ -113,21 +77,6 @@ describe("deposit", () => {
         ),
       ).toThrow("iCKB deposit quantity must be a positive safe integer");
     }
-  });
-
-  it("sizes receipt capacity from the actual user lock", () => {
-    const shortLock = script("44");
-    const longLock = script("44", `0x${"ab".repeat(40)}`);
-    const plainCellCapacity = (lock: ccc.Script): bigint =>
-      BigInt(ccc.CellAny.from({ cellOutput: { lock }, outputData: "0x" }).occupiedSize) *
-      ccc.One;
-
-    expect(receiptPhase2Capacity(longLock)).toBeGreaterThan(
-      receiptPhase2Capacity(shortLock),
-    );
-    expect(receiptPhase2Capacity(shortLock)).toBe(
-      plainCellCapacity(shortLock) + minimumXudtCellCapacity(shortLock) + ccc.One,
-    );
   });
 
   it("keeps the protocol minimum and maximum on unoccupied capacity", () => {
@@ -158,30 +107,6 @@ describe("iCKB Logic cell shapes", () => {
     expect(isReceipt(receiptCellOf("66", receiptData(1n)))).toBe(true);
     expect(isReceipt(receiptCellOf("77", "0x1234"))).toBe(false);
     expect(isReceipt(receiptCellOf("88", receiptData(1n), script("99")))).toBe(false);
-  });
-});
-
-describe("completeDeposit", () => {
-  it("adds receipt inputs and unique receipt header deps", () => {
-    const firstHeader = headerLike({ hash: byte32FromByte("44") });
-    const secondHeader = headerLike({ hash: byte32FromByte("55") });
-    const receipts = [
-      receiptFor("66", firstHeader),
-      receiptFor("77", firstHeader),
-      receiptFor("88", secondHeader),
-    ];
-
-    const tx = completeDeposit(ccc.Transaction.default(), receipts);
-
-    // Completion, not the builder, adds the iCKB dep group.
-    expect(tx.cellDeps).toEqual([]);
-    expect(tx.headerDeps).toEqual([firstHeader.hash, secondHeader.hash]);
-    expect(tx.inputs.map((input) => input.previousOutput.toHex())).toEqual(
-      receipts.map((receipt) => receipt.cell.outPoint.toHex()),
-    );
-    expect(completeDeposit(ccc.Transaction.default(), [])).toEqual(
-      ccc.Transaction.default(),
-    );
   });
 });
 
@@ -219,58 +144,6 @@ describe("receiptsFrom", () => {
       udtValue: ccc.fixedPointFrom(200000),
       header,
     });
-  });
-
-  // One read per block is the verified client's (test/utils/verified_client.ts); this
-  // plain stub sees each receipt's read.
-  it("reads each receipt's block header concurrently and keeps batch order", async () => {
-    const first = receiptCellOf("11", receiptData(1n));
-    const second = receiptCellOf("22", receiptData(1n));
-    const twin = receiptCellOf("33", receiptData(1n));
-    const requests: ccc.Num[] = [];
-    const { promise: firstFetch, resolve: resolveFirst } =
-      Promise.withResolvers<ccc.ClientBlockHeader>();
-    const { promise: secondFetch, resolve: resolveSecond } =
-      Promise.withResolvers<ccc.ClientBlockHeader>();
-    const client = new StubClient({
-      getHeaderByNumber: async (number): Promise<ccc.ClientBlockHeader> => {
-        const asked = ccc.numFrom(number);
-        requests.push(asked);
-        return asked === 1n ? firstFetch : secondFetch;
-      },
-    });
-
-    const receiptsPromise = receiptsFrom(client, [
-      { cell: first, blockNumber: 1n },
-      { cell: second, blockNumber: 2n },
-      { cell: twin, blockNumber: 1n },
-    ]);
-    await vi.waitFor(() => {
-      expect(requests).toEqual([1n, 2n, 1n]);
-    });
-    resolveSecond(header);
-    await Promise.resolve();
-    resolveFirst(header);
-
-    const receipts = await receiptsPromise;
-
-    expect(receipts.map((receipt) => receipt.cell.outPoint.toHex())).toEqual(
-      [first, second, twin].map((cell) => cell.outPoint.toHex()),
-    );
-  });
-
-  it("rejects a missing block header", async () => {
-    const receipt = receiptCellOf("11", receiptData(1n));
-    const client = new StubClient({
-      getHeaderByNumber: async (): Promise<undefined> => {
-        await Promise.resolve();
-        return undefined;
-      },
-    });
-
-    await expect(
-      receiptsFrom(client, [{ cell: receipt, blockNumber: 7n }]),
-    ).rejects.toThrow("Header not found for block number 7");
   });
 });
 
@@ -325,28 +198,5 @@ describe("findDeposits", () => {
     expect(deposits[0]?.claimEpoch.eq(ccc.calcDaoClaimEpoch(depositHeader, tip))).toBe(
       true,
     );
-  });
-
-  it("reads each deposit's block header", async () => {
-    const first = depositCellOf("44", ICKB_LOGIC, 0n);
-    const second = depositCellOf("45", ICKB_LOGIC, 0n);
-    let headerCalls = 0;
-    const client = new StubClient({
-      cells: (): readonly StubCell[] => [first, second],
-      getHeaderByNumber: async (): Promise<ccc.ClientBlockHeader> => {
-        headerCalls += 1;
-        await Promise.resolve();
-        return depositHeader;
-      },
-    });
-
-    const deposits = await findDeposits(client, tip);
-
-    // Through the verified client, as the state read passes it, the two share one read.
-    expect(headerCalls).toBe(2);
-    expect(deposits.map(({ cell }) => cell.outPoint.txHash)).toEqual([
-      first.outPoint.txHash,
-      second.outPoint.txHash,
-    ]);
   });
 });

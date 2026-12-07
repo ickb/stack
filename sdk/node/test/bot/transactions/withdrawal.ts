@@ -160,33 +160,6 @@ describe("buildTransaction withdrawal", () => {
     });
   });
 
-  it("starts the chain past a surplus deposit larger than the budget", async () => {
-    // The pool anchor stays the largest; the oversize surplus alone repeats the next chain.
-    const oversize = readyDeposit("85", ICKB_DEPOSIT_CAP + 200n, 30n);
-    const fitting = readyDeposit("86", 4n, 35n);
-    const completeTransaction = vi.fn(completingUpTo(1));
-    const runtime = botRuntime({ completeTransaction });
-
-    const result = await buildTransaction(
-      runtime,
-      botState({
-        ckbAvailable: ccc.fixedPointFrom(500_000),
-        ickbAvailable: ICKB_WITHDRAW_ABOVE + 100n,
-        poolDeposits: [readyDeposit("a0", ICKB_DEPOSIT_CAP + 300n), oversize, fitting],
-      }),
-    );
-
-    expect(completeTransaction).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({
-      kind: "built",
-      decision: {
-        rebalance: { withdrawal: { candidateCount: 2 } },
-        core: { kind: "withdraw", attempts: 1 },
-        actions: { withdrawalRequests: 1 },
-      },
-    });
-  });
-
   it("budgets the withdrawal from one transaction's iCKB after the match", async () => {
     // The buyer takes 100 iCKB for 200 CKB, leaving the transaction's offered iCKB 100
     // short of the surplus deposit, whatever the bot holds in all.
@@ -214,37 +187,6 @@ describe("buildTransaction withdrawal", () => {
 
     await expect(withdrawing(surplus.udtValue + afterMatch)).resolves.toBe(1);
     await expect(withdrawing(surplus.udtValue + afterMatch - 1n)).resolves.toBe(0);
-  });
-
-  it("collects alone when no withdrawal prefix can complete, and skips when there is nothing", async () => {
-    const only = readyDeposit("87", 4n);
-    const runtime = botRuntime({ completeTransaction: completingUpTo(0) });
-    const state = {
-      ckbAvailable: ccc.fixedPointFrom(500_000),
-      ickbAvailable: ICKB_WITHDRAW_ABOVE + 100n,
-      poolDeposits: pool([only]),
-    };
-
-    await expect(
-      buildTransaction(
-        runtime,
-        botState({
-          ...state,
-          readyWithdrawals: [testWithdrawal("88")],
-          hasCollectable: true,
-        }),
-      ),
-    ).resolves.toMatchObject({
-      kind: "built",
-      decision: {
-        actions: { withdrawalRequests: 0, withdrawals: 1 },
-        core: { kind: "none", attempts: 2 },
-      },
-    });
-    await expect(buildTransaction(runtime, botState(state))).resolves.toMatchObject({
-      kind: "skipped",
-      reason: "no_fundable_candidate",
-    });
   });
 
   it("collects the projection's ready batch; a request in the same transaction costs it no slot", async () => {

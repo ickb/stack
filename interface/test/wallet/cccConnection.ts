@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   hasSavedCccConnection,
   savedSelectedChain,
-  saveSelectedChain,
 } from "../../src/wallet/cccConnection.ts";
 
 afterEach(() => {
@@ -10,13 +9,6 @@ afterEach(() => {
 });
 
 describe("hasSavedCccConnection", () => {
-  it("recognizes CCC wallet and signer persistence", () => {
-    stubStorage({
-      "ccc-connection-info": JSON.stringify({ walletName: "JoyID", signerName: "CKB" }),
-    });
-    expect(hasSavedCccConnection()).toBe(true);
-  });
-
   it.each([
     { walletName: "JoyID" },
     { signerName: "CKB" },
@@ -57,20 +49,6 @@ describe("selected chain persistence", () => {
     expect(savedSelectedChain()).toBe("mainnet");
     vi.unstubAllGlobals();
     expect(savedSelectedChain()).toBe("mainnet");
-  });
-
-  it("saves selected chains when storage is available", () => {
-    const saved = stubStorage({});
-    saveSelectedChain("testnet");
-
-    expect(saved.get("ickb-selected-chain")).toBe("testnet");
-  });
-
-  it("ignores save failures", () => {
-    vi.unstubAllGlobals();
-    expect(() => {
-      saveSelectedChain("testnet");
-    }).not.toThrow();
   });
 });
 

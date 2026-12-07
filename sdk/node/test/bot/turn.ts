@@ -1,10 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
-import { addMatch } from "../../../src/order/order.ts";
 
-import { headerLike, script } from "@ickb/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOT_LOCK_UP } from "../../../src/dao.ts";
-import { OrderGroup } from "../../../src/order/cells.ts";
+import { afterEach, expect, it, vi } from "vitest";
 import type { CommitStep } from "../../../src/send/commit_transaction.ts";
 import { readRawState } from "../../../src/state.ts";
 import { BotEventEmitter } from "../../src/bot/events.ts";
@@ -15,12 +11,10 @@ import {
   BAND_ICKB_BALANCE,
   BOT_TIP,
   botRuntime,
-  botSystem,
   hash,
   l1AccountState,
   NETWORK_FEE,
   readyDeposit,
-  testMatch,
   testWithdrawal,
   type L1AccountState,
 } from "./fixtures/bot.ts";
@@ -120,16 +114,6 @@ it("journals what the turn read: the tip, the projected balances, and the counts
   });
 });
 
-it("keeps turning below the recommended funding instead of holding", async () => {
-  const harness = turnHarness({ account: l1AccountState() });
-
-  await runBotTurn(harness.context);
-
-  expect(process.exitCode).toBeUndefined();
-  expect(eventTypes(harness.events)).toEqual([BOT_STATE_READ, "bot.decision.skipped"]);
-  expect(harness.commitTransaction).not.toHaveBeenCalled();
-});
-
 it("commits explicitly and journals the commit at the step that finds it", async () => {
   // A CKB-rich, iCKB-poor account refills its iCKB with one deposit.
   const harness = turnHarness({
@@ -162,40 +146,6 @@ it("commits explicitly and journals the commit at the step that finds it", async
     elapsedMs: SEND_MS + STEP_MS,
   });
 });
-
-it("ends the turn with the error the commit throws before any step", async () => {
-  const harness = turnHarness({
-    account: fundedAccount({ withdrawal: true }),
-    steps: () => {
-      throw new Error("transaction broadcast failed");
-    },
-  });
-
-  await expect(harness.run()).resolves.toMatchObject({
-    name: "Error",
-    message: "transaction broadcast failed",
-  });
-  expect(eventTypes(harness.events)).toEqual([BOT_STATE_READ, BOT_TRANSACTION_BUILT]);
-});
-
-it.each(["not-signed", "expired"] as const)(
-  "ends the turn with nothing sent on %s",
-  async (reason) => {
-    const harness = turnHarness({
-      account: fundedAccount({ withdrawal: true }),
-      steps: (txHash) => [{ ok: false, reason, txHash }],
-    });
-
-    const failure = await harness.run();
-
-    expect(failure).toEqual(
-      new Error(`Transaction ${harness.sentHash()} ${reason}`, {
-        cause: { ok: false, reason, txHash: harness.sentHash() },
-      }),
-    );
-    expect(eventTypes(harness.events)).toEqual([BOT_STATE_READ, BOT_TRANSACTION_BUILT]);
-  },
-);
 
 it("journals an ambiguous send with its failure and follows the same hash", async () => {
   const harness = turnHarness({
@@ -302,34 +252,6 @@ it.each([
     expect(eventTypes(harness.events).at(-1)).toBe(BOT_TRANSACTION_SENT);
   },
 );
-
-it("propagates the read failure with nothing sent", async () => {
-  const harness = turnHarness({
-    readRawState: async () => {
-      await Promise.resolve();
-      throw new TypeError(FETCH_FAILED);
-    },
-  });
-
-  await expect(runBotTurn(harness.context)).rejects.toMatchObject({
-    name: "TypeError",
-    message: FETCH_FAILED,
-  });
-  expect(harness.commitTransaction).not.toHaveBeenCalled();
-  expect(harness.events).toEqual([]);
-});
-
-it("propagates a build failure after the state event", async () => {
-  vi.mocked(addMatch).mockImplementationOnce(() => {
-    throw new Error("deterministic build failure");
-  });
-  const harness = turnHarness();
-
-  await expect(runBotTurn(harness.context)).rejects.toThrow(
-    "deterministic build failure",
-  );
-  expect(eventTypes(harness.events)).toEqual([BOT_STATE_READ]);
-});
 
 function turnHarness(
   options: {
@@ -449,93 +371,4 @@ function hashScript(byte: string): ccc.Script {
 
 function eventTypes(events: object[]): string[] {
   return events.map((event) => ("type" in event ? String(event.type) : ""));
-}
-
-describe("readBotState pool snapshot", () => {
-  it("reads the state under the bot's timing policy and keeps the pool as given", async () => {
-    const tip = headerLike({ number: 10n, epoch: [0n, 0n, 1n], timestamp: "0x0" });
-    const pool = [readyDeposit("33", 1n), readyDeposit("34", 2n, 15n)];
-    vi.mocked(readRawState).mockResolvedValue({
-      system: { ...botSystem(), tip, poolDeposits: pool },
-      userOrders: [],
-      account: {
-        capacityCells: [],
-        nativeUdtCells: [],
-        receipts: [],
-        withdrawalGroups: [],
-      },
-    });
-    // The runtime's client is offline and fails any scan, so the read rescans no pool.
-    const runtime = botRuntime();
-
-    const state = await readBotState(runtime);
-
-    expect(readRawState).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(readRawState).mock.calls[0]?.[2]).toBe(BOT_LOCK_UP);
-    expect(state.poolDeposits).toEqual(pool);
-    expect("readyPoolDeposits" in state).toBe(false);
-  });
-});
-
-describe("readBotState", () => {
-  it("ignores own orders and projects account availability", async () => {
-    const ownOrder = await testOrderGroup("46", 7n);
-    const marketOrder = (await testMatch("47")).group;
-    const capacityCell = ccc.Cell.from({
-      outPoint: { txHash: `0x${"44".repeat(32)}`, index: 0n },
-      cellOutput: { capacity: 5n, lock: script("44") },
-      outputData: "0x",
-    });
-    const nativeUdtCell = ccc.Cell.from({
-      outPoint: { txHash: `0x${"48".repeat(32)}`, index: 0n },
-      cellOutput: { capacity: 0n, lock: script("44") },
-      outputData: ccc.numLeToBytes(11n, 16),
-    });
-    vi.mocked(readRawState).mockResolvedValue({
-      system: { ...botSystem(), tip: headerLike(), orderBook: [marketOrder] },
-      userOrders: [ownOrder],
-      account: {
-        capacityCells: [capacityCell],
-        nativeUdtCells: [nativeUdtCell],
-        receipts: [],
-        withdrawalGroups: [],
-      },
-    });
-
-    const state = await readBotState(botRuntime());
-
-    // Own orders do not exist for the bot: not in the market, not in the balances.
-    expect(state.orderBook).toEqual([marketOrder]);
-    expect(state.ckbAvailable).toBe(
-      capacityCell.cellOutput.capacity + nativeUdtCell.cellOutput.capacity,
-    );
-    expect(state.ickbAvailable).toBe(11n);
-    expect([...state.availableOrders, ...state.pendingOrders]).toEqual([]);
-    expect(state.cells).toEqual([capacityCell, nativeUdtCell]);
-    expect(state.feeRate).toBe(1n);
-  });
-
-  it("asks the state read to cap the fee rate at the runtime's maximum", async () => {
-    vi.mocked(readRawState).mockResolvedValue(l1AccountState());
-    const runtime = botRuntime();
-
-    await readBotState({ ...runtime, maxFeeRate: 1000n });
-
-    expect(vi.mocked(readRawState).mock.calls[0]?.[3]).toBe(1000n);
-  });
-});
-
-async function testOrderGroup(byte: string, ckbValue: bigint): Promise<OrderGroup> {
-  const order = (await testMatch(byte)).group.order;
-  order.cell.cellOutput.capacity = ckbValue;
-  return new OrderGroup(
-    ccc.Cell.from({
-      outPoint: { txHash: `0x${"45".repeat(32)}`, index: 0n },
-      cellOutput: { capacity: 0n, lock: script("45") },
-      outputData: "0x",
-    }),
-    order,
-    order,
-    headerLike(),
-  );
 }

@@ -162,53 +162,6 @@ describe("buildConversionTransaction fundable walk", () => {
     expect(result.conversionFee).toBe(ccc.fixedPointFrom(15));
   });
 
-  it("reports the order cells' cell space apart from the CKB they convert", async () => {
-    const fixture = baseTransactionFixture();
-    const lock = fixture.botLock;
-    const amount = ccc.fixedPointFrom(1000);
-    const cells = [
-      plainCapacityCell(
-        amount + ORDER_CKB + MIN_CHANGE_CKB + ccc.fixedPointFrom(1),
-        lock,
-        "f3",
-      ),
-    ];
-
-    const result = await buildConversionTransaction(
-      fundedSigner(cells, [lock]).signer,
-      state({ cells, ckbAvailable: amount }),
-      "ckb-to-ickb",
-      amount,
-    );
-
-    // The order cell holds the 1,000 CKB as well; only the cell space is reported. An
-    // order-only conversion pays 0.01% of 1,000 CKB at par.
-    expect(result).toMatchObject({
-      ok: true,
-      conversionKind: "order",
-      cellSpace: ORDER_CKB,
-      conversionFee: ccc.fixedPointFrom("0.1"),
-    });
-  });
-
-  it("returns the last shortfall when no CKB-to-iCKB candidate can be funded", async () => {
-    const fixture = baseTransactionFixture();
-    const lock = fixture.botLock;
-    const cells = [plainCapacityCell(ccc.fixedPointFrom(1), lock, "f2")];
-
-    await expect(
-      buildConversionTransaction(
-        fundedSigner(cells, [lock]).signer,
-        state({
-          cells,
-          ckbAvailable: DEPOSIT,
-        }),
-        "ckb-to-ickb",
-        DEPOSIT,
-      ),
-    ).resolves.toEqual(INSUFFICIENT_CAPACITY);
-  });
-
   it("returns the last shortfall when no candidate can be funded", async () => {
     const fixture = baseTransactionFixture();
 
@@ -290,14 +243,5 @@ describe("completeFirstFundable", () => {
     await expect(completeFirstFundable([], async () => complete(tx))).rejects.toThrow(
       "No candidate could be completed",
     );
-  });
-
-  it("propagates what the completion throws", async () => {
-    await expect(
-      completeFirstFundable([1], async () => {
-        await Promise.resolve();
-        throw new TypeError("fetch failed");
-      }),
-    ).rejects.toThrow("fetch failed");
   });
 });

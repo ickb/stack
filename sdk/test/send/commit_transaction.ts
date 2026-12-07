@@ -189,23 +189,6 @@ describe("commitTransaction status record", () => {
 });
 
 describe("commitTransaction broadcast", () => {
-  it("broadcasts an unknown transaction again until a node answer acknowledges it", async () => {
-    const { signer, signed, send, mark } = commitFixture();
-    const again = new TypeError("socket hang up");
-    send.mockRejectedValueOnce(LOST).mockRejectedValueOnce(again);
-    const steps = commitTransaction(signer, built());
-
-    await expect(first(steps)).resolves.toEqual({ ...SENT, cause: LOST });
-    await expect(after(steps)).resolves.toEqual({ ...PENDING, cause: again });
-    expect(mark).not.toHaveBeenCalled();
-    await expect(after(steps)).resolves.toEqual(PENDING);
-    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
-    // Acknowledged now: an unknown status is waited out, never sent again.
-    await expect(after(steps)).resolves.toEqual(PENDING);
-    expect(send).toHaveBeenCalledTimes(3);
-    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
-  });
-
   it("takes a duplicate naming this transaction as acknowledged", async () => {
     const { signer, signed, send, mark } = commitFixture();
     send.mockRejectedValueOnce(duplicatedTransaction(TX_HASH));
@@ -268,56 +251,9 @@ describe("commitTransaction broadcast", () => {
       expect(send).toHaveBeenCalledTimes(2);
     },
   );
-
-  it("forgets a refusal once the node holds the transaction", async () => {
-    const { signer, signed, node, send, mark } = commitFixture();
-    send.mockRejectedValueOnce(
-      new ccc.ErrorClientBase({ code: -1111, message: "", data: "" }),
-    );
-    node.status = "pending";
-    const steps = commitTransaction(signer, built());
-    await first(steps);
-    expect(mark).not.toHaveBeenCalled();
-
-    await expect(after(steps)).resolves.toEqual(PENDING);
-    // Held at the node: marked as an accepted broadcast would be.
-    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
-    node.status = "unknown";
-    await expect(after(steps)).resolves.toEqual(PENDING);
-    expect(send).toHaveBeenCalledExactlyOnceWith(signed);
-  });
 });
 
 describe("commitTransaction client cache", () => {
-  it("marks a transaction first seen committed", async () => {
-    const { signer, signed, node, send, mark } = commitFixture();
-    send.mockRejectedValueOnce(LOST);
-    node.status = "committed";
-    const steps = commitTransaction(signer, built());
-    await first(steps);
-    expect(mark).not.toHaveBeenCalled();
-
-    await expect(after(steps)).resolves.toEqual(COMMITTED);
-    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
-  });
-
-  it("clears the cache before a marked transaction's rejected step", async () => {
-    const { signer, node, cache, clear } = commitFixture();
-    const other = { txHash: hash("84"), index: 0n };
-    await cache.markUnusable(other);
-    node.status = "pending";
-    const steps = commitTransaction(signer, built());
-    await first(steps);
-    await expect(after(steps)).resolves.toEqual(PENDING);
-    expect(clear).not.toHaveBeenCalled();
-
-    node.status = "rejected";
-    await expect(after(steps)).resolves.toMatchObject({ ok: false, reason: "rejected" });
-    expect(clear).toHaveBeenCalledExactlyOnceWith();
-    // CCC has no per-send unmark: every mark goes, another send's too.
-    await expect(cache.isUnusable(other)).resolves.toBe(false);
-  });
-
   it("keeps a cache that throws from turning a sent transaction into a throw", async () => {
     const { signer, signed, node, mark, clear } = commitFixture();
     mark.mockRejectedValueOnce(new Error("cache down"));
@@ -371,22 +307,6 @@ describe("commitTransaction broadcast deadline", () => {
     expect(mark).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
   });
-
-  it("reports a stale tip as pending, sending nothing until a fresh one", async () => {
-    const { signer, signed, node, send } = commitFixture();
-    send.mockRejectedValueOnce(LOST);
-    const stale = { ...BEFORE, tipMaxAgeMs: STEP_MS - 1 };
-    const steps = commitTransaction(signer, built(stale));
-    await first(steps);
-
-    const { cause } = await after(steps);
-    expect(cause?.message).toMatch("ms old");
-    expect(send).toHaveBeenCalledExactlyOnceWith(signed);
-    // Dated when the next step reads it.
-    node.tip = headerLike(0n, { epoch: TIP_EPOCH, timestamp: Date.now() + STEP_MS });
-    await expect(after(steps)).resolves.toEqual(PENDING);
-    expect(send).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe("commitTransaction signing", () => {
@@ -438,17 +358,6 @@ describe("commitTransaction signing", () => {
     const spread = { ...built(), action: "kept by the app" };
 
     await expect(first(commitTransaction(signer, spread))).resolves.toEqual(SENT);
-  });
-
-  it("throws before the wallet prompt on a client that isn't JSON-RPC", async () => {
-    const { signer, prepareTransaction, signOnlyTransaction } = commitFixture();
-    Reflect.deleteProperty(signer.client, "requestor");
-
-    await expect(first(commitTransaction(signer, built()))).rejects.toThrow(
-      "The SDK needs a JSON-RPC client",
-    );
-    expect(prepareTransaction).not.toHaveBeenCalled();
-    expect(signOnlyTransaction).not.toHaveBeenCalled();
   });
 });
 

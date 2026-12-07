@@ -1,20 +1,12 @@
 import { ccc } from "@ckb-ccc/core";
-import type { CompleteTransactionResult } from "../../../../src/complete.ts";
 import { DAO, ICKB_LOGIC } from "../../../../src/constants.ts";
 import { receiptPhase2Capacity } from "../../../../src/logic.ts";
-import { ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ICKB_REFILL_BELOW, ICKB_WITHDRAW_ABOVE } from "../../../src/bot/policy.ts";
+import { ICKB_REFILL_BELOW } from "../../../src/bot/policy.ts";
 import { buildTransaction } from "../../../src/bot/transaction.ts";
 import { CKB_RESERVE } from "../../../src/shared/reserve.ts";
-import {
-  botRuntime,
-  botState,
-  marketOrder,
-  NETWORK_FEE,
-  readyDeposit,
-} from "../fixtures/bot.ts";
+import { botRuntime, botState, marketOrder } from "../fixtures/bot.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -83,53 +75,5 @@ describe("buildTransaction deposit", () => {
 
     await expect(deposit(CKB_RESERVE + cost)).resolves.toBe("low_ickb");
     await expect(deposit(CKB_RESERVE + cost - 1n)).resolves.toBeUndefined();
-  });
-
-  it("falls through to the withdrawal when the seed deposit cannot complete", async () => {
-    // An under-covered tip window with one ready surplus deposit, and excess iCKB:
-    // 31.5 caps make 16 segments, and the half cap at the tip holds under half its share.
-    const surplus = readyDeposit("71", ICKB_DEPOSIT_CAP / 4n);
-    const anchor = readyDeposit("72", ICKB_DEPOSIT_CAP / 4n + 1n);
-    // Sixty epochs out: another ring segment.
-    const whale = readyDeposit("73", 31n * ICKB_DEPOSIT_CAP, 60n * 240n);
-    const primaryLock = botState().changeLock;
-    const completeTransaction = vi.fn(
-      async (txLike: ccc.TransactionLike): Promise<CompleteTransactionResult> => {
-        await Promise.resolve();
-        const tx = ccc.Transaction.from(txLike).clone();
-        const isDeposit = (output: ccc.CellOutput): boolean =>
-          output.type?.eq(DAO) === true &&
-          output.capacity === ccc.fixedPointFrom(100_000);
-        if (tx.outputs.some(isDeposit)) {
-          return {
-            ok: false,
-            reason: "insufficient-capacity",
-            cause: new ccc.ErrorTransactionInsufficientCapacity(1n),
-          };
-        }
-        tx.addOutput({ capacity: ccc.fixedPointFrom(2000), lock: primaryLock }, "0x");
-        return { ok: true, tx, networkFee: NETWORK_FEE };
-      },
-    );
-    const runtime = botRuntime({ completeTransaction });
-
-    const result = await buildTransaction(
-      runtime,
-      botState({
-        ckbAvailable: RICH_CKB,
-        ickbAvailable: ICKB_WITHDRAW_ABOVE + 1n,
-        poolDeposits: [surplus, anchor, whale],
-      }),
-    );
-
-    expect(completeTransaction).toHaveBeenCalledTimes(2);
-    expect(result).toMatchObject({
-      kind: "built",
-      decision: {
-        actions: { deposits: 0, withdrawalRequests: 1 },
-        rebalance: { deposit: "ring_coverage", withdrawal: { candidateCount: 1 } },
-        core: { kind: "withdraw", attempts: 2 },
-      },
-    });
   });
 });

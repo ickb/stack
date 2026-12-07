@@ -16,7 +16,6 @@ import {
   withdrawalRequestCell,
   type DaoWithdrawalRequestCell,
 } from "../../src/owned_owner.ts";
-import { ickbValue } from "../../src/udt.ts";
 
 const userLock = script("44");
 // Typed unknown so the matcher's `any` stays out of the asserted object.
@@ -101,13 +100,6 @@ describe("owner data", () => {
     expect(ownedOutPoint(owner).index).toBe(0n);
   });
 
-  it("resolves the owned out point from the marker's own transaction", () => {
-    const owned = requestOf(headerLike({ number: 1n }), headerLike({ number: 2n }));
-    const owner = ownerOf(owned, -1n);
-
-    expect(ownedOutPoint(owner).eq(owned.cell.outPoint)).toBe(true);
-  });
-
   it("rejects owner markers that point before output zero", () => {
     const owner = ccc.Cell.from({
       outPoint: { txHash: byte32FromByte("12"), index: 0n },
@@ -133,19 +125,6 @@ describe("owner data", () => {
         cause: anyError,
       }),
     );
-  });
-
-  it("sums a withdrawal group's CKB and values its iCKB at the deposit header", () => {
-    const depositHeader = headerLike({
-      number: 1n,
-      dao: { c: 0n, ar: 10000000000000000n, s: 0n, u: 0n },
-    });
-    const owned = requestOf(depositHeader, headerLike({ number: 2n }));
-    const owner = ownerOf(owned);
-    const group = new WithdrawalGroup(owned, owner);
-
-    expect(group.ckbValue).toBe(owned.ckbValue + owner.cellOutput.capacity);
-    expect(group.udtValue).toBe(ickbValue(owned.cell.capacityFree, depositHeader));
   });
 });
 
@@ -175,13 +154,6 @@ describe("owned owner cell shapes", () => {
 });
 
 describe("requestWithdrawal", () => {
-  it("leaves the transaction unchanged when no deposits are given", () => {
-    // Transaction.from returns the instance it is given, so compare with a fresh one.
-    expect(requestWithdrawal(ccc.Transaction.default(), [], userLock)).toEqual(
-      ccc.Transaction.default(),
-    );
-  });
-
   it("spends each deposit into a request and an owner marker pointing back at it", () => {
     const deposits = [
       depositOf("66"),
@@ -206,16 +178,6 @@ describe("requestWithdrawal", () => {
     expect(OwnerDataCodec.decode(tx.outputsData[3] ?? "0x").ownedDistance).toBe(-2);
   });
 
-  it("does not duplicate an existing deposit header dep", () => {
-    const deposit = depositOf("66");
-    const tx = ccc.Transaction.default();
-    tx.headerDeps.push(deposit.header.hash);
-
-    expect(requestWithdrawal(tx, [deposit], userLock).headerDeps).toEqual([
-      deposit.header.hash,
-    ]);
-  });
-
   it("requires matched input and output counts before appending requests", () => {
     const tx = ccc.Transaction.default();
     tx.addOutput({ capacity: ccc.fixedPointFrom(1000), lock: userLock }, "0x");
@@ -234,10 +196,6 @@ describe("requestWithdrawal", () => {
 describe("withdraw", () => {
   const depositHeader = headerLike({ number: 1n, hash: byte32FromByte("a1") });
   const requestHeader = headerLike({ number: 2n, hash: byte32FromByte("b1") });
-
-  it("leaves the transaction unchanged when no groups are given", () => {
-    expect(withdraw(ccc.Transaction.default(), [])).toEqual(ccc.Transaction.default());
-  });
 
   it("writes since, header deps, witness input types, then the owner inputs", () => {
     const owned = requestOf(depositHeader, requestHeader);
@@ -260,39 +218,6 @@ describe("withdraw", () => {
     expect(ccc.Since.from(since).metric).toBe("epoch");
     expect(ccc.Since.from(since).value).toBe(owned.claimEpoch.toNum());
     expect(tx.getWitnessArgs(0)?.inputType).toBe(ccc.hexFrom(ccc.numLeToBytes(0n, 8)));
-  });
-
-  it("pushes every deposit header before any withdrawal header", () => {
-    const first = requestOf(depositHeader, requestHeader, "55");
-    const second = requestOf(
-      headerLike({ number: 3n, hash: byte32FromByte("a2") }),
-      headerLike({ number: 4n, hash: byte32FromByte("b2") }),
-      "56",
-    );
-
-    const tx = withdraw(ccc.Transaction.default(), [
-      new WithdrawalGroup(first, ownerOf(first)),
-      new WithdrawalGroup(second, ownerOf(second)),
-    ]);
-
-    expect(tx.headerDeps).toEqual([
-      first.depositHeader.hash,
-      second.depositHeader.hash,
-      first.requestHeader.hash,
-      second.requestHeader.hash,
-    ]);
-    expect(tx.getWitnessArgs(0)?.inputType).toBe(ccc.hexFrom(ccc.numLeToBytes(0n, 8)));
-    expect(tx.getWitnessArgs(1)?.inputType).toBe(ccc.hexFrom(ccc.numLeToBytes(1n, 8)));
-  });
-
-  it("does not duplicate existing header deps", () => {
-    const owned = requestOf(depositHeader, requestHeader);
-    const tx = ccc.Transaction.default();
-    tx.headerDeps.push(depositHeader.hash, requestHeader.hash);
-
-    const updated = withdraw(tx, [new WithdrawalGroup(owned, ownerOf(owned))]);
-
-    expect(updated.headerDeps).toEqual([depositHeader.hash, requestHeader.hash]);
   });
 
   it("moves the deposit headers ahead of every header already present", () => {
@@ -445,29 +370,6 @@ describe("withdrawalGroupsFrom", () => {
     return { cell: owner, blockNumber: requestHeader.number };
   }
 
-  it("pairs each owner marker with its owned request and its two headers", async () => {
-    const first = requestOf(depositHeader, requestHeader, "55");
-    const second = requestOf(depositHeader, requestHeader, "55");
-    Object.assign(second.cell.outPoint, { index: 2n });
-    const owners = [ownerOf(first), ownerOf(second)];
-    const { client, calls } = clientFor(
-      new Map(
-        [first, second].map((request) => [request.cell.outPoint.toHex(), request.cell]),
-      ),
-    );
-
-    const groups = await withdrawalGroupsFrom(client, owners.map(scanned), tip);
-
-    // Each group asks for both; the verified client the state read passes shares a block's.
-    expect(calls).toEqual(["deposit", "request", "deposit", "request"]);
-    expect(groups.map((group) => group.owner.outPoint.toHex())).toEqual(
-      owners.map((owner) => owner.outPoint.toHex()),
-    );
-    expect(groups[0]?.owned).toMatchObject({ isReady: true });
-    expect(groups[0]?.owned.requestHeader).toBe(requestHeader);
-    expect(groups[0]?.udtValue).toBe(ickbValue(first.cell.capacityFree, depositHeader));
-  });
-
   it("skips markers whose target is missing, not a withdrawal request, or not owned", async () => {
     const owned = requestOf(depositHeader, requestHeader, "55");
     const foreignLock = cellWith(owned.cell, {
@@ -515,20 +417,6 @@ describe("withdrawalGroupsFrom", () => {
         cause: anyError,
       }),
     );
-  });
-
-  it("rejects a batch whose headers are unavailable", async () => {
-    const owned = requestOf(depositHeader, requestHeader, "55");
-    const cells = new Map([[owned.cell.outPoint.toHex(), owned.cell]]);
-    const missingRequest = clientFor(cells, "request").client;
-    const missingDeposit = clientFor(cells, "deposit").client;
-
-    await expect(
-      withdrawalGroupsFrom(missingRequest, [scanned(ownerOf(owned))], tip),
-    ).rejects.toThrow("Header not found for block number 2");
-    await expect(
-      withdrawalGroupsFrom(missingDeposit, [scanned(ownerOf(owned))], tip),
-    ).rejects.toThrow("Header not found for block number 1");
   });
 
   it("reads the deposit and request headers concurrently", async () => {

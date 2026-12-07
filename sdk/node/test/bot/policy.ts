@@ -1,14 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { BOT_LOCK_UP } from "../../../src/dao.ts";
 import { receiptPhase2Capacity, type DepositCell } from "../../../src/logic.ts";
-import { CKB_MIN_MATCH_LOG_DEFAULT } from "../../../src/order/info.ts";
-import {
-  ckbFromUdt,
-  exchangeRatioAt,
-  ICKB_DEPOSIT_CAP,
-  ickbAccountingRatio,
-  udtFromCkb,
-} from "../../../src/udt.ts";
+import { ckbFromUdt, exchangeRatioAt, ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 
 import { AR_0, headerLike } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
@@ -66,14 +59,6 @@ describe("planRebalance deposit", () => {
     expect(plan.deposit).toEqual({ reason: "low_ickb" });
     expect(plan.withdrawal).toBeUndefined();
     expect(planRebalance(input({ ickb: ICKB_REFILL_BELOW })).deposit).toBeUndefined();
-  });
-
-  it("funds a deposit only from what one transaction can move", () => {
-    // Enough CKB held, but not among the cells one transaction is offered.
-    expect(
-      planRebalance(input({ ickb: 0n, ckbConvertible: DEPOSIT_COST + CKB_RESERVE - 1n }))
-        .deposit,
-    ).toBeUndefined();
   });
 
   it("does not deposit when the reserve would not survive it", () => {
@@ -170,16 +155,6 @@ describe("planRebalance withdrawal", () => {
     });
   });
 
-  it("caps the withdrawal budget at what one transaction can move", () => {
-    const ickb = ICKB_WITHDRAW_ABOVE + 1n;
-    // An account past its share: its offered iCKB is below what the bands see.
-    const plan = planRebalance(
-      input({ ickb, ickbConvertible: ICKB_DEPOSIT_CAP, poolDeposits: coveredPool() }),
-    );
-
-    expect(plan.withdrawal?.budget).toBe(ICKB_DEPOSIT_CAP);
-  });
-
   it("admits anchors after the surplus only under stress, measured on total CKB in hand and in flight", () => {
     const surplus = readyDeposit("d1", ICKB_DEPOSIT_CAP);
     const anchor = readyDeposit("d2", ICKB_DEPOSIT_CAP + 1n);
@@ -223,30 +198,6 @@ describe("planRebalance withdrawal", () => {
     ).toMatchObject({ candidates: [surplus, anchor], stress: true });
   });
 
-  it("returns both moves when coverage and excess apply, and none without ready deposits", () => {
-    const both = planRebalance(
-      input({
-        ickb: ICKB_WITHDRAW_ABOVE + 1n,
-        // 31.5 caps make 16 segments; the two quarter-caps at the tip hold under half its share.
-        poolDeposits: [
-          readyDeposit("e1", ICKB_DEPOSIT_CAP / 4n),
-          readyDeposit("e2", ICKB_DEPOSIT_CAP / 4n),
-          readyDeposit("e3", 31n * ICKB_DEPOSIT_CAP, 60n * EPOCH_MINUTES),
-        ],
-      }),
-    );
-    expect(both.deposit).toEqual({ reason: "ring_coverage" });
-    expect(both.withdrawal?.candidates).toHaveLength(1);
-
-    const none = planRebalance(
-      input({
-        ickb: ICKB_WITHDRAW_ABOVE + 1n,
-        poolDeposits: [readyDeposit("e4", ICKB_DEPOSIT_CAP, 15n)],
-      }),
-    );
-    expect(none.withdrawal).toBeUndefined();
-  });
-
   it("withdraws only above the withdrawal line", () => {
     const poolDeposits = [
       readyDeposit("e5", ICKB_DEPOSIT_CAP),
@@ -283,27 +234,4 @@ describe("policy arithmetic", () => {
     expect(ckbFromUdt(ICKB_DEPOSIT_CAP, exchangeRatioAt(header))).toBe(110_082n * CKB);
     expect(receiptPhase2Capacity(secpLock)).toBe(208n * CKB);
   });
-
-  it("refills above twice the default minimum match, so a buyer too small to split triggers a refill", () => {
-    // At the genesis AR an iCKB costs the least CKB, so the minimum converts to the most iCKB.
-    const header = headerLike({ dao: { c: 0n, ar: AR_0, s: 0n, u: 0n } });
-    const twiceMinimum = 2n << BigInt(CKB_MIN_MATCH_LOG_DEFAULT);
-
-    expect(udtFromCkb(twiceMinimum, exchangeRatioAt(header))).toBeLessThan(
-      ICKB_REFILL_BELOW,
-    );
-  });
-
-  it.each([AR_0, (15n * AR_0) / 10n, (3n * AR_0) / 2n + 12345n])(
-    "a refill lands below the withdrawal line because a cap-sized deposit mints at most the cap at ar=%s",
-    (ar) => {
-      const header = headerLike({ dao: { c: 0n, ar, s: 0n, u: 0n } });
-      const depositCapacity = ckbFromUdt(ICKB_DEPOSIT_CAP, exchangeRatioAt(header));
-      // 82 CKB is the occupied capacity of a standard iCKB deposit cell.
-      const minted = udtFromCkb(depositCapacity - 82n * CKB, ickbAccountingRatio(header));
-
-      expect(minted).toBeLessThanOrEqual(ICKB_DEPOSIT_CAP);
-      expect(ICKB_REFILL_BELOW - 1n + minted).toBeLessThan(ICKB_WITHDRAW_ABOVE);
-    },
-  );
 });

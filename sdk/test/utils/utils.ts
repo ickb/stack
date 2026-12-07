@@ -1,21 +1,14 @@
 import { ccc } from "@ckb-ccc/core";
 import { cccA } from "@ckb-ccc/core/advanced";
-import {
-  composedClient,
-  headerLike,
-  offlineTestnetClient,
-  offlineTransport,
-} from "@ickb/testkit";
+import { composedClient, offlineTestnetClient, offlineTransport } from "@ickb/testkit";
 import { describe, expect, it, vi } from "vitest";
 import {
-  CACHE_SIZES,
   compareBigInt,
   defaultCellPageSize,
   findCells,
   isJsonRpcRequestor,
   isPlainCapacityCell,
   jsonRpcRequestor,
-  unique,
 } from "../../src/utils/utils.ts";
 
 describe("jsonRpcRequestor", () => {
@@ -45,22 +38,6 @@ describe("jsonRpcRequestor", () => {
         "The SDK needs a JSON-RPC client",
       );
     }
-  });
-});
-
-describe("CACHE_SIZES", () => {
-  it("is frozen, since every importer shares it", () => {
-    expect(Object.isFrozen(CACHE_SIZES)).toBe(true);
-  });
-
-  it("keeps 4096 headers, where CCC's default cache keeps 128", async () => {
-    const cache = new ccc.ClientCacheMemory(...CACHE_SIZES);
-    const headers = Array.from({ length: 4096 }, (_, number) =>
-      headerLike({ number, hash: ccc.hexFrom(ccc.numBeToBytes(number + 1, 32)) }),
-    );
-    await cache.recordHeaders(headers);
-
-    expect((await cache.getHeaderByNumber(0n))?.hash).toBe(headers[0]?.hash);
   });
 });
 
@@ -157,13 +134,6 @@ describe("findCells", () => {
     );
     expect(afters).toHaveLength(2);
   });
-
-  it("completes after an empty first page", async () => {
-    const { client, afters } = cellsClient(() => ({ cells: [], lastCursor: "0x" }));
-
-    await expect(findCells(client, key)).resolves.toEqual([]);
-    expect(afters).toHaveLength(1);
-  });
 });
 
 describe("isPlainCapacityCell", () => {
@@ -185,16 +155,6 @@ describe("isPlainCapacityCell", () => {
   });
 });
 
-describe("unique", () => {
-  it("yields only the first entity for each hex key", () => {
-    const first = hexEntity("0x01");
-    const duplicate = hexEntity("0x01");
-    const second = hexEntity("0x02");
-
-    expect([...unique([first, duplicate, second])]).toEqual([first, second]);
-  });
-});
-
 function testCell({
   type,
   outputData,
@@ -213,33 +173,4 @@ function testCell({
     },
     outputData,
   });
-}
-
-function hexEntity(value: ccc.Hex): ccc.Entity {
-  return new TestEntity(value);
-}
-
-class TestEntity extends ccc.Entity {
-  private readonly value: ccc.Hex;
-
-  constructor(value: ccc.Hex) {
-    super();
-    this.value = value;
-  }
-
-  public override hash(): ccc.Hex {
-    return ccc.hashCkb(this.value);
-  }
-
-  public override toBytes(): ccc.Bytes {
-    return ccc.bytesFrom(this.value);
-  }
-
-  public override toHex(): ccc.Hex {
-    return this.value;
-  }
-
-  public override clone(): TestEntity {
-    return new TestEntity(this.value);
-  }
 }

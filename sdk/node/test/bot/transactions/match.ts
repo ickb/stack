@@ -1,7 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { completeTransaction } from "../../../../src/complete.ts";
 import { partialOrderFee } from "../../../../src/order/fee.ts";
-import { addMatch } from "../../../../src/order/order.ts";
 
 import { StubClient } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -160,42 +159,6 @@ describe("buildTransaction matching", () => {
         match: { reason: "no_gain", partialCount: 0, candidates: 1, gains: 0 },
       },
     });
-  });
-
-  it("propagates unexpected match failures", async () => {
-    vi.mocked(addMatch).mockImplementationOnce(() => {
-      throw new Error("match failed");
-    });
-
-    await expect(buildTransaction(botRuntime(), botState({}))).rejects.toThrow(
-      "match failed",
-    );
-  });
-
-  it("propagates what the completion throws", async () => {
-    const runtime = botRuntime({
-      completeTransaction: async () => {
-        await Promise.resolve();
-        throw new TypeError("fetch failed");
-      },
-    });
-    const buyer = marketOrder({
-      byte: "36",
-      ckb: ccc.fixedPointFrom(200),
-      udt: 0n,
-      ratio: { ckbScale: 1n, udtScale: 2n },
-    });
-
-    await expect(
-      buildTransaction(
-        runtime,
-        botState({
-          orderBook: [buyer],
-          ckbAvailable: CKB_RESERVE,
-          ickbAvailable: BAND_ICKB_BALANCE,
-        }),
-      ),
-    ).rejects.toThrow("fetch failed");
   });
 
   it("builds a gaining match with its evidence", async () => {

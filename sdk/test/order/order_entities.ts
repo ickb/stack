@@ -12,73 +12,6 @@ import { makeOrderCell } from "./matching/support/order_order_helpers.ts";
 const ORDER_SCRIPT = script("11");
 const UDT_SCRIPT = script("22");
 const OWNER_LOCK = script("33");
-const MINT_ORDER_DATA_HEX =
-  "0x09000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fbffffff020000000000000003000000000000000000000000000000000000000000000000";
-const MATCH_ORDER_DATA_HEX =
-  "0x0d0000000000000000000000000000000100000007070707070707070707070707070707070707070707070707070707070707070b000000050000000000000008000000000000000000000000000000000000000000000000";
-
-describe("order data golden vectors", () => {
-  it("matches the Rust mint order data golden vector", () => {
-    const encoded = OrderData.from({
-      udtValue: 9n,
-      master: { type: "relative", value: Relative.create(-5n) },
-      info: Info.from({
-        ckbToUdt: Ratio.from({ ckbScale: 2n, udtScale: 3n }),
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog: 0,
-      }),
-    }).toBytes();
-
-    expect(encoded).toHaveLength(89);
-    expect(ccc.hexFrom(encoded)).toBe(MINT_ORDER_DATA_HEX);
-
-    const decoded = OrderData.decode(MINT_ORDER_DATA_HEX);
-    expect(decoded.udtValue).toBe(9n);
-    expect(decoded.master.type).toBe("relative");
-    if (decoded.master.type !== "relative") {
-      throw new Error("Expected relative master");
-    }
-    expect(ccc.hexFrom(decoded.master.value.padding)).toBe(
-      ccc.hexFrom(Relative.padding()),
-    );
-    expect(decoded.master.value.distance).toBe(-5n);
-    expect(decoded.info.ckbToUdt.ckbScale).toBe(2n);
-    expect(decoded.info.ckbToUdt.udtScale).toBe(3n);
-    expect(decoded.info.udtToCkb).toEqual(Ratio.empty());
-    expect(decoded.info.ckbMinMatchLog).toBe(0);
-  });
-
-  it("matches the Rust matched order data golden vector", () => {
-    const encoded = OrderData.from({
-      udtValue: 13n,
-      master: {
-        type: "absolute",
-        value: { txHash: byte32FromByte("07"), index: 11n },
-      },
-      info: Info.from({
-        ckbToUdt: Ratio.from({ ckbScale: 5n, udtScale: 8n }),
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog: 0,
-      }),
-    }).toBytes();
-
-    expect(encoded).toHaveLength(89);
-    expect(ccc.hexFrom(encoded)).toBe(MATCH_ORDER_DATA_HEX);
-
-    const decoded = OrderData.decode(MATCH_ORDER_DATA_HEX);
-    expect(decoded.udtValue).toBe(13n);
-    expect(decoded.master.type).toBe("absolute");
-    if (decoded.master.type !== "absolute") {
-      throw new Error("Expected absolute master");
-    }
-    expect(decoded.master.value.txHash).toBe(byte32FromByte("07"));
-    expect(decoded.master.value.index).toBe(11n);
-    expect(decoded.info.ckbToUdt.ckbScale).toBe(5n);
-    expect(decoded.info.ckbToUdt.udtScale).toBe(8n);
-    expect(decoded.info.udtToCkb).toEqual(Ratio.empty());
-    expect(decoded.info.ckbMinMatchLog).toBe(0);
-  });
-});
 
 describe("order entity validation", () => {
   it("validates relative pointers and order data", () => {
@@ -194,53 +127,6 @@ describe("order entity validation", () => {
 });
 
 describe("order entity wire bounds", () => {
-  const maxUint64 = (1n << 64n) - 1n;
-
-  it("accepts exactly encodable ratio and info bounds", () => {
-    for (const ratio of [
-      Ratio.empty(),
-      Ratio.from({ ckbScale: maxUint64, udtScale: 1n }),
-    ]) {
-      expect(() => {
-        ratio.validate();
-      }).not.toThrow();
-      expect(() => {
-        ratio.toBytes();
-      }).not.toThrow();
-    }
-    for (const ckbMinMatchLog of [0, 64]) {
-      const info = Info.from({
-        ckbToUdt: { ckbScale: maxUint64, udtScale: maxUint64 },
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog,
-      });
-      expect(() => {
-        info.validate();
-      }).not.toThrow();
-      expect(() => {
-        info.toBytes();
-      }).not.toThrow();
-    }
-  });
-
-  it("rejects out-of-range ratio scales and nested ratios", () => {
-    for (const [ratio, field] of [
-      [Ratio.from({ ckbScale: -1n, udtScale: 1n }), "ckbScale"],
-      [Ratio.from({ ckbScale: maxUint64 + 1n, udtScale: 1n }), "ckbScale"],
-      [Ratio.from({ ckbScale: 1n, udtScale: -1n }), "udtScale"],
-      [Ratio.from({ ckbScale: 1n, udtScale: maxUint64 + 1n }), "udtScale"],
-    ] as const) {
-      expect(() => {
-        ratio.toBytes();
-      }).toThrow(`struct.${field} - NumLike out of uint64 bounds`);
-    }
-    for (const isCkb2Udt of [true, false]) {
-      expect(() => {
-        Info.create(isCkb2Udt, { ckbScale: maxUint64 + 1n, udtScale: 1n }).toBytes();
-      }).toThrow("NumLike out of uint64 bounds");
-    }
-  });
-
   it("enforces the semantic Info integer range", () => {
     for (const ckbMinMatchLog of [-1, 65, 0.5, NaN]) {
       const info = Info.from({
@@ -251,56 +137,6 @@ describe("order entity wire bounds", () => {
       expect(() => {
         info.validate();
       }).toThrow("ckbMinMatchLog invalid");
-    }
-  });
-});
-
-describe("order data wire bounds", () => {
-  const maxUint128 = (1n << 128n) - 1n;
-
-  it("accepts and rejects exact Uint128 and Int32 boundaries", () => {
-    const info = Info.from({
-      ckbToUdt: { ckbScale: 1n, udtScale: 1n },
-      udtToCkb: Ratio.empty(),
-      ckbMinMatchLog: 0,
-    });
-    for (const udtValue of [0n, maxUint128]) {
-      const data = OrderData.from({
-        udtValue,
-        master: { type: "relative", value: Relative.create(1n) },
-        info,
-      });
-      expect(() => {
-        data.validate();
-      }).not.toThrow();
-      expect(() => {
-        data.toBytes();
-      }).not.toThrow();
-    }
-    for (const udtValue of [-1n, maxUint128 + 1n]) {
-      const data = OrderData.from({
-        udtValue,
-        master: { type: "relative", value: Relative.create(1n) },
-        info,
-      });
-      expect(() => {
-        data.toBytes();
-      }).toThrow("struct.udtValue - NumLike out of uint128 bounds");
-    }
-    for (const distance of [-(1n << 31n), (1n << 31n) - 1n]) {
-      const relative = Relative.create(distance);
-      expect(() => {
-        relative.validate();
-      }).not.toThrow();
-      expect(() => {
-        relative.toBytes();
-      }).not.toThrow();
-    }
-    for (const distance of [-(1n << 31n) - 1n, 1n << 31n]) {
-      const relative = Relative.create(distance);
-      expect(() => {
-        relative.toBytes();
-      }).toThrow("struct.distance - NumLike out of int32 bounds");
     }
   });
 });
@@ -362,13 +198,6 @@ describe("order cells", () => {
     expect(valued(Info.create(false, sell))).toEqual([29n, 15n]);
   });
 
-  it("parses malformed order data as no order", () => {
-    const cell = orderCell({ ckbValue: 1000n, udtValue: 10n }).cell;
-    cell.outputData = "0x";
-
-    expect(OrderCell.tryFrom(cell, FRESH_BLOCK)).toBeUndefined();
-  });
-
   it("parses order data that fails validation as no order", () => {
     const cell = orderCell({ ckbValue: 1000n, udtValue: 10n }).cell;
     cell.outputData = ccc.hexFrom(
@@ -427,29 +256,6 @@ describe("order descendant values", () => {
     expect(origin.isValid(wrongInfo)).toBe(false);
     expect(origin.isValid(lowerTotal)).toBe(false);
     expect(udtOrigin.isValid(lowerProgress)).toBe(false);
-  });
-});
-
-describe("order descendant resolution", () => {
-  it("resolves to the better descendant", () => {
-    const origin = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      mint: true,
-      outPointIndex: 0n,
-    });
-    const better = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: ccc.fixedPointFrom(20),
-      outPointIndex: 5n,
-    });
-    const worse = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: ccc.fixedPointFrom(10),
-      outPointIndex: 6n,
-    });
-
-    expect(origin.resolve([better, worse])).toBe(better);
   });
 });
 

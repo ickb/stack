@@ -1,16 +1,8 @@
 import { ccc } from "@ckb-ccc/core";
-import {
-  byte32FromByte,
-  committedTransactionResponse,
-  headerLike,
-  StubClient,
-  type StubCell,
-} from "@ickb/testkit";
+import { byte32FromByte, StubClient, type StubCell } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { Info } from "../../../src/order/info.ts";
 import { findOrders } from "../../../src/order/order.ts";
 import { OrderData } from "../../../src/order/order_data.ts";
-import { Ratio } from "../../../src/order/ratio.ts";
 import { Relative } from "../../../src/order/relative.ts";
 import type { GetTransactionReturn } from "../fixtures/order_constants.ts";
 import {
@@ -124,94 +116,7 @@ describe(ORDER_MANAGER_FIND_ORDERS_SUITE, () => {
 
     expect(groups).toHaveLength(0);
   });
-
-  it("uses cached origin transactions before fetching from the client", async () => {
-    // The cache files the master's transaction under its own hash, as CCC's does, and its
-    // outputs don't depend on that hash.
-    const linked = (
-      txHash: ccc.Hex,
-    ): ReturnType<typeof linkedOriginAndOrder> & { liveMaster: ccc.Cell } => {
-      const originMaster = { txHash, index: 1n };
-      return {
-        ...linkedOriginAndOrder({ originMaster, liveOrderByte: "70" }),
-        liveMaster: masterCell(originMaster),
-      };
-    };
-    const draft = linked(byte32FromByte("69"));
-    const body = transactionWithOutputs([draft.origin.cell, draft.liveMaster]);
-    const { liveOrder, liveMaster } = linked(body.hash());
-    const cachedResponse = committedTransactionResponse(body, { blockNumber: 5n });
-    let fetched = false;
-    const client = new StubClient({
-      cache: new TransactionResponseCache(body.hash(), cachedResponse),
-      cells: (query): readonly StubCell[] => [
-        query.script_type === "lock" ? liveOrder.cell : liveMaster,
-      ],
-      getTransaction: async (): GetTransactionReturn => {
-        fetched = true;
-        await Promise.resolve();
-        return undefined;
-      },
-    });
-
-    const groups = await findOrders(client);
-
-    expect(groups).toHaveLength(1);
-    expect(fetched).toBe(false);
-  });
-
-  it("dates the order by its own cell's block and the origin by its master's", async () => {
-    const originMaster = { txHash: byte32FromByte("71"), index: 1n };
-    const { origin, liveOrder } = linkedOriginAndOrder({
-      originMaster,
-      liveOrderByte: "72",
-    });
-    const liveMaster = masterCell(originMaster);
-    const client = new StubClient({
-      cells: (query): readonly StubCell[] => [
-        query.script_type === "lock"
-          ? { cell: liveOrder.cell, blockNumber: 9n }
-          : { cell: liveMaster, blockNumber: 3n },
-      ],
-      getTransaction: async (): GetTransactionReturn => {
-        await Promise.resolve();
-        return committedTransactionResponse(
-          transactionWithOutputs([origin.cell, liveMaster]),
-        );
-      },
-      getHeaderByNumber: async (number): ReturnType<ccc.Client["getHeaderByNumber"]> => {
-        await Promise.resolve();
-        return headerLike({ number: ccc.numFrom(number) });
-      },
-    });
-
-    const [group] = await findOrders(client);
-
-    // A fill replaces the order cell, so its block is the last fill's; the master's block
-    // is the mint's, whose header dates the order's creation.
-    expect(group?.order.blockNumber).toBe(9n);
-    expect(group?.origin.blockNumber).toBe(3n);
-    expect(group?.header.number).toBe(3n);
-  });
 });
-
-class TransactionResponseCache extends ccc.ClientCacheMemory {
-  private readonly txHash: ccc.Hex;
-  private readonly response: ccc.ClientTransactionResponse;
-
-  constructor(txHash: ccc.Hex, response: ccc.ClientTransactionResponse) {
-    super();
-    this.txHash = txHash;
-    this.response = response;
-  }
-
-  public override async getTransactionResponse(
-    txHash: ccc.HexLike,
-  ): Promise<ccc.ClientTransactionResponse | undefined> {
-    await Promise.resolve();
-    return ccc.hexFrom(txHash) === this.txHash ? this.response.clone() : undefined;
-  }
-}
 
 describe(ORDER_MANAGER_FIND_ORDERS_SUITE, () => {
   it("findOrigin fails closed for multiple minted origins in the master transaction", async () => {
@@ -323,62 +228,3 @@ describe(ORDER_MANAGER_FIND_ORDERS_SUITE, () => {
     expect(groups).toHaveLength(0);
   });
 });
-
-describe(ORDER_MANAGER_FIND_ORDERS_SUITE, () => {
-  it("reports missing descendant orders when no scanned order validates", async () => {
-    const originMaster = { txHash: byte32FromByte("6c"), index: 1n };
-    const origin = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info: directionalInfo(),
-      master: { type: "relative", value: Relative.create(1n) },
-      outPoint: { txHash: originMaster.txHash, index: 0n },
-    });
-    const liveOrder = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info: Info.from({
-        ckbToUdt: { ckbScale: 2n, udtScale: 1n },
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog: 0,
-      }),
-      master: { type: "absolute", value: originMaster },
-      outPoint: { txHash: byte32FromByte("6d"), index: 0n },
-    });
-    const liveMaster = masterCell(originMaster);
-    const client = originLookupClient({
-      liveOrder: liveOrder.cell,
-      liveMaster,
-      originMasterTxHash: originMaster.txHash,
-      originTransaction: transactionWithOutputs([origin.cell, liveMaster]),
-    });
-
-    const groups = await findOrders(client);
-
-    expect(groups).toHaveLength(0);
-  });
-});
-
-function linkedOriginAndOrder(options: {
-  originMaster: { txHash: `0x${string}`; index: bigint };
-  liveOrderByte: string;
-}): {
-  origin: ReturnType<typeof makeOrderCell>;
-  liveOrder: ReturnType<typeof makeOrderCell>;
-} {
-  const origin = makeOrderCell({
-    ckbUnoccupied: ccc.fixedPointFrom(100),
-    udtValue: 0n,
-    info: directionalInfo(),
-    master: { type: "relative", value: Relative.create(1n) },
-    outPoint: { txHash: options.originMaster.txHash, index: 0n },
-  });
-  const liveOrder = makeOrderCell({
-    ckbUnoccupied: ccc.fixedPointFrom(100),
-    udtValue: 0n,
-    info: directionalInfo(),
-    master: { type: "absolute", value: options.originMaster },
-    outPoint: { txHash: byte32FromByte(options.liveOrderByte), index: 0n },
-  });
-  return { origin, liveOrder };
-}

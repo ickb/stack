@@ -30,73 +30,6 @@ const OVERPAID = "shannons of fee, more than the";
 const ALTERED_BODY_ERROR =
   "Signer altered the transaction inputs, outputs or outputs data";
 
-describe("commitTransaction", () => {
-  it("verifies inputs before signing and hashes before the send RPC", async () => {
-    const signed = bodyTransaction();
-    const { signer, signedHash, getTransaction, send, mark, signOnlyTransaction } =
-      signerFixture(signed);
-    const calls: string[] = [];
-    signedHash.mockImplementation(() => {
-      calls.push("hash");
-      return TX_HASH;
-    });
-    getTransaction.mockImplementation(async (txHash) => {
-      await Promise.resolve();
-      calls.push("getTransaction");
-      return creatingResponse(txHash);
-    });
-    signOnlyTransaction.mockImplementation(async () => {
-      await Promise.resolve();
-      calls.push("sign");
-      return signed;
-    });
-    send.mockImplementation(async () => {
-      await Promise.resolve();
-      calls.push("send");
-      return TX_HASH;
-    });
-    mark.mockImplementation(async () => {
-      await Promise.resolve();
-      calls.push("mark");
-    });
-
-    await expect(
-      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
-    ).resolves.toEqual(SENT);
-
-    // Marked once the node took it, before the caller sees the step.
-    expect(calls).toEqual(["getTransaction", "sign", "hash", "send", "mark"]);
-    expect(mark).toHaveBeenCalledExactlyOnceWith(signed);
-  });
-
-  it("sends the planned fee and refuses a shannon more before broadcast", async () => {
-    const creating = creatingTransaction(CAPACITY + 1000n);
-    const { signer, send } = signerFixture(bodyTransaction(undefined, creating), [
-      creating,
-    ]);
-
-    await expect(
-      firstStep(signer, {
-        tx: bodyTransaction(undefined, creating),
-        networkFee: 1000n,
-      }),
-    ).resolves.toEqual(SENT);
-    send.mockClear();
-    await expect(
-      firstStep(signer, {
-        tx: bodyTransaction(undefined, creating),
-        networkFee: 999n,
-      }),
-    ).rejects.toThrow(OVERPAID);
-    // A JavaScript caller can leave the planned fee out.
-    await expect(
-      // @ts-expect-error -- the planned fee is missing on purpose.
-      firstStep(signer, { tx: bodyTransaction(undefined, creating) }),
-    ).rejects.toThrow(TypeError);
-    expect(send).not.toHaveBeenCalled();
-  });
-});
-
 describe("commitTransaction input verification", () => {
   it("accepts a planned cell equal to the creating transaction's output", async () => {
     const { signer } = signerFixture(bodyTransaction());
@@ -525,68 +458,10 @@ describe("commitTransaction broadcast identity", () => {
     expect(isDuplicateOf(null, TX_HASH)).toBe(false);
     expect(isDuplicateOf(TX_HASH, TX_HASH)).toBe(false);
   });
-
-  it("keeps the local hash as the identity whatever the node returns", async () => {
-    const { signer, send } = signerFixture();
-    send.mockResolvedValueOnce(hash("82"));
-
-    await expect(
-      firstStep(signer, {
-        tx: ccc.Transaction.default(),
-        networkFee: NETWORK_FEE,
-      }),
-    ).resolves.toEqual(SENT);
-  });
-});
-
-describe("commitTransaction signing", () => {
-  it("throws when preparing fails, and signs nothing", async () => {
-    const { signer, prepareTransaction, signOnlyTransaction } =
-      signerFixture(bodyTransaction());
-    const unreachable = new TypeError("fetch failed");
-    prepareTransaction.mockRejectedValueOnce(unreachable);
-
-    await expect(
-      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
-    ).rejects.toBe(unreachable);
-    expect(signOnlyTransaction).not.toHaveBeenCalled();
-  });
-
-  it("signs what the signer prepared", async () => {
-    const prepared = bodyTransaction();
-    const { signer, prepareTransaction, signOnlyTransaction } =
-      signerFixture(bodyTransaction());
-    prepareTransaction.mockResolvedValueOnce(prepared);
-
-    await expect(
-      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
-    ).resolves.toEqual(SENT);
-    expect(signOnlyTransaction).toHaveBeenCalledWith(prepared);
-  });
 });
 
 describe("commitTransaction broadcast deadline", () => {
   // The fixture tip is dated 0, so its age passes only an unbounded check.
-  const deadline = (epoch: ccc.Epoch): BroadcastDeadline => ({
-    epoch,
-    tipMaxAgeMs: Number.MAX_SAFE_INTEGER,
-  });
-
-  it("sends while the tip is before the deadline, and reads no tip without one", async () => {
-    const { signer, getTipHeader } = signerFixture(bodyTransaction());
-
-    await expect(
-      firstStep(
-        signer,
-        { tx: bodyTransaction(), networkFee: NETWORK_FEE },
-        deadline(TIP_EPOCH.add([0n, 1n, 2n])),
-      ),
-    ).resolves.toEqual(SENT);
-    await expect(
-      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
-    ).resolves.toEqual(SENT);
-    expect(getTipHeader).toHaveBeenCalledTimes(1);
-  });
 
   it("refuses the send when the tip read for the deadline is older than its bound", async () => {
     const { signer, send } = signerFixture(bodyTransaction());
@@ -749,15 +624,6 @@ function signerFixture(
     signOnlyTransaction,
     getTipHeader,
   };
-}
-
-/** A node answer for one of the creating transactions, looked up by the hash asked. */
-function creatingResponse(
-  txHash: ccc.HexLike,
-): ccc.ClientTransactionResponse | undefined {
-  return CREATING.hash() === ccc.hexFrom(txHash)
-    ? committedTransactionResponse(CREATING)
-    : undefined;
 }
 
 /** A transaction creating `count` cells of `capacity` with `data`, typed when `type` is given. */

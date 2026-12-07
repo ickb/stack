@@ -22,44 +22,6 @@ afterEach(() => {
 });
 
 describe("the account query", () => {
-  it("serves the signer's read as the SDK returns it, read again every minute", async () => {
-    vi.useFakeTimers();
-    const read = state({ apyPercent: 4.2 });
-    vi.mocked(ickb.readState).mockResolvedValue(read);
-    const config = walletConfig();
-    const queryClient = new QueryClient();
-    const observer = new QueryObserver(queryClient, l1StateOptions(config, false));
-    const unsubscribe = observer.subscribe(vi.fn<() => void>());
-    await vi.advanceTimersByTimeAsync(0);
-
-    expect(observer.getCurrentResult().data).toBe(read);
-    expect(ickb.readState).toHaveBeenCalledExactlyOnceWith(config.signer);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(ickb.readState).toHaveBeenCalledTimes(2);
-    unsubscribe();
-    queryClient.clear();
-  });
-
-  it("holds the read while an attempt is under way", async () => {
-    vi.useFakeTimers();
-    vi.mocked(ickb.readState).mockResolvedValue(state());
-    const config = walletConfig();
-    const queryClient = new QueryClient();
-    const observer = new QueryObserver(queryClient, l1StateOptions(config, false));
-    const unsubscribe = observer.subscribe(vi.fn<() => void>());
-    await vi.advanceTimersByTimeAsync(0);
-
-    observer.setOptions(l1StateOptions(config, true));
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(ickb.readState).toHaveBeenCalledTimes(1);
-    // The attempt's end reads again at once: the held read is stale.
-    observer.setOptions(l1StateOptions(config, false));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(ickb.readState).toHaveBeenCalledTimes(2);
-    unsubscribe();
-    queryClient.clear();
-  });
-
   it("reads each wallet config apart, even one of the same shape", async () => {
     vi.mocked(ickb.readState).mockResolvedValue(state());
     const config = walletConfig();

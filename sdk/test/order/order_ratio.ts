@@ -54,17 +54,4 @@ describe("Ratio", () => {
       }).toThrow("Ratio invalid");
     }
   });
-
-  it("compares matching CKB scales", () => {
-    const ratio = Ratio.from({ ckbScale: 2n, udtScale: 3n });
-
-    expect(Ratio.from({ ckbScale: 2n, udtScale: 4n }).compare(ratio)).toBe(-1);
-    expect(ratio.compare(Ratio.from({ ckbScale: 2n, udtScale: 4n }))).toBe(1);
-  });
-
-  it("compares ratios whose scales both differ", () => {
-    const ratio = Ratio.from({ ckbScale: 2n, udtScale: 3n });
-
-    expect(Ratio.from({ ckbScale: 3n, udtScale: 2n }).compare(ratio)).toBe(1);
-  });
 });

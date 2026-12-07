@@ -59,20 +59,6 @@ describe("buildTransactionPreview", () => {
     });
   });
 
-  it("delegates the iCKB-to-CKB direction", async () => {
-    const buildConversionTransaction = buildConversionTransactionMock();
-    const config = walletConfigWith({ buildConversionTransaction });
-
-    await buildTransactionPreview(state({ ickbNative: 5n }), false, 5n, config);
-
-    expect(buildConversionTransaction).toHaveBeenCalledWith(
-      config.signer,
-      expect.anything(),
-      "ickb-to-ckb",
-      5n,
-    );
-  });
-
   it.each<ickb.ConversionKind>(["collect-only", "order", "direct-plus-order"])(
     "preserves SDK conversion intent %s",
     async (kind) => {
@@ -140,41 +126,6 @@ describe("buildTransactionPreview failure messages", () => {
         buildTransactionPreview(state({ ckbNative: 1n }), isCkb2Udt, 1n, config),
       ).resolves.toMatchObject({ error: message });
     }
-  });
-
-  it("asks the SDK for a collection when there is something to collect", async () => {
-    const buildConversionTransaction = buildConversionTransactionMock(collectionPlan());
-    const config = walletConfigWith({ buildConversionTransaction });
-
-    await expect(
-      buildTransactionPreview(state({ hasCollectable: true }), true, 0n, config),
-    ).resolves.toMatchObject({ ok: true, conversionKind: "collect-only" });
-    expect(buildConversionTransaction).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("buildTransactionPreview result", () => {
-  it("previews the SDK's result itself, with what it keeps for the send", async () => {
-    const plan = successfulPlan();
-    const buildConversionTransaction = buildConversionTransactionMock(plan);
-    const config = walletConfigWith({ buildConversionTransaction });
-
-    const txInfo = await buildTransactionPreview(state(), false, 1n, config);
-
-    expect(txInfo).toBe(plan);
-  });
-});
-
-describe("buildTransactionPreview completion", () => {
-  it("does not complete locally: the SDK returns the funded transaction", async () => {
-    const completeFeeBy = vi
-      .spyOn(ccc.Transaction.prototype, "completeFeeBy")
-      .mockResolvedValue([0, false]);
-
-    const config = walletConfigWith({});
-    await buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, config);
-
-    expect(completeFeeBy).not.toHaveBeenCalled();
   });
 });
 

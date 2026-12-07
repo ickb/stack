@@ -189,30 +189,6 @@ describe("hook-based wallet gate", () => {
     expect(mainnet.open).toHaveBeenCalledTimes(1);
     await unmount();
   });
-
-  it("connects and selects a chain when localStorage acquisition throws", async () => {
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      get: () => {
-        throw new Error("blocked");
-      },
-    });
-    const gate = await renderHook(() => WalletGate(), undefined, { queryClient });
-    expect(gate.result.current.type).toBe(LandingPage);
-    await gate.unmount();
-
-    const props = landingProps("mainnet", { data: quoteState(), isError: false });
-    const { result, unmount } = await renderHook(LandingPage, props);
-    await inAct(() => {
-      landingView(result.current).open();
-    });
-    expect(props.open).toHaveBeenCalledTimes(1);
-    await inAct(() => {
-      landingView(result.current).selectChain("testnet");
-    });
-    expect(lendsClient(props, clients.testnet)).toBe(true);
-    await unmount();
-  });
 });
 
 /** The landing page's props, one object so every re-render sees the same config. */

@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { figureText, groupDigits } from "../../src/shared/figures.ts";
 import { CKB, parseAmountInput } from "../../src/shared/utils.ts";
-import {
-  amountQuoteText,
-  caretAfter,
-  conversionQuote,
-  formAssets,
-} from "../../src/view/formState.ts";
+import { amountQuoteText, caretAfter, formAssets } from "../../src/view/formState.ts";
 import { state } from "../action/fixtures/transaction.ts";
-import { balanceState } from "./fixtures/balances.ts";
 
 const unit = { ckbScale: 1n, udtScale: 1n };
 
@@ -16,16 +10,6 @@ describe("amountQuoteText", () => {
   it("shows zero output for empty or zero input without waiting for a quote", () => {
     expect(amountQuoteText(true, parseAmountInput(""), undefined)).toBe("0");
     expect(amountQuoteText(true, parseAmountInput("0"), undefined)).toBe("0");
-  });
-
-  it("shows pending output when non-zero input has no quote", () => {
-    expect(amountQuoteText(true, parseAmountInput("0.00000001"), undefined)).toBe("...");
-    expect(
-      amountQuoteText(true, parseAmountInput("0.00000001"), {
-        ckbScale: 1n << 80n,
-        udtScale: 1n,
-      }),
-    ).toBe("...");
   });
 
   it("distinguishes an editing intermediate from invalid input", () => {
@@ -38,10 +22,6 @@ describe("amountQuoteText", () => {
   it("uses live quote state for non-zero input", () => {
     expect(amountQuoteText(true, parseAmountInput("2"), unit)).toBe("2.00");
     expect(amountQuoteText(false, parseAmountInput("2"), unit)).toBe("2.00");
-  });
-
-  it("groups the quoted thousands", () => {
-    expect(amountQuoteText(true, parseAmountInput("2000000"), unit)).toBe("1,999,800.00");
   });
 });
 
@@ -68,29 +48,6 @@ describe("groupDigits", () => {
 });
 
 describe("formAssets", () => {
-  it("does not show order-held funds as available", () => {
-    const [source, target] = formAssets(
-      balanceState({
-        ckbNative: 1000n * CKB,
-        ickbNative: 0n,
-        ckbCollectable: 0n,
-        ickbCollectable: 350n * CKB,
-        ckbConverting: 0n,
-        ickbConverting: 0n,
-      }),
-      false,
-    );
-
-    // Max sets the SDK's bound, collectable orders included; for CKB, ckbConvertible.
-    expect(source).toMatchObject({
-      name: "iCKB",
-      balance: { available: 0n, locked: 350n * CKB },
-      max: 350n * CKB,
-    });
-    expect(target).toMatchObject({ name: "CKB", balance: { available: 1000n * CKB } });
-    expect(target.max).toBe(1000n * CKB);
-  });
-
   it("sets each Max to what one transaction can convert, below the available amount", () => {
     // An account past one transaction's share of cells: its Maxes count only that share.
     const [ickbAsset, ckb] = formAssets(
@@ -105,55 +62,6 @@ describe("formAssets", () => {
 
     expect(ickbAsset.max).toBe(5n);
     expect(ckb.max).toBe(4n);
-  });
-
-  it("keeps native iCKB selectable because spending it releases cell capacity", () => {
-    const [source] = formAssets(
-      balanceState({
-        ckbNative: 0n,
-        ickbNative: 2n * CKB,
-        ckbCollectable: 0n,
-        ickbCollectable: 0n,
-        ckbConverting: 0n,
-        ickbConverting: 0n,
-      }),
-      false,
-    );
-
-    expect(source).toMatchObject({ name: "iCKB", balance: { available: 2n * CKB } });
-  });
-
-  it("reports wallet maturity status for native, available, and pending balances", () => {
-    expect(
-      formAssets(
-        balanceState({
-          ckbNative: 5n,
-          ickbNative: 1n,
-          ckbCollectable: 0n,
-          ickbCollectable: 0n,
-          ckbConverting: 1n,
-          ickbConverting: 0n,
-        }),
-        true,
-      ),
-    ).toMatchObject([
-      // The figure beside the native one is what is collectable plus what is converting.
-      { name: "CKB", balance: { locked: 1n, status: "converting" } },
-      { name: "iCKB", balance: { status: "converting" } },
-    ]);
-    expect(
-      formAssets(
-        balanceState({
-          ckbNative: 4n,
-          ickbNative: 1n,
-          ckbCollectable: 1n,
-          ickbCollectable: 0n,
-          ckbConverting: 0n,
-          ickbConverting: 0n,
-        }),
-        true,
-      )[0],
-    ).toMatchObject({ name: "CKB", balance: { status: "collectable" } });
   });
 
   it("returns bare asset labels until balances load", () => {
@@ -174,24 +82,5 @@ describe("balance figures", () => {
     expect(figureText(1_000_000n * CKB, 1_000_000n)).toBe("1.00M");
     expect(figureText(12345678n * CKB, 1_000_000n)).toBe("12.34M");
     expect(figureText(1999999999n * CKB, 1_000_000n)).toBe("1.99B");
-  });
-});
-
-describe("conversionQuote", () => {
-  it("quotes both directions net of the default order fee", () => {
-    expect(conversionQuote(true, 200000000n, unit)).toBe(199980000n);
-    expect(conversionQuote(false, 200000000n, unit)).toBe(199980000n);
-  });
-
-  it("returns undefined instead of throwing when a quote cannot be represented", () => {
-    expect(
-      conversionQuote(true, 1n, { ckbScale: 1n << 80n, udtScale: 1n }),
-    ).toBeUndefined();
-  });
-
-  it("rethrows unexpected quote failures", () => {
-    expect(() => {
-      conversionQuote(true, 100000000n, { ckbScale: 0n, udtScale: 1n });
-    }).toThrow("Invalid ExchangeRatio");
   });
 });

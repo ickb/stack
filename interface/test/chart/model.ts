@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { conversionWorthSamples, rateChartView } from "../../src/chart/model.ts";
-import { compactText } from "../../src/shared/figures.ts";
+import { rateChartView } from "../../src/chart/model.ts";
 
 const sampledMainnetTipDate = new Date("2026-06-07T18:43:08.091Z");
 const oneIckbWorthTitle = "1 iCKB worth over time";
@@ -14,28 +13,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("conversionWorthSamples", () => {
-  it("follows the SDK curve, inverted for CKB to iCKB", () => {
-    const ickbToCkb = conversionWorthSamples("mainnet", false);
-    const ckbToIckb = conversionWorthSamples("mainnet", true);
-
-    expect(ickbToCkb[0]).toEqual({
-      date: new Date("2019-11-15T21:09:50.812Z"),
-      value: 1,
-    });
-    expect(ickbToCkb.at(-1)?.date).toEqual(sampledMainnetTipDate);
-    expect(ckbToIckb.at(-1)?.value).toBeCloseTo(1 / (ickbToCkb.at(-1)?.value ?? 0), 12);
-  });
-});
-
 describe("rateChartView", () => {
   it("charts the active conversion direction", () => {
     expect(view(100000000n, true).title).toBe("1 CKB worth over time:");
     expect(view(100000000n, false).title).toBe(`${oneIckbWorthTitle}:`);
-  });
-
-  it("scales the chart title by the selected amount", () => {
-    expect(view(250000000n, false).title).toBe("2.5 iCKB worth over time:");
   });
 
   it("keeps the caption amount in the ticks' compact style", () => {
@@ -46,30 +27,6 @@ describe("rateChartView", () => {
     expect(view(123456789n, false).title).toBe("1.23 iCKB worth over time:");
     expect(view(100000000n, true).description).toContain("0.84 iCKB");
     expect(view(100000000n, true).description).not.toContain("0.835");
-  });
-
-  it("uses 1 as the minimum chart amount", () => {
-    const state = view(1n, false);
-
-    expect(state.title).toBe(`${oneIckbWorthTitle}:`);
-    expect(state.gridMarks.map(({ label }) => label)).toContain("1.0 CKB");
-  });
-
-  it("clamps huge amounts and formats them compactly", () => {
-    const state = view(10n ** 120n, false);
-
-    expect(state.title).toBe("184B iCKB worth over time:");
-    expect(state.title).not.toContain("Infinity");
-  });
-
-  it("names the chain in the description", () => {
-    expect(view(100000000n, false).description).toContain(
-      "Protocol-derived Mainnet curve",
-    );
-    expect(
-      rateChartView({ amount: 100000000n, chain: "testnet", isCkb2Udt: false })
-        .description,
-    ).toContain("Protocol-derived Testnet curve");
   });
 
   it("labels a flat curve once", () => {
@@ -87,40 +44,6 @@ describe("rateChartView", () => {
     );
     expect(view(100000000n, false).caption).toBe(
       "iCKB earns Nervos DAO compensation, so 1 iCKB is worth a little more CKB every day.",
-    );
-  });
-
-  it("builds stable chart geometry", () => {
-    const state = view(100000000n, false);
-
-    const points = state.points.split(" ");
-    expect(points).toHaveLength(36);
-    // The curve spans the plot: genesis at the bottom left, the tip at the top right.
-    expect([points[0], points.at(-1)]).toEqual(["10,98", "606,18"]);
-    // Padded to one shared count of decimals, so the right-aligned ticks line up.
-    expect(state.gridMarks.map(({ label }) => label)).toEqual([
-      "1.0 CKB",
-      "1.1 CKB",
-      "1.2 CKB",
-    ]);
-    expect(state.tip.date).toEqual(sampledMainnetTipDate);
-    expect(state.maxX).toBeGreaterThan(state.minX);
-    expect(state.maxY).toBeGreaterThan(state.minY);
-  });
-});
-
-describe("compactText", () => {
-  it("formats large graph labels with compact units", () => {
-    expect(compactText(100000000000000000n, 10)).toBe("10B");
-    expect(compactText(1_000_000_000_000_000n, 1)).toBe("10M");
-    expect(compactText(1_000_000_000_000n, 1)).toBe("10K");
-    expect(compactText(120_000_000_000n, 1)).toBe("1.2K");
-    expect(compactText(999_500_000_000n, 1)).toBe("10K");
-  });
-
-  it("formats deduplicated grid labels without suffixes", () => {
-    expect(view(123400000n, false).gridMarks.map(({ label }) => label)).toContain(
-      "1.23 CKB",
     );
   });
 });

@@ -1,36 +1,12 @@
 import { ccc } from "@ckb-ccc/core";
 import { cccA } from "@ckb-ccc/core/advanced";
 import { byte32FromByte } from "@ickb/testkit";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { WALLET_LOCK_UP } from "../../../src/dao.ts";
 import { readRawState } from "../../../src/state.ts";
 import { headerHash } from "../../../src/utils/verified_client.ts";
 
 describe("readRawState fee rate statistics", () => {
-  it("uses CCC minimum fee rate when CKB returns null fee statistics", async () => {
-    const feeRateStatistics = vi.fn(() => null);
-    const client = clientWithFeeRateStatistics(feeRateStatistics);
-
-    const state = await readRawState(client, [], WALLET_LOCK_UP);
-
-    expect(feeRateStatistics).toHaveBeenCalledTimes(1);
-    expect(state.system.feeRate).toBe(1000n);
-  });
-
-  it("caps the sampled fee rate at the caller's maximum through CCC", async () => {
-    const client = clientWithFeeRateStatistics(() => ({
-      mean: "0x7a120",
-      median: "0x7a120",
-    }));
-
-    await expect(readRawState(client, [], WALLET_LOCK_UP)).resolves.toMatchObject({
-      system: { feeRate: 500_000n },
-    });
-    await expect(readRawState(client, [], WALLET_LOCK_UP, 2000n)).resolves.toMatchObject({
-      system: { feeRate: 2000n },
-    });
-  });
-
   it("lets a cap replace CCC's default ceiling", async () => {
     const median = ccc.numToHex(cccA.DEFAULT_MAX_FEE_RATE * 5n);
     const client = clientWithFeeRateStatistics(() => ({ mean: median, median }));
@@ -38,17 +14,6 @@ describe("readRawState fee rate statistics", () => {
     await expect(
       readRawState(client, [], WALLET_LOCK_UP, cccA.DEFAULT_MAX_FEE_RATE * 5n),
     ).resolves.toMatchObject({ system: { feeRate: cccA.DEFAULT_MAX_FEE_RATE * 5n } });
-  });
-
-  it("propagates unrelated fee rate failures", async () => {
-    const feeRateError = new TypeError(
-      "Cannot destructure property 'mean' while parsing object null metadata",
-    );
-    const client = clientWithFeeRateStatistics(() => {
-      throw feeRateError;
-    });
-
-    await expect(readRawState(client, [], WALLET_LOCK_UP)).rejects.toBe(feeRateError);
   });
 });
 

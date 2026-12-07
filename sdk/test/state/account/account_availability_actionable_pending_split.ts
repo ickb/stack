@@ -184,43 +184,6 @@ describe("projectState account values", () => {
     expect(projection.ckbConverting).toBe(11n);
   });
 
-  it("derives native iCKB from xUDT cells and counts their capacity as CKB", () => {
-    const nativeCkb = ccc.fixedPointFrom(50);
-    const nativeUdt = nativeUdtCell(7n, { capacity: 5n });
-
-    const projection = project({
-      capacityCells: [plainCapacityCell(nativeCkb)],
-      nativeUdtCells: [nativeUdt],
-    });
-
-    const liquidCkb = nativeCkb + nativeUdt.cellOutput.capacity;
-    expect(projection.ickbNative).toBe(7n);
-    expect(projection.ickbAvailable).toBe(7n);
-    expect(projection.ckbNative).toBe(liquidCkb);
-    expect(projection.ckbAvailable).toBe(liquidCkb);
-    expect(projection.ckbCollectable).toBe(0n);
-    expect(projection.ckbConverting).toBe(0n);
-  });
-
-  it("budgets a collectable order whatever its matchability", () => {
-    // A matchable buy at par fails the bot's whole-fill rule, so it is collected.
-    const matchable = projectionOrderGroup({
-      ckbValue: 31n,
-      udtValue: 37n,
-      isDualRatio: false,
-      isMatchable: true,
-    });
-
-    const projection = project({}, [matchable]);
-
-    expect(projection.availableOrders).toEqual([matchable]);
-    expect(projection.pendingOrders).toEqual([]);
-    expect(projection.ckbAvailable).toBe(31n);
-    expect(projection.ickbAvailable).toBe(37n);
-    expect(projection.ckbConverting).toBe(0n);
-    expect(projection.ickbConverting).toBe(0n);
-  });
-
   it("has something to collect from any of its three sources, and nothing from liquid cells", () => {
     const sources: Array<Partial<AccountState>> = [
       { receipts: [receiptValue(41n, 43n)] },

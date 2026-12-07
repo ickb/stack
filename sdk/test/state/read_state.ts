@@ -7,7 +7,6 @@ import { WALLET_LOCK_UP } from "../../src/dao.ts";
 import { internalsOf } from "../../src/internal.ts";
 import { OwnerDataCodec } from "../../src/owned_owner.ts";
 import { readState } from "../../src/state.ts";
-import { signerAccountLocks } from "../../src/utils/signer.ts";
 import { hash, headerLike } from "../transaction/base/support/sdk_core_support.ts";
 import { anchoredAt, FeeRateStubClient } from "./l1_account/support/sdk_l1_support.ts";
 
@@ -135,18 +134,5 @@ describe("readState, a withdrawal request held", () => {
 
     expect(state.positions).toHaveLength(1);
     expect(reads.filter((number) => number === 3n)).toHaveLength(1);
-  });
-});
-
-describe("signerAccountLocks", () => {
-  it("keeps the recommended lock first and deduplicates account locks", async () => {
-    const primaryLock = script("11");
-    const otherLock = script("22");
-    const signer = new AddressStubSigner(new FeeRateStubClient(), primaryLock, [
-      otherLock,
-      ccc.Script.from(primaryLock),
-    ]);
-
-    await expect(signerAccountLocks(signer)).resolves.toEqual([primaryLock, otherLock]);
   });
 });

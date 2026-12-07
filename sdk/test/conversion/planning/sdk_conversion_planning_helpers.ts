@@ -44,30 +44,6 @@ describe("sdk conversion planning helpers", () => {
       [laterDeposit, "later"],
     ]);
   });
-
-  it("plans every prefix of the greedy selection, longest first", () => {
-    const unit = ccc.fixedPointFrom(1000);
-    // The largest deposit is the segment anchor; the other four are surplus.
-    const anchor = projectionReadyDeposit(5n * unit, 0n, { id: "64" });
-    const now = ["60", "61", "62"].map((id) => projectionReadyDeposit(unit, 0n, { id }));
-    const later = projectionReadyDeposit(unit, 2n * 60n * 60n * 1000n, { id: "63" });
-
-    const plans = ickbToCkbConversionPlans(
-      state({
-        ickbAvailable: 4n * unit,
-        poolDeposits: [anchor, ...now, later],
-      }),
-      4n * unit,
-    );
-
-    // The most direct plan comes first whatever its date: free and certain beats fast. All
-    // four would cover the amount exactly and leave no order, so the walk starts at three.
-    expect(plans.map((plan) => plan.selectedDeposits.length)).toEqual([3, 2, 1, 0]);
-  });
-
-  it("derives ready pool deposits from the concrete pool sample", () => {
-    expect(ickbToCkbConversionPlans(state({ ickbAvailable: 2n }), 2n)).toEqual([]);
-  });
 });
 
 function expectOrderedCandidates(

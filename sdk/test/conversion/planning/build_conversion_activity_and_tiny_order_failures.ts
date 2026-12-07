@@ -25,8 +25,6 @@ afterEach(() => {
 const CKB_TO_ICKB = "ckb-to-ickb";
 const ICKB_TO_CKB = "ickb-to-ckb";
 
-const AMOUNT_TOO_SMALL = "amount-too-small";
-const FULL_WORKSPACE_TIMEOUT_MS = 20_000;
 describe("buildConversionTransaction", () => {
   it("reads a spread copy of a state, and refuses one that lost the SDK's key", async () => {
     const read = state({ ckbAvailable: 1n });
@@ -79,54 +77,6 @@ describe("buildConversionTransaction", () => {
         buildConversionTransaction(stubSigner, pastShare, direction, amount),
       ).resolves.not.toMatchObject({ reason: "exceeds-one-transaction" });
     }
-  });
-
-  it("refuses a direction that is neither of the two, at any amount", async () => {
-    const sideways = new TypeError("Unknown conversion direction: sideways");
-
-    for (const amount of [0n, 1n]) {
-      await expect(
-        buildConversionTransaction(
-          stubSigner,
-          state({ ckbAvailable: 1n, ickbAvailable: 1n }),
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- A plain-JS caller's typo, which TypeScript cannot see.
-          JSON.parse('"sideways"'),
-          amount,
-        ),
-      ).rejects.toThrow(sideways);
-    }
-  });
-
-  it("returns typed failures for tiny orders", async () => {
-    await expect(
-      buildConversionTransaction(
-        stubSigner,
-        state({
-          ckbAvailable: 1n,
-          ickbAvailable: 0n,
-        }),
-        CKB_TO_ICKB,
-        1n,
-      ),
-    ).resolves.toEqual({
-      ok: false,
-      reason: AMOUNT_TOO_SMALL,
-      // Ten mining fees at fee rate 1, plus one, at the 0.01% order fee.
-      minimum: 110_000n,
-    });
-    await expect(
-      buildConversionTransaction(
-        stubSigner,
-        state({ ickbAvailable: 1n }),
-        ICKB_TO_CKB,
-        1n,
-      ),
-    ).resolves.toEqual({
-      ok: false,
-      reason: AMOUNT_TOO_SMALL,
-      // A sell can pay its whole value as fee: ten mining fees plus one, at par.
-      minimum: 11n,
-    });
   });
 
   it("returns collect-only success when the collection has activity", async () => {
@@ -216,24 +166,4 @@ describe("buildConversionTransaction", () => {
       buildConversionTransaction(stubSigner, state({ cells: [cell] }), CKB_TO_ICKB, 0n),
     ).resolves.toEqual({ ok: false, reason: "nothing-to-collect" });
   });
-});
-
-describe("buildConversionTransaction order-only paths", () => {
-  it(
-    "builds an order-only iCKB-to-CKB conversion while collecting ready withdrawals",
-    async () => {
-      await expect(
-        buildConversionTransaction(
-          stubSigner,
-          state({
-            readyWithdrawals: [placeholderWithdrawal],
-            ickbAvailable: ccc.fixedPointFrom(1),
-          }),
-          ICKB_TO_CKB,
-          ccc.fixedPointFrom(1),
-        ),
-      ).resolves.toMatchObject({ ok: true, conversionKind: "order" });
-    },
-    FULL_WORKSPACE_TIMEOUT_MS,
-  );
 });

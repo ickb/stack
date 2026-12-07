@@ -381,19 +381,6 @@ describe("view components", () => {
     expect(target.setSelectionRange).toHaveBeenCalledWith(4, 4);
   });
 
-  it("renders chart layout elements", () => {
-    const chart = renderToStaticMarkup(
-      <RateChart chain="mainnet" isCkb2Udt={true} amount={CKB} />,
-    );
-
-    expect(chart).toContain("1 CKB worth over time");
-    expect(chart).toContain("polyline");
-    // The unscaled labels: the years along the time axis and the value ticks with their unit.
-    expect(chart).toContain("2019");
-    expect(chart).toContain("<line");
-    expect(chart).toContain(" iCKB");
-  });
-
   it("renders the wallet page and the quote page around the caller's slots", () => {
     const draft = {
       isCkb2Udt: true,

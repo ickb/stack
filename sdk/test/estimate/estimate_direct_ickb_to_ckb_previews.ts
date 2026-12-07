@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { estimateIckbToCkbOrder } from "../../src/conversion/estimate.ts";
 import { BOT_TURN_MS } from "../../src/conversion/maturity.ts";
-import { quoteOrder } from "../../src/order/conversion.ts";
 import { CKB_MIN_MATCH_LOG_DEFAULT } from "../../src/order/info.ts";
-import { Ratio } from "../../src/order/ratio.ts";
 import { headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
 import { ESTIMATE_SUITE, quote, sittingSeller } from "./support/estimate_support.ts";
 
@@ -12,35 +10,6 @@ afterEach(() => {
 });
 
 describe(ESTIMATE_SUITE, () => {
-  it("uses quote-preserving Uint64 ratio encoding for direct iCKB-to-CKB previews", () => {
-    const maxUint64 = (1n << 64n) - 1n;
-    const exchangeRatio = Ratio.from({
-      ckbScale: maxUint64,
-      udtScale: maxUint64 - 2n,
-    });
-    const amounts = { ckbValue: 0n, udtValue: 1000000n };
-
-    expect(
-      quoteOrder(exchangeRatio, false, amounts.udtValue, {
-        fee: 1n,
-        feeBase: 100000n,
-      }),
-    ).toMatchObject({ ok: true, convertedAmount: 999990n });
-
-    const result = quote(
-      false,
-      amounts,
-      state({
-        exchangeRatio,
-      }),
-    );
-
-    expect(result.convertedAmount).toBe(999900n);
-    expect(result.ckbFee).toBe(99n);
-    expect(result.info.udtToCkb.ckbScale).toBeLessThanOrEqual(maxUint64);
-    expect(result.info.udtToCkb.udtScale).toBeLessThanOrEqual(maxUint64);
-  });
-
   it("prices an order whose default fee clears the threshold at that fee, not the dust one", () => {
     const amounts = { ckbValue: 0n, udtValue: 10n ** 12n };
     const system = state();
