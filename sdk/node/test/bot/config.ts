@@ -15,7 +15,7 @@ describe("readBotMaxFeeRate", () => {
   it("rejects a non-integer or a value below the floor, naming only the variable", () => {
     for (const value of ["999", "0", "1e3", "1000.5", "-1000", " 1000", "0x3e8"]) {
       expect(() => readBotMaxFeeRate({ BOT_MAX_FEE_RATE: value })).toThrow(
-        "Invalid env BOT_MAX_FEE_RATE: expected an integer of at least 1000",
+        /^Invalid env BOT_MAX_FEE_RATE: expected an unsigned integer of at least 1000$/u,
       );
     }
   });

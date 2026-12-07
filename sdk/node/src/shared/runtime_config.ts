@@ -106,6 +106,28 @@ export function optionalEnv(env: NodeJS.ProcessEnv, name: string): string | unde
   return value === "" ? undefined : value;
 }
 
+/**
+ * An unsigned decimal integer from an env value, at least `min` and under `below` when given.
+ * The error names the variable and the range, never the value.
+ */
+export function parseUnsignedEnv(
+  name: string,
+  value: string,
+  { min = 0n, below }: { min?: bigint; below?: bigint } = {},
+): bigint {
+  const parsed = /^(?:0|[1-9]\d*)$/u.test(value) ? BigInt(value) : -1n;
+  // A bigint compared with undefined is false, so the `below` guard is for the types alone.
+  // Stryker disable next-line ConditionalExpression: see above.
+  if (parsed < min || (below !== undefined && parsed >= below)) {
+    const atLeast = min > 0n ? ` of at least ${min.toString()}` : "";
+    const under = below === undefined ? "" : ` less than ${below.toString()}`;
+    throw new Error(
+      `Invalid env ${name}: expected an unsigned integer${atLeast}${under}`,
+    );
+  }
+  return parsed;
+}
+
 function requireEnv(env: NodeJS.ProcessEnv, name: string): EnvValue {
   const value = optionalEnv(env, name);
   if (value === undefined) {

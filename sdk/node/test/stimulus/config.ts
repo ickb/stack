@@ -82,7 +82,7 @@ describe("readStimulusOverride", () => {
       "Invalid env STIMULUS_FEE: expected an unsigned integer",
     );
     expect(() => readStimulusOverride({ STIMULUS_FEE: "100000" })).toThrow(
-      "Invalid env STIMULUS_FEE: expected less than 100000",
+      "Invalid env STIMULUS_FEE: expected an unsigned integer less than 100000",
     );
   });
 });
