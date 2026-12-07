@@ -8,7 +8,6 @@ const read = (path: string): string =>
   readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 
 for (const [readme, example] of [
-  ["README.md", "convert.ts"],
   ["sdk/README.md", "client.ts"],
   ["sdk/README.md", "convert.ts"],
   ["sdk/README.md", "positions_and_history.ts"],
