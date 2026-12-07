@@ -11,7 +11,10 @@ export const DAO_OUTPUT_LIMIT = 64;
  * Deposit-header indices the deployed DAO script can address in a phase-2 witness.
  *
  * @remarks The script reads one byte of the u64 field (RFC 0023 erratum,
- * nervosnetwork/rfcs pull 456).
+ * nervosnetwork/rfcs pull 456). The projection caps the ready batch at this many and the
+ * builder puts their deposit headers first, so each stays addressable. The builder doesn't
+ * check the index again, since every build reads its state through that projection: a
+ * wrong index would reach the node, which only then refuses it.
  */
 export const DAO_HEADER_INDEX_LIMIT = 256;
 

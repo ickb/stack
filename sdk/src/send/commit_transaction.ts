@@ -161,7 +161,9 @@ export async function* commitTransaction(
       // A rejection after marking, the only failed end that can follow one: CCC has no call
       // that takes back the marks of one send (ccc#378), so the whole cache goes, or its
       // inputs would refuse every build until a reload. A clear that throws leaves the marks,
-      // the same accepted stall, rather than throwing after the broadcast.
+      // the same accepted stall, rather than throwing after the broadcast. Undoing only this
+      // send was rejected: a send chained on it must be undone too, and the cache finds such
+      // a child only partly, through optional calls and bodies the memory cache evicts.
       await settled(async () => cache.clear());
     }
     yieldedAt = Date.now();
@@ -314,7 +316,9 @@ async function verifiedInputs(
 // at the block that committed the request, which the node must prove
 // (assertCommittedIn), once per request transaction. The deposit header is then the one
 // the cell's data numbers and the request header the real request block, so dao.c's own
-// rules settle the rest on chain.
+// rules settle the rest on chain. Re-pricing through a verified client was rejected: it reads
+// the answer CCC read, so it catches only a node that changes it between two reads. This
+// check also stands in for CCC's fee-rate ceiling, which sendTransactionNoCache skips.
 async function verifiedFee(
   client: ccc.Client,
   signed: ccc.Transaction,
@@ -349,7 +353,11 @@ async function verifiedFee(
  * An outpoint names its transaction, not the block that committed it, so a phase-2 input
  * valued at the request header the node names could otherwise be valued at another
  * request block of the same transaction. The proof is a Merkle path from the transaction
- * hash to the header's transactions root, which the header's own hash binds.
+ * hash to the header's transactions root, which the header's own hash binds. Rejected:
+ * reading the whole block, the same proof at up to hundreds of kilobytes; a second node,
+ * trust in place of proof; valuing every request at the highest-numbered dep, which splits
+ * withdrawals by block. Not cached: a request is spent once, so a pair is proven again only
+ * when a failed send is rebuilt.
  */
 async function assertCommittedIn(
   client: ccc.Client,
@@ -407,7 +415,11 @@ function economicBody(tx: ccc.TransactionLike): ccc.Hex {
   return ccc.Transaction.from({ inputs, outputs, outputsData }).hash();
 }
 
-/** A node's raw `get_transaction` status record (verbosity 1), the fields read here. */
+/**
+ * A node's raw `get_transaction` status record (verbosity 1), the fields read here. Raw,
+ * since CCC's typed read hides a rejected transaction behind a null body and so loses the
+ * recorded reason; the body is never read.
+ */
 function rawTransactionStatus(response: unknown): {
   status: string | undefined;
   reason: string | undefined;

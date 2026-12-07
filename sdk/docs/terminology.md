@@ -1,6 +1,6 @@
 # Words to Show Users
 
-Show users one vocabulary across the apps that integrate iCKB, so someone moving between them meets the same words. Where the [iCKB DApp](../../interface/README.md), the app behind ickb.org, and [NervDAO](https://github.com/ckb-devrel/nervdao) differ, the clearer word for a user who does not know the SDK wins, whichever app shows it; the other app adopts it in time. The SDK names are for code, not for the screen.
+Apps that integrate iCKB show one vocabulary, so someone moving between them meets the same words. Where two apps differ, such as the [iCKB DApp](../../interface/README.md) and [NervDAO](https://github.com/ckb-devrel/nervdao), the clearer word for a user who doesn't know the SDK wins. The SDK names are for code, not for the screen.
 
 | Concept                          | Show users                                                                                                                                           | Avoid                                  | SDK name                                                                                  |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ Show users one vocabulary across the apps that integrate iCKB, so someone moving
 | An approximate figure            | `≈` between two amounts, spaced (`1 CKB ≈ 0.83 iCKB`) or closed before a converted amount (`≈0.83 iCKB`); `~` closed before a lone figure (`~2.09%`) |                                        |                                                                                           |
 | Conversions fully collected      | Completed                                                                                                                                            |                                        | `readHistory` entries not in `positions`                                                  |
 
-The outcomes an app shows, of a build, a commit or its own reads, follow the same rule. An app's checks of the typed amount stay its own, since the apps differ there: the iCKB DApp reads an empty field as a collection and asks to finish a lone `.`, while NervDAO, where Collect has its own button, asks for an amount at zero. Wallet-connection and network words (connect, network switch, Mainnet/Testnet, faucet) stay each app's own too.
+The outcomes an app shows, of a build, a commit or its own reads, follow the same rule. The checks of the typed amount stay each app's own, as do wallet-connection and network words.
 
 The transaction hash, linked to the explorer, shows only on a final outcome: confirmed, rejected, abandoned, or still confirming at an app's watch limit; not on the waiting or retry messages. The cause of a sent or pending step is logged, not shown: the commit retries by itself and the transaction may still confirm, so the error would only read as a failure; an abandoned step's cause repeats one already logged. The cause of a not-signed or rejected outcome is shown, since the user acts on it.
 

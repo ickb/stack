@@ -50,7 +50,11 @@ type CollectSteps = Pick<
  * and names the chain through its client; the send signs with it. The cells the
  * transaction is funded from and the change lock that owns its outputs come from `state`.
  * @param state - The state the conversion is planned from, as `readState` returned it or
- * a spread copy.
+ * a spread copy. The build takes no cells or outputs from the caller: caller inputs would
+ * need room in the input shares, which already fill the 2,048 the iCKB xUDT script allows,
+ * and a contended input of another protocol would get the conversion rejected; caller
+ * outputs would stop Max from holding, and a rejected conversion would cancel the app's
+ * action with it.
  * @param amount - The input amount in the source asset; zero builds the collection alone,
  * which does not use `direction` beyond checking it is one of the two.
  */
@@ -92,7 +96,9 @@ export async function buildConversionTransaction(
  * Whether the client cache marks an input of `tx` unusable: a send through CCC or
  * `commitTransaction` that the chain has not settled spends it. The state read lists
  * committed cells only, so without this the conversion would race that send for the cell.
- * The cache only refuses here: it never values a cell or adds one.
+ * The cache only refuses here: it never values a cell or adds one. Rejected: leaving marks to
+ * the app, which then must know the race; excluding marked cells from the balances or Max,
+ * where a stale mark would hide funds; a cache of the SDK's own, whose marks no app send sees.
  */
 async function spendsPending(client: ccc.Client, tx: ccc.Transaction): Promise<boolean> {
   const marks = await Promise.all(

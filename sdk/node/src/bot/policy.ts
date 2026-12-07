@@ -12,7 +12,8 @@ import { spendableCkb } from "../shared/reserve.ts";
 
 // The inventory band the pre-rewrite bot ran for a year: refill under 2,000 iCKB,
 // withdraw above 120,000 keeping 20,000, so a refill lands far below the withdrawal
-// line and a withdrawal keeps ten times the refill line.
+// line and a withdrawal keeps ten times the refill line. The funding advice in
+// node/docs/deployment.md follows from these lines: recompute it when they change.
 // The refill line must exceed twice `CKB_MIN_MATCH_LOG_DEFAULT`'s minimum, converted to
 // iCKB, so a buyer that is too small to split cannot wait above the refill threshold.
 export const ICKB_REFILL_BELOW = ICKB_DEPOSIT_CAP / 50n;
@@ -74,6 +75,16 @@ export interface RebalancePlan {
  * Refill under 2,000 iCKB keeping the reserve; seed the ring keeping one deposit more, the
  * line stress restores, measured on total CKB. Withdraw ready surplus while over 120,000 iCKB, keeping 20,000;
  * anchors too under stress. Rationale in node/docs/rebalancing.md.
+ *
+ * Requests in flight count toward the stress line, or a second anchor goes to the same
+ * dip. A coverage deposit keeps the line, so it can't cause stress: keeping only the
+ * reserve let stress withdraw the next segment's anchor, which the matured CKB then seeded
+ * again. The refill keeps only the reserve: a bot
+ * with one deposit of CKB and no iCKB gets CKB only from buyers, who need its iCKB.
+ * Rejected: gating stress on the book, which an owner can cancel through any interface
+ * while a request can't be taken back; a fraction of a deposit as the line, since
+ * immediate service saturates at one deposit; more than one, which removes a seed from
+ * every levelling cycle for a tail partials already cover.
  */
 export function planRebalance(input: RebalanceInput): RebalancePlan {
   const { tip, lockUp, ickb, ckb, pendingCkb, depositCost, poolDeposits } = input;

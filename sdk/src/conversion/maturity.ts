@@ -82,7 +82,12 @@ function ckbToIckbOrderMaturity(
  * supply falls back to the last date, which waits on no DAO growth: the pool always covers
  * an ask at or below par, and an ask above par is never fillable whole, so it is collectable and
  * never dated here. `self` is the order's master when it is on the book: the master names
- * the order for its whole life, where the order cell moves with every fill.
+ * the order for its whole life, where the order cell moves with every fill. The bot's
+ * balance isn't read: naming an operator wallet in a published library would turn a key
+ * rotation into an SDK release. Left out, so the date runs optimistic under sustained
+ * selling: requests already in flight; wallet plans withdrawing up to seven days ahead
+ * (WALLET_LOCK_UP) while the bot looks an hour ahead; a deposit rolling a cycle while the
+ * bot is down; the iCKB the bot keeps per claim cluster.
  */
 function ickbToCkbOrderMaturity(
   info: Info,

@@ -19,7 +19,9 @@ export interface RingSegment {
  */
 export function ringSegments(poolDeposits: readonly DepositCell[]): RingSegment[] {
   // Value, not count: zero-value deposits, made without iCKB Logic running, must not add segments.
-  // Two caps per segment, not one: the room the bot's own fills need, see node/docs/maturity_ring.md.
+  // Two caps per segment, not one: a covered ring holds about one cap per segment, so with
+  // one, the bot's own fills after a doubling would double the ring again. No hysteresis on
+  // the count: user withdrawal plans need the ring to be a pure function of the pool.
   const totalUdt = poolDeposits.reduce((sum, deposit) => sum + deposit.udtValue, 0n);
   let segmentCount = 1;
   while (BigInt(segmentCount) * 2n * ICKB_DEPOSIT_CAP < totalUdt) {

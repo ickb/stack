@@ -11,8 +11,10 @@ import { ccc } from "@ckb-ccc/core";
  * (`Cell.getNervosDaoInfo`, in the send) reads headers through the client it is given.
  * One wrapper lives for one state read or one send, so its shared reads (a block's header,
  * a creating transaction) never outlive what a reorg could change, and a failed one fails
- * that read as a whole rather than being retried.
- * Why each check exists: sdk/docs/node_trust.md.
+ * that read as a whole rather than being retried. Completion, signing and the status reads
+ * use the signer's client unwrapped on purpose: the send checks every cell completion
+ * valued, witnesses and cell deps belong to the signer, and a status has nothing to check
+ * against. Why each check exists: sdk/docs/node_trust.md.
  */
 export function verifiedClient(inner: ccc.Client): ccc.Client {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- a ccc.Proxy.Base subclass has Client.prototype in its runtime chain, but the rule cannot see through the mixin's intersection-typed base.

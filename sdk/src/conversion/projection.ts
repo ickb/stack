@@ -25,8 +25,10 @@ import type {
 } from "./types.ts";
 
 // Each input kind's share of one transaction's 2,048 inputs, the largest first; an account
-// with more waits for later transactions. Why each share:
-// sdk/docs/transaction_limits.md#shares-of-the-inputs; input_shares.ts checks the sum.
+// with more waits for later transactions. Collected orders take two inputs each (order and
+// master), ready withdrawals two (request and owner), and a plan keeps 90: up to 32
+// withdrawn pool deposits and the bot's 58 matches. input_shares.ts checks the sum
+// (sdk/docs/transaction_limits.md#shares-of-the-inputs).
 
 /** Receipts one transaction completes. */
 export const MAX_OFFERED_RECEIPTS = 128;
@@ -174,7 +176,8 @@ const FEE_MARGIN = ccc.One;
  * @remarks The order-only shape, not a deposit: an order brings the bot the CKB it is
  * usually short of, and its 0.01% fee is earned back by DAO interest in under two days
  * (mainnet's rate was 2.0% a year in November 2026). A deposit shape would need a receipt reserve and a round-down for remainders an
- * order cannot represent.
+ * order cannot represent. Accepted: at Max the walk first tries every deposit plan above
+ * the order-only one, which only a very large account on many cells notices.
  */
 function convertibleCkb(
   {
@@ -225,7 +228,9 @@ function convertibleCkb(
 /**
  * One part of a conversion the account holds, valued as its position counts it. Whether it
  * is collectable now is the projection's split, not a date: a part still converting
- * carries when it is expected collectable.
+ * carries when it is expected collectable. A date at or before the tip meaning ready was
+ * rejected: it would collect an order whose estimate passed while the bot would still fill
+ * it, and a collectable part would need a made-up date.
  */
 interface Part {
   txHash: ccc.Hex;
@@ -411,6 +416,9 @@ function udtOf(cell: ccc.Cell): bigint {
  * a withdrawal's owner cell (sdk/docs/projection.md#cell-space). Zero for any other cell. The
  * build values the cells it creates and the projection the cells it collects by this one
  * rule, so a conversion's cell space reads the same at its request and at its collection.
+ * It stays inside `ckbCollectable`, so the three balance parts still add up to what the
+ * account holds; a figure per position or per build would only repeat the one total a
+ * collect screen shows.
  */
 export function cellSpaceOf(cell: ccc.CellAny): bigint {
   const { lock, type, capacity } = cell.cellOutput;
