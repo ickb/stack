@@ -39,8 +39,8 @@ export type ConversionTransactionResult =
           readyAt: Date;
           /**
            * Cell space: the CKB the cells this conversion creates for the wallet hold beyond
-           * the amount, its order's and master's, its receipt's and its withdrawal owner
-           * cells'. Collecting them returns it (sdk/docs/projection.md#cell-space).
+           * the amount, its order's and master's and its withdrawal owner cells'. Collecting
+           * them returns it (sdk/docs/projection.md#cell-space).
            */
           cellSpace: bigint;
           /**
