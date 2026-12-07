@@ -2,6 +2,7 @@
 
 [![CI status](https://github.com/ickb/stack/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/ickb/stack/actions/workflows/ci.yaml)
 [![npm version of @ickb/sdk](https://img.shields.io/npm/v/@ickb/sdk?logo=npm)](https://www.npmjs.com/package/@ickb/sdk)
+[![Socket score of @ickb/sdk](https://badge.socket.dev/npm/package/@ickb/sdk)](https://socket.dev/npm/package/@ickb/sdk)
 [![Coverage: 100% on the SDK and the bot](https://img.shields.io/badge/coverage-100%25_SDK_%2B_bot-brightgreen?logo=vitest)](scripts/docs/coverage.md)
 [![Mutation score: 100%](https://img.shields.io/badge/mutation_score-100%25-brightgreen)](scripts/docs/mutation_testing.md)
 [![TypeScript: strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](tsconfig.json)

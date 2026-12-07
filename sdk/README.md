@@ -1,6 +1,7 @@
 # iCKB SDK
 
 [![npm version](https://img.shields.io/npm/v/@ickb/sdk?logo=npm)](https://www.npmjs.com/package/@ickb/sdk)
+[![Socket score](https://badge.socket.dev/npm/package/@ickb/sdk)](https://socket.dev/npm/package/@ickb/sdk)
 [![CI status](https://github.com/ickb/stack/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/ickb/stack/actions/workflows/ci.yaml)
 [![Coverage: 100%](https://img.shields.io/badge/coverage-100%25-brightgreen?logo=vitest)](https://github.com/ickb/stack/blob/master/scripts/docs/coverage.md)
 [![Mutation score: 100%](https://img.shields.io/badge/mutation_score-100%25-brightgreen)](https://github.com/ickb/stack/blob/master/scripts/docs/mutation_testing.md)
