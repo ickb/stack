@@ -12,6 +12,5 @@ The details behind the [SDK README](../README.md), one topic per page:
 - [History](history.md): `readHistory`, one entry per conversion, one scan per lock, outputs-only amounts, known gaps.
 - [Signing and broadcast](signing_and_broadcast.md): the client cache, the checks before a send, the transaction hash.
 - [Confirmation](confirmation.md): the steps after `sent`, when a commit ends and what can hold it.
-- [Pool maturity estimates](pool_maturity_estimates.md): how an order is dated and the bot model behind it.
-- [Estimate limits](estimate_limits.md): where the dates show up, what the order fee buys and what the model leaves out.
+- [Pool maturity estimates](pool_maturity_estimates.md): how an order is dated, where the date shows up, what the model leaves out.
 - [Words to show users](terminology.md): the word to show for each concept, what to avoid, the SDK name behind it.
