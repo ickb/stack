@@ -93,6 +93,8 @@ export default function Action({
     frozenPreview ?? (txPreviewQuery.isError ? previewUnavailable : txPreviewQuery.data);
   const isFetching = isStateFetching || txPreviewQuery.isFetching;
   const isValid = preview?.ok === true;
+  // Until the typed amount settles, the preview shown, if any, is the previous amount's.
+  const isUnsettled = settledAmount !== amount;
   const { hasCollectable } = l1State;
   const hasConverting = l1State.ckbConverting > 0n;
   const maturity = maturityLabel(preview, l1State, hasConverting);
@@ -106,13 +108,14 @@ export default function Action({
     hasConverting,
     isFrozen,
     isStateFetching,
-    // No preview is one coming, not one refused: before the typed amount settles none is
-    // asked for, and a build reports refusals as data.
-    isPreviewPreparing: txPreviewQuery.isFetching || preview === undefined,
+    // A settled amount's preview is fetching from the render that asks for it, and a build
+    // reports refusals as data: no preview outside both is one refused.
+    isPreviewPreparing: txPreviewQuery.isFetching || isUnsettled,
     message,
   });
-  // A request needs a valid, settled preview and no attempt under way.
-  const isActionDisabled = isFrozen || amount === undefined || isFetching || !isValid;
+  // A request needs a valid, settled preview and no attempt under way. An unfinished amount
+  // settles to no preview.
+  const isActionDisabled = isFrozen || isFetching || isUnsettled || !isValid;
   const isActionDone = !isFetching && !isFrozen;
 
   return (

@@ -213,9 +213,12 @@ function registerActionPreviewTests(): void {
     expect(layout(result.current).message).toBe("Preparing preview...");
     await flush(300);
     expect(layout(result.current).message).toMatch(/^Part converts at a fixed time/u);
-    // With a preview already shown, it stays until the next one, as the settle wait has it.
+    // The preview shown is the previous amount's until the new one settles: nothing to sign.
     await rerender({ ...props, amount: 3n * CKB });
-    expect(layout(result.current).message).toMatch(/^Part converts at a fixed time/u);
+    expect(layout(result.current)).toMatchObject({
+      message: "Preparing preview...",
+      disabled: true,
+    });
     // An unfinished amount requests nothing, though the last preview is still shown.
     await rerender({ ...props, amount: undefined });
     expect(layout(result.current).disabled).toBe(true);
