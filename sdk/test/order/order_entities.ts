@@ -349,7 +349,7 @@ describe("order cells", () => {
     expect(group.isOwner(script("99"), group.master.cellOutput.lock)).toBe(true);
   });
 
-  it("values each direction at its own ratio, a dual-ratio order as complete", () => {
+  it("values each direction at its own ratio", () => {
     const valued = (info: Info): [bigint, bigint] => {
       const order = makeOrderCell({
         ckbUnoccupied: 5n,
@@ -367,10 +367,6 @@ describe("order cells", () => {
     expect(valued(Info.create(true, buy))).toEqual([39n, 14n]);
     // 5 * 3 + 7 * 2, of which the CKB already sold is 5 * 3.
     expect(valued(Info.create(false, sell))).toEqual([29n, 15n]);
-    // (39 * 3 * 2 + 29 * 5 * 2) / 2.
-    expect(
-      valued(Info.from({ ckbToUdt: buy, udtToCkb: sell, ckbMinMatchLog: 0 })),
-    ).toEqual([262n, 262n]);
   });
 
   it("parses malformed order data as no order", () => {

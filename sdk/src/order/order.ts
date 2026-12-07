@@ -175,20 +175,17 @@ async function resolveOrderGroup(
     findOrigin(client, master.outPoint, blockNumber),
     headerByNumber(client, blockNumber),
   ]);
-  if (origin === undefined) {
+  // A dual-ratio order, valid on chain but placed by nothing in the stack, is left to
+  // whoever placed it: neither matched, estimated, shown nor melted here. A descendant
+  // shares its origin's info, so the origin decides.
+  if (origin === undefined || origin.data.info.isDualRatio()) {
     return undefined;
   }
   const order = origin.resolve(orders);
   if (order === undefined) {
     return undefined;
   }
-  const group = OrderGroup.tryFrom(master, order, origin, header);
-  // A dual-ratio order, valid on chain but placed by nothing in the stack, is left to
-  // whoever placed it: neither matched, estimated, shown nor melted here.
-  if (group === undefined || group.order.data.info.isDualRatio()) {
-    return undefined;
-  }
-  return group;
+  return OrderGroup.tryFrom(master, order, origin, header);
 }
 
 /**

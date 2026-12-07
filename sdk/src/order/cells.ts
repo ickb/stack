@@ -71,25 +71,14 @@ export class OrderCell implements ValueComponents {
     const ckbUnoccupied = cell.capacityFree;
     const { ckbToUdt, udtToCkb } = data.info;
     const isCkb2Udt = data.info.isCkb2Udt();
-    const isUdt2Ckb = data.info.isUdt2Ckb();
-    const isDualRatio = isCkb2Udt && isUdt2Ckb;
-
-    // Compute total values in base units
-    const ckb2UdtValue = isCkb2Udt
-      ? ckbUnoccupied * ckbToUdt.ckbScale + udtValue * ckbToUdt.udtScale
-      : 0n;
-    const udt2CkbValue = isUdt2Ckb
-      ? ckbUnoccupied * udtToCkb.ckbScale + udtValue * udtToCkb.udtScale
-      : 0n;
-
-    const absTotal = absoluteOrderTotal(ckb2UdtValue, udt2CkbValue, data.info);
-    // What the order already holds of its output side; a dual-ratio order is complete.
-    let absProgress = ckbUnoccupied * udtToCkb.ckbScale;
-    if (isDualRatio) {
-      absProgress = absTotal;
-    } else if (isCkb2Udt) {
-      absProgress = udtValue * ckbToUdt.udtScale;
-    }
+    // A dual-ratio order is valued as CKB-to-UDT only: the order scan drops it before
+    // anything reads its value.
+    const ratio = isCkb2Udt ? ckbToUdt : udtToCkb;
+    const absTotal = ckbUnoccupied * ratio.ckbScale + udtValue * ratio.udtScale;
+    // What the order already holds of its output side.
+    const absProgress = isCkb2Udt
+      ? udtValue * ckbToUdt.udtScale
+      : ckbUnoccupied * udtToCkb.ckbScale;
 
     return new OrderCell({
       cell,
@@ -181,26 +170,6 @@ export class OrderCell implements ValueComponents {
 interface OrderResolution {
   isAmbiguous: boolean;
   order: OrderCell;
-}
-
-function absoluteOrderTotal(
-  ckb2UdtValue: bigint,
-  udt2CkbValue: bigint,
-  info: OrderData["info"],
-): bigint {
-  if (ckb2UdtValue === 0n) {
-    return udt2CkbValue;
-  }
-  if (udt2CkbValue === 0n) {
-    return ckb2UdtValue;
-  }
-
-  const { ckbToUdt, udtToCkb } = info;
-  return (
-    (ckb2UdtValue * udtToCkb.ckbScale * udtToCkb.udtScale +
-      udt2CkbValue * ckbToUdt.ckbScale * ckbToUdt.udtScale) >>
-    1n
-  );
 }
 
 function betterOrderResolution(

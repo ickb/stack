@@ -82,40 +82,6 @@ describe(ORDER_CELL_RESOLVE_SUITE, () => {
     expect(forged.absTotal).toBeGreaterThan(progressed.absTotal);
     expect(origin.resolve([forged, progressed])).toBe(progressed);
   });
-
-  it("uses best value for dual-sided orders via absProgress === absTotal", () => {
-    const master = {
-      txHash: byte32FromByte("88"),
-      index: 10n,
-    };
-    const info = dualInfo();
-    const origin = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: { type: "relative", value: Relative.create(1n) },
-      outPoint: { txHash: master.txHash, index: 9n },
-    });
-    const lowerValue = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("99"), index: 0n },
-    });
-    const higherValue = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(60),
-      udtValue: ccc.fixedPointFrom(60),
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("aa"), index: 0n },
-    });
-
-    expect(lowerValue.absProgress).toBe(lowerValue.absTotal);
-    expect(higherValue.absProgress).toBe(higherValue.absTotal);
-    expect(higherValue.absTotal).toBeGreaterThan(lowerValue.absTotal);
-    expect(origin.resolve([lowerValue, higherValue])).toBe(higherValue);
-  });
 });
 
 describe(ORDER_CELL_RESOLVE_SUITE, () => {
