@@ -154,7 +154,7 @@ describe("buildTransactionPreview failure messages", () => {
 });
 
 describe("buildTransactionPreview result", () => {
-  it("previews the SDK's result itself, with what it keeps for the send, frozen", async () => {
+  it("previews the SDK's result itself, with what it keeps for the send", async () => {
     const plan = successfulPlan();
     const buildConversionTransaction = buildConversionTransactionMock(plan);
     const config = walletConfigWith({ buildConversionTransaction });
@@ -162,7 +162,6 @@ describe("buildTransactionPreview result", () => {
     const txInfo = await buildTransactionPreview(state(), false, 1n, config);
 
     expect(txInfo).toBe(plan);
-    expect(Object.isFrozen(txInfo)).toBe(true);
   });
 });
 
@@ -179,22 +178,7 @@ describe("buildTransactionPreview completion", () => {
   });
 });
 
-describe("buildTransactionPreview thrown failures", () => {
-  it("logs a thrown SDK failure and shows a fixed TxInfo error", async () => {
-    const failure = new Error("planner failed");
-    const plannerFailure = walletConfigWith({
-      buildConversionTransaction: vi
-        .fn<typeof ickb.buildConversionTransaction>()
-        .mockRejectedValue(failure),
-    });
-    const log = vi.spyOn(console, "error").mockReturnValue();
-    await expect(
-      buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, plannerFailure),
-    ).resolves.toEqual({ ok: false, error: "Preview unavailable" });
-    expect(log).toHaveBeenCalledExactlyOnceWith(failure);
-    log.mockRestore();
-  });
-
+describe("buildTransactionPreview capacity failures", () => {
   it("names what ran out when completion falls short past the planner's checks", async () => {
     const config = walletConfigWith({
       buildConversionTransaction: buildConversionTransactionMock({

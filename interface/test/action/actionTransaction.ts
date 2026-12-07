@@ -246,6 +246,21 @@ describe("transact commit steps", () => {
     },
   );
 
+  it("shows a build that throws at the click as something gone wrong", async () => {
+    const failure = new Error("planner failed");
+    buildConversionTransaction.mockRejectedValue(failure);
+    const calls = transactionCalls();
+
+    await transact(calls);
+
+    expect(values(calls, "failure").at(-1)).toBe(
+      "Something went wrong. Please try again later.",
+    );
+    expect(log).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(values(calls, "phase")).toEqual(["preparing", "idle"]);
+  });
+
   it("shows a failure the commit throws before its broadcast", async () => {
     commitTransaction.mockImplementation(() => {
       throw new Error("Signer altered the transaction inputs, outputs or outputs data");

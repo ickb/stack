@@ -30,8 +30,8 @@ const conversionFailureMessages: Record<
 /**
  * Builds a non-broadcast transaction preview for one conversion request.
  *
- * @returns A frozen TxInfo: the transaction to sign, or the error to show when the SDK
- * cannot produce one.
+ * @returns The transaction to sign, or the message to show when the SDK refuses one. An
+ * error the SDK throws reaches the caller: the preview query fails, an attempt reports it.
  */
 export async function buildTransactionPreview(
   state: ickb.State,
@@ -39,27 +39,22 @@ export async function buildTransactionPreview(
   amount: bigint,
   walletConfig: WalletConfig,
 ): Promise<TxInfo> {
-  try {
-    const result = await ickb.buildConversionTransaction(
-      walletConfig.signer,
-      state,
-      isCkb2Udt ? "ckb-to-ickb" : "ickb-to-ckb",
-      amount,
-    );
-    if (!result.ok) {
-      return Object.freeze({
-        ok: false,
-        error: conversionFailureMessage(result, isCkb2Udt),
-        reason: result.reason,
-      });
-    }
-
-    // The SDK returns the transaction completed and funded; only signing remains.
-    return Object.freeze(result);
-  } catch (error) {
-    console.error(error);
-    return Object.freeze({ ok: false, error: "Preview unavailable" });
+  const result = await ickb.buildConversionTransaction(
+    walletConfig.signer,
+    state,
+    isCkb2Udt ? "ckb-to-ickb" : "ickb-to-ckb",
+    amount,
+  );
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: conversionFailureMessage(result, isCkb2Udt),
+      reason: result.reason,
+    };
   }
+
+  // The SDK returns the transaction completed and funded; only signing remains.
+  return result;
 }
 
 function conversionFailureMessage(

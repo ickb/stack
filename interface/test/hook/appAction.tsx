@@ -188,6 +188,21 @@ function registerActionPreviewTests(): void {
     });
   });
 
+  it("shows a preview whose build throws as unavailable, logged once, not retried", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue();
+    const failure = new Error("planner failed");
+    vi.mocked(ickb.buildConversionTransaction).mockRejectedValue(failure);
+
+    await expect(actionLayout(actionProps())).resolves.toMatchObject({
+      disabled: true,
+      fee: "...",
+      message: "⚠\u{FE0E} Preview unavailable",
+    });
+    expect(ickb.buildConversionTransaction).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledExactlyOnceWith(failure);
+    log.mockRestore();
+  });
+
   it("prepares a preview while the amount settles, rather than calling it unavailable", async () => {
     building(activeTxInfo());
     const props = { ...actionProps(), amount: undefined };

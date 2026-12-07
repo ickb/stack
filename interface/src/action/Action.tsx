@@ -20,6 +20,7 @@ import type { AttemptState } from "./actionTransaction.ts";
 import { buildTransactionPreview } from "./transaction.ts";
 
 const PREVIEW_SETTLE_MS = 300;
+const previewUnavailable: TxInfo = { ok: false, error: "Preview unavailable" };
 
 type ActionProps = Readonly<{
   isCkb2Udt: boolean;
@@ -79,16 +80,16 @@ export default function Action({
         : async (): Promise<TxInfo> =>
             buildTransactionPreview(l1State, isCkb2Udt, settledAmount, walletConfig),
     enabled: !isFrozen,
-    // A build completes a real transaction, so a failed one is shown, not retried. The
-    // builder returns its failures rather than rejecting, so no test can see a retry.
-    // Stryker disable next-line BooleanLiteral: see above.
+    // A build completes a real transaction, so a failed one is shown, not retried.
     retry: false,
   });
   if (l1State === undefined) {
     return missingStateActionLayout(stateError, isStateFetching, retryState);
   }
 
-  const preview = frozenPreview ?? txPreviewQuery.data;
+  // A build that threw shows as unavailable; the query cache has logged its error.
+  const preview =
+    frozenPreview ?? (txPreviewQuery.isError ? previewUnavailable : txPreviewQuery.data);
   const isFetching = isStateFetching || txPreviewQuery.isFetching;
   const isValid = preview?.ok === true;
   const { hasCollectable } = l1State;
