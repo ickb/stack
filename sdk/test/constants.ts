@@ -90,8 +90,14 @@ describe("fixed scripts", () => {
     expect(DAO.codeHash).toBe(
       "0x82d76d1b75fe2fd9a27dfbaa65a039221a380d76c926f378d3f81cf3e7e13f2e",
     );
+  });
+
+  it("pins each chain's iCKB dep group", () => {
     expect(depGroup("mainnet").toHex()).toBe(
       "0x621a6f38de3b9f453016780edac3b26bfcbfa3e2ecb47c2da275471a5d3ed1650000000001",
+    );
+    expect(depGroup("testnet").toHex()).toBe(
+      "0xf7ece4fb33d8378344cab11fcd6a4c6f382fd4207ac921cf5821f30712dcd3110000000001",
     );
   });
 
