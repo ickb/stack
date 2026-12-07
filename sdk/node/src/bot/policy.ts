@@ -12,7 +12,8 @@ import { spendableCkb } from "../shared/reserve.ts";
 
 // The inventory band the pre-rewrite bot ran for a year: refill under 2,000 iCKB,
 // withdraw above 120,000 keeping 20,000, so a refill lands far below the withdrawal
-// line and a withdrawal keeps ten times the refill line.
+// line and a withdrawal keeps ten times the refill line. The funding advice in
+// node/docs/deployment.md follows from these lines: recompute it when they change.
 // The refill line must exceed twice `CKB_MIN_MATCH_LOG_DEFAULT`'s minimum, converted to
 // iCKB, so a buyer that is too small to split cannot wait above the refill threshold.
 export const ICKB_REFILL_BELOW = ICKB_DEPOSIT_CAP / 50n;
