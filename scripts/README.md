@@ -6,7 +6,7 @@ Everything here runs from the root `package.json` scripts. Nothing here ships in
 
 ## What the gate enforces
 
-[`CI=true pnpm check`](../package.json) is the gate. It depends on the tree alone. It runs the whole lint suite, then builds the interface. The lint suite covers types, format, duplication, unused code, dependency boundaries, the [SDK API](../sdk/docs/package.md#versioning) and package, coverage and ESLint.
+[`CI=true pnpm check`](../package.json) is the gate. It depends on the tree alone. It runs the read-only lint steps in parallel, then the ones that write `dist` one at a time: the SDK build behind the API and package checks, then the interface build. A step that fails fails the gate. The lint suite covers types, format, duplication, unused code, dependency boundaries, the [SDK API](../sdk/docs/package.md#versioning) and package, coverage and ESLint.
 
 Three more runs sit outside it:
 
