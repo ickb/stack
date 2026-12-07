@@ -5,6 +5,7 @@ import type { DepositCell } from "../../../src/logic.ts";
 import type { commitTransaction } from "../../../src/send/commit_transaction.ts";
 import type { transactionShape } from "../shared/format.ts";
 
+import type { TurnMatch } from "./match.ts";
 import type { DepositReason, RingSummary } from "./policy.ts";
 
 /** Runtime dependencies used by each bot loop iteration. */
@@ -105,20 +106,13 @@ export interface BotStateSummary {
 
 /** What a turn decided, beside the state its `bot.state.read` line journaled. */
 export interface BotDecision {
-  match: {
+  match: Pick<
+    TurnMatch,
+    "ckbDelta" | "udtDelta" | "candidates" | "gains" | "fee" | "seed"
+  > & {
     reason: BotMatchReason;
     partialCount: number;
-    ckbDelta: bigint;
-    udtDelta: bigint;
     matchedOrderOutPoints?: Array<{ txHash: ccc.Hex; index: string }>;
-    /** Matchable order directions on the book, each probed at every step. */
-    candidates: number;
-    /** Directions whose fill returns its cost at full size, whether or not the balances pay it. */
-    gains: number;
-    /** The mining fee of one fill; a fill is taken only above ten of them. */
-    fee: bigint;
-    /** The shuffle seed of the turn's match. */
-    seed: number;
   };
   rebalance: {
     deposit?: DepositReason;
