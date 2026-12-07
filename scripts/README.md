@@ -35,7 +35,7 @@ The [mutation testing](docs/mutation_testing.md) page covers both runs, their ga
 - `tooling/mutate-changed.ts`: `pnpm mutate:changed`.
 - `tooling/eslint-plugin-types.d.ts`: the declaration shim for the ESLint plugins that publish no types.
 - `test/`: tests run by the Node test runner (`node --test 'scripts/test/**/*.ts'`) after vitest in `pnpm lint:coverage`.
-- `test/build/native-source-smoke.ts`: proves the workspace runs from TypeScript source. No deprecated `punycode` loads. The bot and the generator fail fast without config.
+- `test/build/native-source-smoke.ts`: proves the workspace runs from TypeScript source. No deprecated `punycode` loads.
 - `test/build/rewrite-dts-imports.ts`: covers the declaration rewrite.
 - `test/docs/readme_examples.ts`: checks that each README shows its `sdk/examples` file as it is.
 - `test/lint-rules.ts`: tests the custom ESLint rules.

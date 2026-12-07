@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import Module from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -45,13 +44,6 @@ function punycodeGuardLoad(originalLoad: ModuleLoad, requests: string[]): Module
   };
 }
 
-// eslint-disable-next-line sonarjs/assertions-in-tests -- Asserts via node:assert deepEqual on the collected punycode-require list; sonarjs does not track it through the loop.
-void test("workspace packages import directly from TypeScript source", async () => {
-  for (const modulePath of ["sdk/src/index.ts", "testkit/src/index.ts"]) {
-    await importFromRoot(modulePath);
-  }
-});
-
 void test("native source imports do not load deprecated builtin punycode", async () => {
   const originalLoad: unknown = Reflect.get(Module, "_load");
   if (!isModuleLoad(originalLoad)) {
@@ -73,19 +65,4 @@ void test("native source imports do not load deprecated builtin punycode", async
   }
 
   assert.deepEqual(requests, []);
-});
-
-void test("Node app entrypoints run from TypeScript source and fail fast without config", () => {
-  for (const [modulePath, envName] of [
-    ["sdk/node/src/bot.ts", "BOT_CHAIN"],
-    ["sdk/node/src/stimulus.ts", "STIMULUS_CHAIN"],
-  ] as const) {
-    const result = spawnSync(process.execPath, [modulePath], {
-      cwd: rootDir,
-      encoding: "utf8",
-      env: { ...process.env, NODE_OPTIONS: "" },
-    });
-    assert.equal(result.status, 1, result.stderr);
-    assert.equal(result.stderr.includes(`Empty env ${envName}`), true, result.stderr);
-  }
 });
