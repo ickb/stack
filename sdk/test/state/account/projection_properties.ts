@@ -351,10 +351,9 @@ describe("projectState properties", { timeout: 15_000 }, () => {
   });
 
   // Lateness is per order and never comes from a share, so small accounts reach it, cheaply.
-  // Fails on this base: a late order beside a withdrawal claiming after the tip reads late
-  // with a future readyAt. Drop `.fails` with "fix(sdk): read a position as late only once
-  // its own date has passed".
-  it.fails("calls a position late only once its date has passed", () => {
+  // A late order beside a withdrawal claiming after the tip once read late with a future
+  // readyAt.
+  it("calls a position late only once its date has passed", () => {
     fc.assert(
       fc.property(
         accountArb(<T>(_: number, item: fc.Arbitrary<T>) =>
