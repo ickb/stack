@@ -221,8 +221,9 @@ export type Position = {
        */
       readyAt: Date;
       /**
-       * Whether its order is overdue: past its date, still one the bot would take, and
-       * left on the book for over an eighth of an epoch without a fill.
+       * Whether it is overdue: its `readyAt` is at or before the tip, and its order is past
+       * its own date, still one the bot would take, and left on the book for over an eighth
+       * of an epoch without a fill. So a late position's date has always passed.
        */
       isLate: boolean;
     }

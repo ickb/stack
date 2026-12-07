@@ -279,6 +279,31 @@ describe("projectState positions", () => {
     expect(at(1n, due)).toMatchObject({ isLate: false });
   });
 
+  it("reads a position with a late order as late only once its own date has passed", () => {
+    const created = header(200n);
+    const filling = committed(sell("71", { ckbScale: 2n, udtScale: 1n }, created));
+    const due = 200n + 600_000n;
+    // Its sibling request claims five days after the order fell due.
+    const claim = due + 5n * 24n * 60n * 60n * 1000n;
+    const request = withdrawalValue({
+      ckbValue: 1n,
+      udtValue: U,
+      isReady: false,
+      maturityUnix: claim,
+      byte: "71",
+      requestHeader: created,
+    });
+    const at = (timestamp: bigint): Position | undefined =>
+      positions(
+        { withdrawalGroups: [request] },
+        [filling],
+        headerLike(9n, { timestamp }),
+      )[0];
+
+    expect(at(due)).toMatchObject({ readyAt: new Date(Number(claim)), isLate: false });
+    expect(at(claim)).toMatchObject({ readyAt: new Date(Number(claim)), isLate: true });
+  });
+
   it("counts a collectable order past one transaction's share as converting, as the balances do", () => {
     const refused = Array.from({ length: MAX_COLLECTED_ORDERS + 1 }, (_, index) =>
       committed(

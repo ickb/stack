@@ -138,7 +138,7 @@ export function projectState(
       ckbConvertible: internals.ckbConvertible,
       ickbConvertible: internals.ickbConvertible,
       hasCollectable: internals.hasCollectable,
-      positions: positionsOf([
+      positions: positionsOf(system.tip.timestamp, [
         ...availableOrders.map((group) => orderPart(group, undefined)),
         ...pendingOrders.map((group) => orderPart(group, orderWait(group, system))),
         ...readyWithdrawals.map((group) => withdrawalPart(group, system, true)),
@@ -232,11 +232,12 @@ interface Part {
   converting: Wait | undefined;
 }
 
-/** When a converting part is expected collectable, and whether it is overdue. */
+/** When a converting part is expected collectable, and whether the bot leaves it sitting. */
 interface Wait {
   /** Unix milliseconds, possibly past: an estimate that ran out keeps its date. */
   readyAt: bigint;
-  isLate: boolean;
+  /** An order the bot would take that has sat unfilled; its position is late once due. */
+  sits: boolean;
 }
 
 /**
@@ -258,17 +259,16 @@ function orderPart(group: OrderGroup, converting: Wait | undefined): Part {
 }
 
 /**
- * A converting order's date. One the bot would still take has its fill estimate, and is
- * late once that has passed while the bot left it sitting. A collectable one past the cap
- * waits only for a later transaction, not for the bot: dated at its request, a real past
- * date, as a matured withdrawal keeps its claim, and never late.
+ * A converting order's date. One the bot would still take has its fill estimate, and may be
+ * left sitting. A collectable one past the cap waits only for a later transaction, not for
+ * the bot: dated at its request, a real past date, as a matured withdrawal keeps its
+ * claim, and never sitting.
  */
 function orderWait(group: OrderGroup, system: SystemState): Wait {
   if (isCollectable(group, system)) {
-    return { readyAt: group.header.timestamp, isLate: false };
+    return { readyAt: group.header.timestamp, sits: false };
   }
-  const readyAt = maturity(group, system);
-  return { readyAt, isLate: readyAt <= system.tip.timestamp && sits(group, system) };
+  return { readyAt: maturity(group, system), sits: sits(group, system) };
 }
 
 /**
@@ -292,7 +292,7 @@ function withdrawalPart(
     amount: group.udtValue,
     progress: fraction(waited, wait),
     createdAt,
-    converting: isCollected ? undefined : { readyAt, isLate: false },
+    converting: isCollected ? undefined : { readyAt, sits: false },
   };
 }
 
@@ -313,7 +313,7 @@ function receiptPart(receipt: ReceiptCell): Part {
  * transaction built outside the SDK holds parts of both directions: its two positions
  * share its hash, since summing them would mix units.
  */
-function positionsOf(parts: readonly Part[]): Position[] {
+function positionsOf(tip: bigint, parts: readonly Part[]): Position[] {
   // Map.groupBy is ES2024, past the SDK's floor (sdk/docs/package.md#runtime).
   const groups = new Map<string, [Part, ...Part[]]>();
   for (const part of parts) {
@@ -346,13 +346,17 @@ function positionsOf(parts: readonly Part[]): Position[] {
       if (waits.length === 0) {
         return { ...position, collectable: "all" };
       }
+      const readyAt = waits.reduce(
+        (latest, wait) => ccc.numMax(latest, wait.readyAt),
+        0n,
+      );
       return {
         ...position,
         collectable: waits.length === group.length ? "none" : "some",
-        readyAt: new Date(
-          Number(waits.reduce((latest, wait) => ccc.numMax(latest, wait.readyAt), 0n)),
-        ),
-        isLate: waits.some((wait) => wait.isLate),
+        readyAt: new Date(Number(readyAt)),
+        // Late only once the position's own date, the latest of its parts', has passed: a
+        // sitting order beside a part that converts later reads as due on that later date.
+        isLate: readyAt <= tip && waits.some((wait) => wait.sits),
       };
     });
 }
