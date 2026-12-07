@@ -104,9 +104,9 @@ export default function Action({
     hasConverting,
     isFrozen,
     isStateFetching,
-    // Before the typed amount settles no preview is asked for: one is coming, not refused.
-    isPreviewPreparing:
-      txPreviewQuery.isFetching || (preview === undefined && settledAmount !== amount),
+    // No preview is one coming, not one refused: before the typed amount settles none is
+    // asked for, and a build reports refusals as data.
+    isPreviewPreparing: txPreviewQuery.isFetching || preview === undefined,
     message,
   });
   // A request needs a valid, settled preview and no attempt under way.
