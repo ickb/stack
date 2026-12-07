@@ -27,16 +27,3 @@ The SDK and the Node actors need 100% [coverage](docs/coverage.md).
 ## Mutation testing
 
 The [mutation testing](docs/mutation_testing.md) page covers both runs, their gaps and how to mark an equivalent mutant.
-
-## Layout
-
-- `tooling/build/rewrite-dts-imports.ts`: rewrites the relative `.ts` specifiers `tsgo` leaves in the emitted SDK declarations. The SDK build runs it.
-- `tooling/dead-members.ts`: the dead-member check, run by `pnpm lint:knip`.
-- `tooling/mutate-changed.ts`: `pnpm mutate:changed`.
-- `tooling/eslint-plugin-types.d.ts`: the declaration shim for the ESLint plugins that publish no types.
-- `test/`: tests run by the Node test runner (`node --test 'scripts/test/**/*.ts'`) after vitest in `pnpm lint:coverage`.
-- `test/build/native-source-smoke.ts`: proves the workspace runs from TypeScript source. No deprecated `punycode` loads.
-- `test/build/rewrite-dts-imports.ts`: covers the declaration rewrite.
-- `test/docs/readme_examples.ts`: checks that each README shows its `sdk/examples` file as it is.
-- `test/lint-rules.ts`: tests the custom ESLint rules.
-- `test/tooling/mutate-changed.ts`: covers how the diff becomes Stryker ranges.
