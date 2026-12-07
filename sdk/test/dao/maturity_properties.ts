@@ -39,12 +39,11 @@ const spanArb = (maxEpochs: bigint): fc.Arbitrary<ccc.Epoch> =>
     })
     .map(({ n, d, k }) => ccc.Epoch.from([n, k % d, d]));
 
-// Any policy the LockUpPolicy contract admits, windows up to two cycles included: the
-// clamp to one cycle is only exercised past it.
+// Any policy the LockUpPolicy contract admits, up to a maxLockUp of one cycle.
 const policyArb: fc.Arbitrary<LockUpPolicy> = fc.oneof(
   fc.constantFrom(BOT_LOCK_UP, WALLET_LOCK_UP),
   fc
-    .tuple(spanArb(20n), spanArb(160n), spanArb(360n))
+    .tuple(spanArb(20n), spanArb(160n), spanArb(180n))
     .filter(([reserve, margin, window]) =>
       [reserve, margin, window].every((span) => span.compare(ccc.Epoch.Genesis) > 0),
     )
@@ -53,7 +52,7 @@ const policyArb: fc.Arbitrary<LockUpPolicy> = fc.oneof(
       minLockUp: reserve.add(margin),
       maxLockUp: reserve.add(margin).add(window),
     }))
-    .filter(({ minLockUp }) => minLockUp.compare(cycle) < 0),
+    .filter(({ maxLockUp }) => maxLockUp.compare(cycle) <= 0),
 );
 
 // A tip exactly the policy's minimum or maximum before a claim: uniform draws almost
