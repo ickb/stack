@@ -1,7 +1,5 @@
 import { defineConfig } from "vitest/config";
 
-// Require branch coverage on the transaction and actor paths, without making changes to
-// test doubles and presentation glue carry the same percentage obligation.
 const fullCoverage = { lines: 100, functions: 100, branches: 100, statements: 100 };
 
 export default defineConfig({

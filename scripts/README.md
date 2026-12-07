@@ -22,7 +22,7 @@ The custom ESLint rules sit beside their reasons in [`eslint.config.mts`](../esl
 
 ## Coverage
 
-The SDK and the Node actors need 100% coverage. The test kit and the interface have tests, without a percentage target. The [coverage](docs/coverage.md) page explains where the line sits.
+The SDK and the Node actors need 100% [coverage](docs/coverage.md).
 
 ## Mutation testing
 
