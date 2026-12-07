@@ -33,7 +33,7 @@ The automated tests exercise only CKB signers. An EVM or BTC wallet is checked b
 
 ## Address and locks
 
-`WalletConfigGate` reads the recommended address once per signer/root configuration, with an explicit retry after failure. It ignores results that arrive after that configuration changes. It's component state, not a refetching query: tab-focus refetches used to replace script objects, which remounted the action view during signing.
+`WalletConfigGate` reads the recommended address once per signer, through a query keyed by the chain, the client and the signer object. The read never goes stale, so neither tab focus nor the network coming back reads it again: tab-focus refetches used to replace script objects, which remounted the action view during signing. A failed read isn't retried on its own; the Retry action reads again. A read that lands after the signer changed fills only its own signer's entry, never the screen, and with no cache time an entry goes once nothing shows it, so a disconnect and reconnect read again.
 
 The locks of the account aren't part of it: `readState` asks the signer for them on every state read, so the next refresh scans an address the wallet adds. A new recommended address still relies on the connector replacing the signer. A wallet that doesn't report it needs a reload.
 
