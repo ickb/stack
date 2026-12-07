@@ -14,6 +14,14 @@ The ten-fee margin pays for the rebalancing a fill commits the bot to. The loop 
 
 There's no second profit gate on the whole transaction: housekeeping fees don't veto a match that already passed its own gate.
 
+## Sizing and rounding
+
+Each fill is sized to the largest payment the remaining balances cover: the whole order when they cover it, else the largest partial that leaves the minimum match. Only that payment is probed.
+
+The contract rounds each take down to whole units, so the value of a fill doesn't grow with every unit paid. Now and then the largest payment nets zero after the ten-fee cost while a smaller one gains, and the bot skips the order that turn. The gain skipped is less than one base unit of the asset that rounds: under one shannon when the CKB side rounds, under one iCKB base unit when the iCKB side does. An iCKB base unit is worth at least one shannon, and more as the DAO accrues, so that bound can sit a little above one shannon.
+
+This is accepted. iCKB's value changes over time relative to CKB, so no order stalls indefinitely: the exchange ratio moves the fill off break-even at a later turn. Probing every payment would recover a gain of less than one base unit, at the cost of a scan of payments for every order at every step. The [match property](../test/bot/match_properties.ts) allows exactly this skip and fails on any other gaining fill left on the book.
+
 ## Why not search the book
 
 Minimum fills, rounding, fixed fees and the partial cap make the best combination across the book hard to find: a bounded search can spend its budget in dead ends. So the bot promises progress per turn instead. The cost:

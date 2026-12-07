@@ -17,6 +17,7 @@ export {
   type OracleRatio,
   type OrderState,
 } from "./contract_oracle.ts";
+export { oracleFills, type OracleFill } from "./fill_oracle.ts";
 export { GENESIS_HEADERS, genesisHeader } from "./genesis.ts";
 
 export type ClientMethod<K extends keyof ccc.Client> = Extract<

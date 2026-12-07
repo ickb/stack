@@ -136,36 +136,56 @@ export function marketOrder({
   ratio: { ckbScale: bigint; udtScale: bigint };
   ckbMinMatchLog?: number;
 }): OrderGroup {
+  const info = Info.from({
+    ckbToUdt: ckb > 0n ? ratio : Ratio.empty(),
+    udtToCkb: udt > 0n ? ratio : Ratio.empty(),
+    ckbMinMatchLog,
+  });
+  return defined(orderGroup({ byte, ckb, udt, info }));
+}
+
+/**
+ * A mint order holding `ckb` unoccupied CKB and `udt` iCKB under `info`, as the resolver
+ * would return it; none when the contract's encoding rules refuse `info`.
+ */
+export function orderGroup({
+  byte,
+  ckb,
+  udt,
+  info,
+}: {
+  byte: string;
+  ckb: bigint;
+  udt: bigint;
+  info: Info;
+}): OrderGroup | undefined {
   // A mint order: its master sits one output later in the same transaction.
   const masterOutPoint = { txHash: hash(byte), index: 1n };
   const outputData = OrderData.from({
     udtValue: udt,
     master: { type: "relative", value: { distance: 1n, padding: new Uint8Array(32) } },
-    info: Info.from({
-      ckbToUdt: ckb > 0n ? ratio : Ratio.empty(),
-      udtToCkb: udt > 0n ? ratio : Ratio.empty(),
-      ckbMinMatchLog,
-    }),
+    info,
   }).toBytes();
   const minimal = ccc.Cell.from({
     outPoint: { txHash: hash(byte), index: 0n },
     cellOutput: { lock: ORDER, type: ICKB_UDT },
     outputData,
   });
-  const order = defined(
-    OrderCell.tryFrom(
-      ccc.Cell.from({
-        outPoint: minimal.outPoint,
-        cellOutput: {
-          capacity: minimal.cellOutput.capacity + ckb,
-          lock: ORDER,
-          type: ICKB_UDT,
-        },
-        outputData,
-      }),
-      FRESH_BLOCK,
-    ),
+  const order = OrderCell.tryFrom(
+    ccc.Cell.from({
+      outPoint: minimal.outPoint,
+      cellOutput: {
+        capacity: minimal.cellOutput.capacity + ckb,
+        lock: ORDER,
+        type: ICKB_UDT,
+      },
+      outputData,
+    }),
+    FRESH_BLOCK,
   );
+  if (order === undefined) {
+    return undefined;
+  }
   const master = ccc.Cell.from({
     outPoint: masterOutPoint,
     cellOutput: {

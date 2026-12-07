@@ -31,7 +31,10 @@ export interface TurnMatch extends Match {
  * The turn's match, one fill at a time: from the balances, take the fill that returns
  * most per unit of value paid, then again from the balances it leaves, until nothing
  * returns or the partial cap is reached. A fill is sized to the largest payment the
- * balances cover, and returns its exchange value net of ten fees, the buffer for the
+ * balances cover; the contract rounds each take down, so now and then a smaller payment
+ * gains where that one nets zero, by less than one shannon or one iCKB base unit, and the
+ * order is skipped that turn (sdk/node/docs/matching.md#sizing-and-rounding). A fill
+ * returns its exchange value net of ten fees, the buffer for the
  * rebalancing it commits the bot to, so dust never ranks above zero. Nothing is taken
  * that the balances cannot pay: buyers and sellers fund each other only across steps,
  * whole orders beyond the balances wait for a later turn, and losing orders are never

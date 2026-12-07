@@ -7,7 +7,7 @@ import { resolvedOrderGroup } from "./order_match_helpers.ts";
 import { makeOrderCell } from "./order_order_helpers.ts";
 
 /** Converts implementation order info into the oracle's independent shape. */
-function oracleInfoFrom(info: Info): OracleInfo {
+export function oracleInfoFrom(info: Info): OracleInfo {
   const ratio = (r: Ratio): { ckbMul: bigint; udtMul: bigint } | undefined =>
     r.isEmpty() ? undefined : { ckbMul: r.ckbScale, udtMul: r.udtScale };
   return {
