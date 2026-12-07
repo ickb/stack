@@ -106,6 +106,8 @@ export function makeOrderGroup(options: {
   udtValue?: bigint;
   /** The mint's header, `baseTip` by default. */
   header?: ccc.ClientBlockHeader;
+  /** The order cell's block, past every tip by default, so the order never sits. */
+  blockNumber?: bigint;
 }): {
   group: OrderGroup;
   masterCell: ccc.Cell;
@@ -141,7 +143,7 @@ export function makeOrderGroup(options: {
     },
     outputData: "0x",
   });
-  const order = OrderCell.mustFrom(orderCell, FRESH_BLOCK);
+  const order = OrderCell.mustFrom(orderCell, options.blockNumber ?? FRESH_BLOCK);
   const originCell = ccc.Cell.from({
     outPoint: { txHash: masterOutPoint.txHash, index: 0n },
     cellOutput: orderCell.cellOutput,
