@@ -76,7 +76,12 @@ export function ckbToIckbConversionPlans(
  * and waits for the bot, so the completion walk takes the most direct plan it can fund. A
  * prefix that would leave no order is skipped, so the next one, a deposit shorter, carries it.
  * The prefix shape keeps ring classification frozen: a prefix of surplus deposits stays
- * surplus with the same anchors pinned.
+ * surplus with the same anchors pinned. The ring is classified once, from the pool before
+ * the withdrawal: a withdrawal can only lower the segment count, then segments merge whole,
+ * so this errs toward too many anchors near a band edge and never leaves a segment
+ * uncovered. It's advice, not a guard, since any iCKB holder can withdraw any deposit.
+ * Greedy selection can leave a larger remainder order than a best-fit search; capped
+ * deposits and the bot's regular deposit sizes keep that cost small.
  */
 export function ickbToCkbConversionPlans(
   state: StateInternals,

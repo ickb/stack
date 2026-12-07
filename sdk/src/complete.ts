@@ -143,6 +143,8 @@ async function completeFee(
  * @remarks
  * Only completion knows what a transaction costs once markers, remainder orders, change, and
  * fee are in, so no count is computed up front: each candidate is built and completed in turn.
+ * Dropping one withdrawal can add a remainder order that costs more than the marker it saved,
+ * so neither a binary search nor a count bound would be right.
  * A completion failure, a shortfall or the DAO output limit, moves on to the next candidate;
  * whatever the build or completion throws propagates. With every candidate failed, the last
  * failure is returned; with no candidate at all, it throws.
