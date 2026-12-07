@@ -1,6 +1,7 @@
 import { Provider as CccProvider } from "@ckb-ccc/connector-react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, type JSX } from "react";
+import { chainName } from "../shared/utils.ts";
 import { savedSelectedChain } from "../wallet/cccConnection.ts";
 import { WalletGate } from "../wallet/WalletGate.tsx";
 import {
@@ -23,8 +24,8 @@ export default function Interface(): JSX.Element {
             savedSelectedChain() === "mainnet" ? mainnetClient : testnetClient
           }
           clientOptions={[
-            { name: "Mainnet", client: mainnetClient },
-            { name: "Testnet", client: testnetClient },
+            { name: chainName.mainnet, client: mainnetClient },
+            { name: chainName.testnet, client: testnetClient },
           ]}
           connectorProps={{
             style: connectorStyle,

@@ -5,6 +5,12 @@ import type { QueryClient } from "@tanstack/react-query";
 /** The network the connector's client is on, as the app labels it. */
 export type Chain = "mainnet" | "testnet";
 
+/** Each chain's name as the app shows it. */
+export const chainName: Record<Chain, string> = {
+  mainnet: "Mainnet",
+  testnet: "Testnet",
+};
+
 /** The explorer page at `path`, such as `address/ckb1...`, on `chain`'s explorer. */
 export function explorerUrl(chain: Chain, path: string): string {
   return `https://${chain === "mainnet" ? "" : "testnet."}explorer.nervos.org/${path}`;

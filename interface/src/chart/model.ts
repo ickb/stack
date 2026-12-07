@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { chartAmountText, compactText, tickFormat } from "../shared/figures.ts";
-import { CKB, clampShannons, type RootConfig } from "../shared/utils.ts";
+import { chainName, CKB, clampShannons, type RootConfig } from "../shared/utils.ts";
 
 export const chartWidth = 640;
 export const chartHeight = 132;
@@ -92,11 +92,6 @@ export interface RateChartViewState {
   readonly points: string;
 }
 
-const chainLabel: Record<RootConfig["chain"], string> = {
-  mainnet: "Mainnet",
-  testnet: "Testnet",
-};
-
 export function rateChartView({
   chain,
   isCkb2Udt,
@@ -123,7 +118,7 @@ export function rateChartView({
     caption: isCkb2Udt
       ? "iCKB earns Nervos DAO compensation, so 1 CKB buys a little less iCKB every day."
       : "iCKB earns Nervos DAO compensation, so 1 iCKB is worth a little more CKB every day.",
-    description: `Protocol-derived ${chainLabel[chain]} curve from ${String(first.date.getUTCFullYear())} to ${String(tip.date.getUTCFullYear())}, showing ${amountText} ${sourceSymbol} changing from ${compactText(chartAmount, first.value)} ${targetSymbol} to ${compactText(chartAmount, tip.value)} ${targetSymbol}.`,
+    description: `Protocol-derived ${chainName[chain]} curve from ${String(first.date.getUTCFullYear())} to ${String(tip.date.getUTCFullYear())}, showing ${amountText} ${sourceSymbol} changing from ${compactText(chartAmount, first.value)} ${targetSymbol} to ${compactText(chartAmount, tip.value)} ${targetSymbol}.`,
     tip,
     minX,
     maxX,
