@@ -39,7 +39,7 @@ The key lives in a file rather than a variable because unit files, `systemctl sh
 
 The state read caps the fee rate the node samples at `BOT_MAX_FEE_RATE`, through the CCC `getFeeRate(…, { maxFeeRate })`. Nothing can verify that sampled rate. The cap bounds what a node can make the bot pay. It also bounds what a node can make the [match gate](matching.md) refuse by inflating the fee it subtracts.
 
-A mainnet unit sets 1000, since mainnet activity is low. The testnet unit sets none, because the testnet rate moves. The [send](../../docs/signing_and_broadcast.md#the-fee) refuses a fee above the planned one, measured from verified inputs, so the cap also bounds what the chain takes. `bot.state.read` carries the rate planning uses, which equals the cap when it binds.
+A mainnet unit sets 1000, since mainnet activity is low. The testnet unit sets none, because the testnet rate moves. The [send](../../docs/signing_and_broadcast.md#before-the-send) refuses a fee above the planned one, measured from verified inputs, so the cap also bounds what the chain takes. `bot.state.read` carries the rate planning uses, which equals the cap when it binds.
 
 ## The client
 

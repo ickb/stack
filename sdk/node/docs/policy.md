@@ -22,7 +22,7 @@ There's no durable pending store either. A rebuilt transaction can conflict with
 
 ## Completion owns affordability
 
-The bot tries prefixes of one greedy withdrawal chain, longest first, with the [SDK completer](../../docs/transaction_completion.md#the-plan-walk) as the oracle. A shorter prefix needs fewer markers and less iCKB.
+The bot tries prefixes of one greedy withdrawal chain, longest first, with the [SDK completer](../../docs/transaction_completion.md#direct-first) as the oracle. A shorter prefix needs fewer markers and less iCKB.
 
 Trying every start made this walk quadratic in ready deposits. A chain starting later can still fund where these prefixes don't, when the iCKB of the account lies past the share of cells one transaction gets. That missed chance is accepted: a later transaction consolidates the account.
 

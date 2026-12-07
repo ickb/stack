@@ -10,7 +10,7 @@ Form quotes use `conversionQuote` in [`src/view/formState.ts`](../src/view/formS
 
 The preview's Fee is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. NervDAO's Fee is the same sum, so the word means one thing in both apps. A collection mints no order: its Fee is the network fee alone.
 
-The completed preview shows the actual plan: a standing order, alone or beside direct deposits or withdrawals. Every conversion mints one ([always an order](../../sdk/docs/transaction_completion.md#always-an-order)). Its rounded output can differ from the form quote. The SDK chooses the [first fundable direct-first plan](../../sdk/docs/transaction_completion.md#the-plan-walk), not the plan with the earliest estimated completion.
+The completed preview shows the actual plan: a standing order, alone or beside direct deposits or withdrawals. Every conversion mints one ([always an order](../../sdk/docs/transaction_completion.md#always-an-order)). Its rounded output can differ from the form quote. The SDK chooses the [first fundable direct-first plan](../../sdk/docs/transaction_completion.md#direct-first), not the plan with the earliest estimated completion.
 
 ## Collection
 

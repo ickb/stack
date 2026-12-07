@@ -41,4 +41,4 @@ A wallet must send a direct withdrawal before its claim gets too close: as littl
 (ar_tip - ar_parent) / ar_parent × epoch_length × 6 × 365 × 100
 ```
 
-Both are for display ([node trust](node_trust.md#pool-and-apy)).
+Both are for display ([node trust](node_trust.md#what-stays-display-only)).
