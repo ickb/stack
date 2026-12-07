@@ -415,7 +415,11 @@ function economicBody(tx: ccc.TransactionLike): ccc.Hex {
   return ccc.Transaction.from({ inputs, outputs, outputsData }).hash();
 }
 
-/** A node's raw `get_transaction` status record (verbosity 1), the fields read here. */
+/**
+ * A node's raw `get_transaction` status record (verbosity 1), the fields read here. Raw,
+ * since CCC's typed read hides a rejected transaction behind a null body and so loses the
+ * recorded reason; the body is never read.
+ */
 function rawTransactionStatus(response: unknown): {
   status: string | undefined;
   reason: string | undefined;

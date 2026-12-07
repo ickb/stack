@@ -11,6 +11,6 @@ The details behind the [SDK README](../README.md), one topic per page:
 - [What a build returns](build_result.md): the result fields, who owns the outputs, amount zero.
 - [History](history.md): `readHistory`, one entry per conversion, one scan per lock, outputs-only amounts, known gaps.
 - [Signing and broadcast](signing_and_broadcast.md): the client cache, the checks before a send, the transaction hash.
-- [Confirmation](confirmation.md): the steps after `sent`, when a commit ends and what can hold it.
+- [Confirmation](confirmation.md): the steps after `sent` and when a commit ends.
 - [Pool maturity estimates](pool_maturity_estimates.md): how an order is dated, where the date shows up, what the model leaves out.
 - [Words to show users](terminology.md): the word to show for each concept, what to avoid, the SDK name behind it.
