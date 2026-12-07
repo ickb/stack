@@ -1,8 +1,18 @@
 import { ccc } from "@ckb-ccc/core";
 import { headerLike } from "@ickb/testkit";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { depositAndTipArb, epochArb, type EpochTuple } from "./support/epoch_arbs.ts";
 
-type EpochTuple = [bigint, bigint, bigint];
+// This package is browser-safe and loads no node types; declare the one node
+// global the seed hook needs instead of widening the package's program.
+declare const process: { env: Record<string, string | undefined> };
+
+const seedText = process.env["VITEST_FC_SEED"];
+fc.configureGlobal({
+  numRuns: 1000,
+  ...(seedText === undefined ? {} : { seed: Number(seedText) }),
+});
 
 // Reference model transcribed from deployed dao.c (ckb-system-scripts f25c5ae,
 // calculate_dao_input_capacity): held epochs use the strict withdraw_fraction >
@@ -76,5 +86,41 @@ describe("calcDaoClaimEpoch versus the deployed dao.c model", () => {
       expect(gotScaled * expected[2]).toBe(expectedScaled * got.denominator);
     }
     expect(checked).toBeGreaterThan(3000);
+  });
+});
+
+// A tip whole cycles after its deposit at the deposit's fraction, written over another
+// denominator, or one step either side of it: uniform draws almost never land there, where
+// an equality rolls a cycle too many or too few.
+const cycleEdgeArb = fc
+  .tuple(
+    epochArb,
+    fc.bigInt({ min: 1n, max: 3n }),
+    fc.bigInt({ min: 1n, max: 4n }),
+    fc.constantFrom(-1n, 0n, 1n),
+  )
+  .map(([deposit, cycles, scale, step]): [EpochTuple, EpochTuple] => {
+    const [dn, di, dl] = deposit;
+    const index = di * scale + step;
+    const length = dl * scale;
+    return [deposit, [dn + 180n * cycles, (index + length) % length, length]];
+  });
+
+describe("calcDaoClaimEpoch properties", () => {
+  it("is dao.c's claim, at or after the tip and within a cycle of it", () => {
+    fc.assert(
+      fc.property(fc.oneof(depositAndTipArb, cycleEdgeArb), ([deposit, tipEpoch]) => {
+        const claim = ccc.calcDaoClaimEpoch(
+          headerLike({ epoch: deposit, number: 1n }),
+          headerLike({ epoch: tipEpoch, number: 2n }),
+        );
+        expect(claim.eq(daocMinimalSince(deposit, tipEpoch))).toBe(true);
+        const tip = ccc.Epoch.from(tipEpoch);
+        expect(claim.compare(tip)).toBeGreaterThanOrEqual(0);
+        expect(claim.compare(tip.add(ccc.Epoch.OneNervosDaoCycle))).toBeLessThanOrEqual(
+          0,
+        );
+      }),
+    );
   });
 });
