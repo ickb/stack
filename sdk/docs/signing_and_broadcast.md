@@ -6,7 +6,7 @@
 
 An app that integrates the SDK also sends through CCC. CCC marks a sent transaction in the client cache: its inputs unusable, its outputs offered. The state read lists only committed cells, so without those marks a conversion and an app send could pick the same cells in the seconds before one commits. The SDK uses the same marks both ways:
 
-- **The build:** `buildConversionTransaction` returns `inputs-pending` when the cache marks an input of the completed transaction unusable. Build again once that send commits. The state, the balances and Max stay as they are.
+- **The build:** `buildConversionTransaction` returns `inputs-pending` when the cache marks an input of the completed transaction unusable. Build again once that send commits. The state, the balances and Max stay as they are. The check runs at build only, so a send through the same client between build and commit, such as one made while a wallet popup is open, can spend the same cells: the two conflict at the node, and the conversion can end `rejected` with the node's reason. An app that shares the client serializes its sends. A second check at commit wouldn't close the gap, since it would still check before sending, and the bot commits over its own marked inputs on purpose: a rebuild over its pending send is its fee bump.
 - **The commit:** `commitTransaction` marks its transaction once a node answer holds it, as CCC `sendTransaction` does.
 - **A rejection:** a `rejected` end clears the whole cache, since CCC has no call that takes back the marks of one send ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378)). Otherwise its inputs would refuse every build until a reload.
 
