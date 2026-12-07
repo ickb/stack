@@ -59,7 +59,7 @@ Before the send, a commit can end in one of three steps a caller has its own nex
 - **`inputs-pending`:** a send through the same client spent an input since the build ([the client cache](#the-client-cache)). It carries the hash of the prepared transaction; nothing was signed. Build again once that send settles.
 
 - **`not-signed`:** the wallet declined or failed to sign, its rejection the `cause`. It carries the hash of the prepared transaction, which only names it: nothing was sent.
-- **`expired`:** the tip has reached the send deadline of a withdrawal. CKB has no transaction expiry, and a request committed after its claim can lock the deposit for another cycle. Build again.
+- **`expired`:** the tip has reached the send deadline of a withdrawal. CKB has no transaction expiry, and a request committed after its claim can lock the deposit for another cycle. Build again. The deadline is checked after signing only, so an app keeps its build current, as the iCKB DApp does by reading the state again and rebuilding when the user clicks; a build older than its deadline costs a signature. Rejected: a tip read before the prompt, since a node can invent a fresh-looking tip and the check after signing already reads the same one; a deadline estimated on the local clock, an epoch-to-time guess and a new state field for a case a current build never meets.
 
 Any failed check throws: it's a defect, a node or signer answer that can't be trusted. The checks:
 
