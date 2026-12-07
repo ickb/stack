@@ -2,8 +2,6 @@ import { ccc, mol } from "@ckb-ccc/core";
 import { CheckedUint64LE } from "../utils/codec.ts";
 import { compareBigInt, type ExchangeRatio } from "../utils/utils.ts";
 
-const maxUint64 = (1n << 64n) - 1n;
-
 const RatioCodec = mol.struct({
   ckbScale: CheckedUint64LE,
   udtScale: CheckedUint64LE,
@@ -45,14 +43,6 @@ export class Ratio extends ccc.Entity.Base<ExchangeRatio, Ratio>() {
 
   /** Throws when the ratio is neither empty nor fully populated. */
   public validate(): void {
-    if (
-      this.ckbScale < 0n ||
-      this.ckbScale > maxUint64 ||
-      this.udtScale < 0n ||
-      this.udtScale > maxUint64
-    ) {
-      throw new Error("Ratio scale exceeds Uint64");
-    }
     if (!this.isEmpty() && !this.isPopulated()) {
       throw new Error("Ratio invalid: not empty, not populated");
     }

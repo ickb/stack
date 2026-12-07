@@ -9,8 +9,6 @@ import {
   type MasterLike,
 } from "./master.ts";
 
-const maxUint128 = (1n << 128n) - 1n;
-
 /**
  * Wire shape for order cell data.
  */
@@ -64,12 +62,6 @@ export class OrderData extends ccc.Entity.Base<OrderDataLike, OrderData>() {
 
   /** Throws when the order payload is not internally valid. */
   public validate(): void {
-    if (this.udtValue < 0n) {
-      throw new Error("udtValue invalid, negative");
-    }
-    if (this.udtValue > maxUint128) {
-      throw new Error("udtValue exceeds Uint128");
-    }
     masterValidate(this.master);
     this.info.validate();
   }

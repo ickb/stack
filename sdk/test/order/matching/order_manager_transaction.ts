@@ -153,7 +153,7 @@ function registerMintTransactionValidationTests(): void {
         ckbValue: 1n,
         udtValue: -1n,
       }),
-    ).toThrow("udtValue invalid, negative");
+    ).toThrow("struct.udtValue - NumLike out of uint128 bounds");
     expect(() =>
       mint(
         ccc.Transaction.default(),

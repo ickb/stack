@@ -1,9 +1,6 @@
 import { ccc, mol } from "@ckb-ccc/core";
 import { CheckedInt32LE } from "../utils/codec.ts";
 
-const minInt32 = -(1n << 31n);
-const maxInt32 = (1n << 31n) - 1n;
-
 /**
  * Wire shape for a relative master pointer.
  */
@@ -63,9 +60,6 @@ export class Relative extends ccc.Entity.Base<RelativeLike, Relative>() {
   public validate(): void {
     if (this.padding.length !== 32 || this.padding.some((x) => x !== 0)) {
       throw new Error("Relative master invalid, non standard padding");
-    }
-    if (this.distance < minInt32 || this.distance > maxInt32) {
-      throw new Error("Relative master distance exceeds Int32");
     }
   }
 }

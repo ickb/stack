@@ -130,13 +130,6 @@ describe("order entity validation", () => {
         info,
       }).validate();
     }).toThrow("Relative master invalid");
-    expect(() => {
-      OrderData.from({
-        udtValue: -1n,
-        master: { type: "relative", value: relative },
-        info,
-      }).validate();
-    }).toThrow("udtValue invalid, negative");
     const invalidOutPoint = ccc.OutPoint.from({
       txHash: byte32FromByte("77"),
       index: 0n,
@@ -192,6 +185,13 @@ describe("order entity validation", () => {
     }).toThrow("Ratio invalid");
     expect(() => {
       Info.from({
+        ckbToUdt: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
+        udtToCkb: Ratio.from({ ckbScale: 0n, udtScale: 1n }),
+        ckbMinMatchLog: 0,
+      }).validate();
+    }).toThrow("Ratio invalid");
+    expect(() => {
+      Info.from({
         ckbToUdt: Ratio.from({ ckbScale: 1n, udtScale: 10n }),
         udtToCkb: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
         ckbMinMatchLog: 0,
@@ -238,16 +238,13 @@ describe("order entity wire bounds", () => {
       [Ratio.from({ ckbScale: 1n, udtScale: maxUint64 + 1n }), "udtScale"],
     ] as const) {
       expect(() => {
-        ratio.validate();
-      }).toThrow("Ratio scale exceeds Uint64");
-      expect(() => {
         ratio.toBytes();
       }).toThrow(`struct.${field} - NumLike out of uint64 bounds`);
     }
     for (const isCkb2Udt of [true, false]) {
       expect(() => {
-        Info.create(isCkb2Udt, { ckbScale: maxUint64 + 1n, udtScale: 1n }).validate();
-      }).toThrow("Ratio scale exceeds Uint64");
+        Info.create(isCkb2Udt, { ckbScale: maxUint64 + 1n, udtScale: 1n }).toBytes();
+      }).toThrow("NumLike out of uint64 bounds");
     }
   });
 
@@ -294,11 +291,6 @@ describe("order data wire bounds", () => {
         info,
       });
       expect(() => {
-        data.validate();
-      }).toThrow(
-        udtValue < 0n ? "udtValue invalid, negative" : "udtValue exceeds Uint128",
-      );
-      expect(() => {
         data.toBytes();
       }).toThrow("struct.udtValue - NumLike out of uint128 bounds");
     }
@@ -313,9 +305,6 @@ describe("order data wire bounds", () => {
     }
     for (const distance of [-(1n << 31n) - 1n, 1n << 31n]) {
       const relative = Relative.create(distance);
-      expect(() => {
-        relative.validate();
-      }).toThrow("Relative master distance exceeds Int32");
       expect(() => {
         relative.toBytes();
       }).toThrow("struct.distance - NumLike out of int32 bounds");
