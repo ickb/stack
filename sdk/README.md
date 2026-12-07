@@ -1,5 +1,10 @@
 # iCKB SDK
 
+[![npm version](https://img.shields.io/npm/v/@ickb/sdk?logo=npm)](https://www.npmjs.com/package/@ickb/sdk)
+[![CI status](https://github.com/ickb/stack/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/ickb/stack/actions/workflows/ci.yaml)
+[![Coverage: 100%](https://img.shields.io/badge/coverage-100%25-brightgreen?logo=vitest)](https://github.com/ickb/stack/blob/master/scripts/docs/coverage.md)
+[![Mutation score: 100%](https://img.shields.io/badge/mutation_score-100%25-brightgreen)](https://github.com/ickb/stack/blob/master/scripts/docs/mutation_testing.md)
+
 Turn CKB into iCKB and back, in a few lines of TypeScript on [CCC](https://github.com/ckb-devrel/ccc)!!
 
 iCKB is CKB locked in the Nervos DAO, as a token you can hold and move. It keeps earning the DAO compensation the whole time. Turn it back into CKB whenever you want! `@ickb/sdk` reads the account, plans the most direct conversion, then builds, funds and checks the transaction before it goes out.

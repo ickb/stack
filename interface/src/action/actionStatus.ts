@@ -10,6 +10,10 @@ export interface ActionFlags {
   readonly failure: string;
   readonly confirmation: string;
   readonly hasCollectable: boolean;
+  /**
+   * A withdrawal or order stays after the next collection: the intent line says so. Either
+   * holds CKB, so the SDK's `ckbConverting` above zero tells.
+   */
   readonly hasConverting: boolean;
   /** An attempt is under way and shows its own message. */
   readonly isFrozen: boolean;
@@ -17,7 +21,6 @@ export interface ActionFlags {
   /** The preview for the typed amount is being built, or its amount is still settling. */
   readonly isPreviewPreparing: boolean;
   readonly message: string;
-  readonly unavailableMessage: string;
 }
 
 /** Resolves the status message shown beside the conversion action button. */
@@ -49,24 +52,25 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
     return "Preparing preview...";
   }
 
-  return previewMessage(preview, flags, flags.unavailableMessage);
+  return previewMessage(preview, amount, flags);
 }
 
 function previewMessage(
   preview: TxInfo | undefined,
+  amount: bigint,
   {
     hasCollectable,
     hasConverting,
   }: Pick<ActionFlags, "hasCollectable" | "hasConverting">,
-  unavailableMessage: string,
 ): string {
+  const unavailableMessage = amount > 0n ? noRequestMessage : noCollectionMessage;
   if (preview === undefined) {
     return unavailableMessage;
   }
   if (!preview.ok) {
-    // The preview lags the typed amount by the settle delay, so an availability error is
+    // The preview lags the typed amount by the settle delay, so nothing to collect is
     // worded for the amount on screen, not the one the preview was built for.
-    return isAvailabilityMessage(preview.error)
+    return preview.reason === "nothing-to-collect"
       ? unavailableMessage
       : failureMessage(preview.error);
   }
@@ -100,10 +104,6 @@ export function transactionIntentMessage(
  */
 export function failureMessage(failure: string): string {
   return `⚠\u{FE0E} ${failure}`;
-}
-
-function isAvailabilityMessage(message: string): boolean {
-  return message === noCollectionMessage || message === noRequestMessage;
 }
 
 /**
@@ -147,14 +147,6 @@ export function actionLabel(amount: bigint | undefined, hasCollectable: boolean)
   }
 
   return "request conversion";
-}
-
-export function unavailableConversionMessage(amount: bigint): string {
-  if (amount > 0n) {
-    return noRequestMessage;
-  }
-
-  return noCollectionMessage;
 }
 
 const relativeTime = new Intl.RelativeTimeFormat("en-US");

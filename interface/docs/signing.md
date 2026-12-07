@@ -4,7 +4,7 @@
 
 React Query owns chain reads and transaction previews. A preview completes a real transaction, so it follows the amount only after 300 ms without another edit.
 
-Clicking the action freezes the draft, refreshes the wallet state, then rebuilds before asking for a signature. Withdrawal timing uses [`WALLET_LOCK_UP`](../../sdk/src/dao.ts), whose wider margins allow for a wallet popup left open. The SDK checks a fresh epoch deadline after signing.
+Clicking the action freezes the draft, refreshes the wallet state, then rebuilds before asking for a signature. A state read or preview build still under way at the click is cancelled, so its result never lands under the attempt. Withdrawal timing uses [`WALLET_LOCK_UP`](../../sdk/src/dao.ts), whose wider margins allow for a wallet popup left open. The SDK checks a fresh epoch deadline after signing.
 
 ## After the send
 

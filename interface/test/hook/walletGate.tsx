@@ -7,7 +7,6 @@ import { inAct, renderHook } from "../support/renderHook.ts";
 import {
   connectionInfoKey,
   quoteState,
-  quoteStateQuery,
   rootConfig,
   selectedChainKey,
   signerInfo,
@@ -15,10 +14,10 @@ import {
 import { connectorMock } from "./fixtures/environment.ts";
 import {
   chainFromClient,
+  clients,
   LandingPage,
-  mainnetClient,
+  queryClient,
   SwitchingWalletNetwork,
-  testnetClient,
   WalletConfigGate,
   WalletGate,
   type ActionLayout,
@@ -30,7 +29,11 @@ type LandingProps = Parameters<typeof LandingPage>[0];
 describe("hook-based wallet gate", () => {
   it("selects wallet gate branches from connector and signer state", async () => {
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckt" });
-    const { result, rerender, unmount } = await renderHook(() => WalletGate(), undefined);
+    const { result, rerender, unmount } = await renderHook(
+      () => WalletGate(),
+      undefined,
+      { queryClient },
+    );
     const landing = result.current;
     expect(landing.type).toBe(LandingPage);
     // The draft starts empty, converting CKB to iCKB.
@@ -82,7 +85,7 @@ describe("hook-based wallet gate", () => {
   });
 
   it("connects at once without a saved connection", async () => {
-    const props = landingProps("mainnet", { data: quoteState() });
+    const props = landingProps("mainnet", { data: quoteState(), isError: false });
     const { result, unmount } = await renderHook(LandingPage, props);
 
     expect(landingView(result.current)).toMatchObject({ action: "Connect wallet" });
@@ -105,9 +108,13 @@ describe("hook-based wallet gate", () => {
     vi.useFakeTimers();
     saveConnection();
     const props = landingProps("testnet", { data: undefined, isError: false });
-    const { result, unmount } = await renderHook(LandingPage, props);
+    const { result, rerender, unmount } = await renderHook(LandingPage, props);
     expect(landingView(result.current).message).toMatch(
       /^Loading exchange rate\.\.\. This is an estimate\./u,
+    );
+    await rerender({ ...props, quoteStateQuery: { data: undefined, isError: true } });
+    expect(landingView(result.current).message).toMatch(
+      /^Unable to load exchange rate\. Retrying\.\.\. This is an estimate\./u,
     );
 
     await inAct(() => {
@@ -149,7 +156,7 @@ describe("hook-based wallet gate", () => {
     await inAct(() => {
       landingView(result.current).selectChain("mainnet");
     });
-    expect(lendsClient(props, mainnetClient)).toBe(true);
+    expect(lendsClient(props, clients.mainnet)).toBe(true);
     expect(landingView(result.current).action).toBe("Connect wallet");
     await inAct(() => {
       vi.runAllTimers();
@@ -161,7 +168,7 @@ describe("hook-based wallet gate", () => {
   it("ends a restore left on another chain when connecting without a saved connection", async () => {
     vi.useFakeTimers();
     saveConnection();
-    const mainnet = landingProps("mainnet", { data: quoteState() });
+    const mainnet = landingProps("mainnet", { data: quoteState(), isError: false });
     const { result, rerender, unmount } = await renderHook(LandingPage, mainnet);
     await inAct(() => {
       landingView(result.current).open();
@@ -190,11 +197,11 @@ describe("hook-based wallet gate", () => {
         throw new Error("blocked");
       },
     });
-    const gate = await renderHook(() => WalletGate(), undefined);
+    const gate = await renderHook(() => WalletGate(), undefined, { queryClient });
     expect(gate.result.current.type).toBe(LandingPage);
     await gate.unmount();
 
-    const props = landingProps("mainnet", { data: quoteState() });
+    const props = landingProps("mainnet", { data: quoteState(), isError: false });
     const { result, unmount } = await renderHook(LandingPage, props);
     await inAct(() => {
       landingView(result.current).open();
@@ -203,7 +210,7 @@ describe("hook-based wallet gate", () => {
     await inAct(() => {
       landingView(result.current).selectChain("testnet");
     });
-    expect(lendsClient(props, testnetClient)).toBe(true);
+    expect(lendsClient(props, clients.testnet)).toBe(true);
     await unmount();
   });
 });
@@ -211,7 +218,7 @@ describe("hook-based wallet gate", () => {
 /** The landing page's props, one object so every re-render sees the same config. */
 function landingProps(
   chain: RootConfig["chain"],
-  liveQuote: Parameters<typeof quoteStateQuery>[0],
+  quoteStateQuery: LandingProps["quoteStateQuery"],
 ): LandingProps & {
   open: ReturnType<typeof vi.fn<() => void>>;
   setClient: ReturnType<typeof vi.fn<(client: unknown) => void>>;
@@ -224,7 +231,7 @@ function landingProps(
     setIsCkb2Udt: vi.fn<(value: boolean) => void>(),
     text: "1",
     setText: vi.fn<(value: string) => void>(),
-    quoteStateQuery: quoteStateQuery(liveQuote),
+    quoteStateQuery,
   };
 }
 

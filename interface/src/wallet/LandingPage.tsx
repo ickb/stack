@@ -1,8 +1,9 @@
 import type { ccc } from "@ckb-ccc/ccc";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type JSX } from "react";
 import { ActionLayout } from "../action/ActionLayout.tsx";
 import { lendClient, savedConnectionRestoreMs } from "../app/interfaceConfig.ts";
-import { liveQuoteStatus, type QuoteStateQuery } from "../app/queries.ts";
+import type { QuoteState } from "../app/queries.ts";
 import type { RootConfig } from "../shared/utils.ts";
 import { DisconnectedDashboard } from "../view/Dashboard.tsx";
 import { QuotePage } from "../view/QuotePage.tsx";
@@ -25,7 +26,7 @@ export function LandingPage({
   setIsCkb2Udt: (value: boolean) => void;
   text: string;
   setText: (value: string) => void;
-  quoteStateQuery: QuoteStateQuery;
+  quoteStateQuery: Pick<UseQueryResult<QuoteState>, "data" | "isError">;
 }>): JSX.Element {
   const pendingOpen = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(
     undefined,
@@ -67,8 +68,12 @@ export function LandingPage({
     setClient(lendClient(nextChain));
   };
 
-  const liveStatus =
-    quoteStateQuery.data !== undefined ? "" : `${liveQuoteStatus(quoteStateQuery)} `;
+  let liveStatus = "";
+  if (quoteStateQuery.data === undefined) {
+    liveStatus = quoteStateQuery.isError
+      ? "Unable to load exchange rate. Retrying... "
+      : "Loading exchange rate... ";
+  }
   return (
     <QuotePage
       {...{ chain, isCkb2Udt, setIsCkb2Udt, text, setText }}
