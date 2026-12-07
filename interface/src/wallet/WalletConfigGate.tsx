@@ -52,6 +52,8 @@ export default function WalletConfigGate({
       "walletConfig",
     ],
     queryFn: async () => readWalletConfig(rootConfig.chain, signer),
+    // A refetch on tab focus replaced the script objects, which remounted the action view
+    // during signing.
     staleTime: Infinity,
     gcTime: 0,
     // A declined connection is the user's answer: Retry asks again.

@@ -62,6 +62,10 @@ export function LandingPage({
       open();
     }, savedConnectionRestoreMs);
   };
+  // The CCC connector (2.4.1) shows its network list only after a wallet connects, so these
+  // tabs are the only way to Testnet from the landing page. They replace the connector client,
+  // as that list does: a draft chain of their own would undo the pick of the user when the
+  // connector drops its signer during a switch.
   const selectChain = (nextChain: RootConfig["chain"]): void => {
     clearPendingOpen();
     setIsRestoring(false);

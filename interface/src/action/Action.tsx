@@ -19,6 +19,7 @@ import {
 import type { AttemptState } from "./actionTransaction.ts";
 import { buildTransactionPreview } from "./transaction.ts";
 
+// A preview completes a real transaction, so it waits for a pause in editing.
 const PREVIEW_SETTLE_MS = 300;
 const previewUnavailable: TxInfo = { ok: false, error: "Preview unavailable" };
 

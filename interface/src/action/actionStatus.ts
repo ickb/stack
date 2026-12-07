@@ -133,6 +133,8 @@ export function conversionIntentText(
     Exclude<NonNullable<SendableTx["conversionKind"]>, "collect-only">,
     string
   > = {
+    // A dust order reads like any order: for the tiny remainder of a large withdrawal,
+    // naming its discounted terms spent a sentence on a negligible part.
     order: "Converts when a bot fills it, estimated below.",
     "direct-plus-order":
       "Part converts at a fixed time, the rest when a bot fills it, estimated below.",
