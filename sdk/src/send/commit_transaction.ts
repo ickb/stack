@@ -97,82 +97,67 @@ export async function* commitTransaction(
 
   const { cache } = signer.client;
   let answer = await broadcast(signer.client, signed, txHash);
-  // Set before the call, so a mark that failed partway is still cleared on a rejection. A
-  // field, since TypeScript keeps a local narrowed to its initial false across the closure.
-  // Stryker disable next-line ObjectLiteral: an absent field reads as false too.
-  const marks = { made: false };
-  // Marks the send as CCC's sendTransaction does, so a CCC send or a build over the same
-  // client keeps off its inputs, once a node answer holds it: an accepted send, or a pending,
-  // proposed or committed status. The cache is advisory, trusted only to refuse a build, and
-  // the outcome exists on chain whatever it holds, so a cache that throws leaves this send
-  // unmarked rather than throwing after the broadcast.
-  const mark = async (): Promise<void> => {
-    if (marks.made || answer.cause !== undefined) {
-      return;
-    }
-    marks.made = true;
-    await settled(async () => cache.markTransactions(signed));
-  };
+  let marked = false;
+  let step: CommitStep = { ok: true, status: "sent", txHash, cause: answer.cause };
+  let yieldedAt: number;
 
-  await mark();
-  let yieldedAt = Date.now();
-  yield { ok: true, status: "sent", txHash, cause: answer.cause };
-
-  // One status read and what follows from it.
+  // One status read and what follows from it; a failed read is pending, with its cause.
   const settle = async (): Promise<CommitStep> => {
-    // Raw verbosity-1 polling keeps a status-only rejection that CCC's typed transaction
-    // response discards (its body is null, so CCC returns nothing).
-    const { status, reason } = rawTransactionStatus(
-      await requestor.request("get_transaction", [txHash, "0x1"]),
-    );
-    if (status === "committed") {
-      // Held too, so it gets marked: a CCC cache that offered an input would otherwise keep
-      // offering it, spent, until the page reloads.
-      answer = {};
-      return { ok: true, status, txHash };
+    try {
+      // Raw verbosity-1 polling keeps a status-only rejection that CCC's typed transaction
+      // response discards (its body is null, so CCC returns nothing).
+      const { status, reason } = rawTransactionStatus(
+        await requestor.request("get_transaction", [txHash, "0x1"]),
+      );
+      if (status === "committed") {
+        // Held too, so it gets marked: a CCC cache that offered an input would otherwise keep
+        // offering it, spent, until the page reloads.
+        answer = {};
+        return { ok: true, status, txHash };
+      }
+      if (status === "rejected") {
+        const cause = reason === undefined ? undefined : new Error(reason);
+        return { ok: false, reason: "rejected", txHash, cause };
+      }
+      if (status === "pending" || status === "proposed") {
+        // The node holds it, which acknowledges it as an accepted broadcast would.
+        answer = {};
+        return { ok: true, status: "pending", txHash };
+      }
+      if (status !== "unknown") {
+        throw new Error(`The node gave no known status for transaction ${txHash}`);
+      }
+      // Once acknowledged, the transaction is only watched, never sent again: a fallback
+      // backend that never saw it could refuse it for its own pool and record that, then
+      // answer rejected while another backend commits it.
+      if (answer.cause === undefined) {
+        return { ok: true, status: "pending", txHash };
+      }
+      if (answer.refused === true) {
+        return { ok: false, reason: "rejected", txHash, cause: answer.cause };
+      }
+      if (broadcastBefore !== undefined && (await reached(client, broadcastBefore))) {
+        return { ok: false, reason: "abandoned", txHash, cause: answer.cause };
+      }
+      answer = await broadcast(signer.client, signed, txHash);
+      return { ok: true, status: "pending", txHash, cause: answer.cause };
+    } catch (error) {
+      return { ok: true, status: "pending", txHash, cause: asError(error) };
     }
-    if (status === "rejected") {
-      const cause = reason === undefined ? undefined : new Error(reason);
-      return { ok: false, reason: "rejected", txHash, cause };
-    }
-    if (status === "pending" || status === "proposed") {
-      // The node holds it, which acknowledges it as an accepted broadcast would.
-      answer = {};
-      return { ok: true, status: "pending", txHash };
-    }
-    if (status !== "unknown") {
-      throw new Error(`The node gave no known status for transaction ${txHash}`);
-    }
-    // Once acknowledged, the transaction is only watched, never sent again: a fallback
-    // backend that never saw it could refuse it for its own pool and record that, then
-    // answer rejected while another backend commits it.
-    if (answer.cause === undefined) {
-      return { ok: true, status: "pending", txHash };
-    }
-    if (answer.refused === true) {
-      return { ok: false, reason: "rejected", txHash, cause: answer.cause };
-    }
-    if (broadcastBefore !== undefined && (await reached(client, broadcastBefore))) {
-      return { ok: false, reason: "abandoned", txHash, cause: answer.cause };
-    }
-    answer = await broadcast(signer.client, signed, txHash);
-    return { ok: true, status: "pending", txHash, cause: answer.cause };
   };
 
   for (;;) {
-    // Only the rest of the interval: a caller that held the last step already waited.
-    // Capped at the interval: a wall clock stepped back would stretch the wait by the step.
-    await ccc.sleep(
-      Math.min(STEP_INTERVAL_MS, yieldedAt + STEP_INTERVAL_MS - Date.now()),
-    );
-    let step: CommitStep;
-    try {
-      step = await settle();
-    } catch (error) {
-      step = { ok: true, status: "pending", txHash, cause: asError(error) };
+    // Marks the send as CCC's sendTransaction does, so a CCC send or a build over the same
+    // client keeps off its inputs, once a node answer holds it: an accepted send, or a
+    // pending, proposed or committed status. The cache is advisory, trusted only to refuse a
+    // build, and the outcome exists on chain whatever it holds, so a cache that throws leaves
+    // this send unmarked rather than throwing after the broadcast. Set before the call, so a
+    // mark that failed partway is still cleared on a rejection.
+    if (!marked && answer.cause === undefined) {
+      marked = true;
+      await settled(async () => cache.markTransactions(signed));
     }
-    await mark();
-    if (marks.made && !step.ok) {
+    if (marked && !step.ok) {
       // A rejection after marking, the only failed end that can follow one: CCC has no call
       // that takes back the marks of one send (ccc#378), so the whole cache goes, or its
       // inputs would refuse every build until a reload. A clear that throws leaves the marks,
@@ -184,6 +169,12 @@ export async function* commitTransaction(
     if (!step.ok || step.status === "committed") {
       return;
     }
+    // Only the rest of the interval: a caller that held the last step already waited.
+    // Capped at the interval: a wall clock stepped back would stretch the wait by the step.
+    await ccc.sleep(
+      Math.min(STEP_INTERVAL_MS, yieldedAt + STEP_INTERVAL_MS - Date.now()),
+    );
+    step = await settle();
   }
 }
 
