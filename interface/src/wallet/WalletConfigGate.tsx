@@ -134,8 +134,7 @@ async function readWalletConfig(
     await signer.connect();
   }
   return {
-    ...rootConfig,
-    cccClient: signer.client,
+    chain: rootConfig.chain,
     signer,
     address: (await signer.getRecommendedAddressObj()).toString(),
   };

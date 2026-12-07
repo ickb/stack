@@ -1,6 +1,5 @@
 import { ccc } from "@ckb-ccc/ccc";
 import type { ickb } from "@ickb/sdk";
-import type { QueryClient } from "@tanstack/react-query";
 
 /** The network the connector's client is on, as the app labels it. */
 export type Chain = "mainnet" | "testnet";
@@ -21,15 +20,15 @@ export interface RootConfig {
   /** The network of the connector's client. */
   chain: Chain;
 
-  /** CCC client used for reads and transaction submission. */
+  /** The connector's client, which reads the quote's tip. */
   cccClient: ccc.Client;
-
-  /** Shared React Query client. */
-  queryClient: QueryClient;
 }
 
 /** Wallet-bound resources required to preview and submit conversion transactions. */
-export interface WalletConfig extends RootConfig {
+export interface WalletConfig {
+  /** The network of the signer's client. */
+  chain: Chain;
+
   /** Connected CCC signer. */
   signer: ccc.Signer;
 

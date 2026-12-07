@@ -1,6 +1,7 @@
 import type { ickb } from "@ickb/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { transact, type AttemptPhase } from "../../src/action/actionTransaction.ts";
+import { queryClient } from "../../src/app/interfaceConfig.ts";
 import { l1StateQueryKey, type L1StateType } from "../../src/app/queries.ts";
 import type { SendableTx, TxInfo, WalletConfig } from "../../src/shared/utils.ts";
 import { l1State } from "../app/fixtures/l1State.ts";
@@ -28,6 +29,8 @@ function committing(...steps: ickb.CommitStep[]): void {
     }
   });
 }
+
+const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries");
 
 // Logged causes, kept off the test output.
 const log = vi.spyOn(console, "error").mockReturnValue();
@@ -86,7 +89,7 @@ describe("transact fresh preview boundary", () => {
     expect(calls.formReset).toHaveBeenCalledExactlyOnceWith(
       `Transaction confirmed. Hash: ${txHash}`,
     );
-    expect(walletQueryClient(calls.walletConfig).invalidateQueries).toHaveBeenCalledWith({
+    expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: l1StateQueryKey(calls.walletConfig),
       exact: true,
     });
@@ -205,9 +208,7 @@ describe("transact commit steps", () => {
       expect(calls.setFailure).toHaveBeenLastCalledWith(failure);
       expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
       expect(calls.formReset).not.toHaveBeenCalled();
-      expect(
-        walletQueryClient(calls.walletConfig).invalidateQueries,
-      ).not.toHaveBeenCalled();
+      expect(invalidateQueries).not.toHaveBeenCalled();
       expect(phases(calls).at(-1)).toBe("idle");
     },
   );
@@ -269,30 +270,6 @@ function freshState(overrides: Partial<L1StateType> = {}): L1StateType {
 }
 
 function walletConfig(): WalletConfig {
-  const queryClient = walletQueryClient();
-  const cccClient = {};
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Minimal wallet config double exposes only fields read by transaction lifecycle code.
-  return {
-    address: "ckt1test",
-    chain: "testnet",
-    cccClient,
-    signer: { client: cccClient },
-    queryClient,
-  } as unknown as WalletConfig;
-}
-
-function walletQueryClient(config?: WalletConfig): {
-  invalidateQueries: ReturnType<typeof vi.fn>;
-} {
-  if (config !== undefined) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Test wallet config stores the query client mock under the production field.
-    return config.queryClient as unknown as {
-      invalidateQueries: ReturnType<typeof vi.fn>;
-    };
-  }
-  return {
-    invalidateQueries: vi.fn(async () => {
-      await Promise.resolve();
-    }),
-  };
+  return { address: "ckt1test", chain: "testnet", signer: {} } as unknown as WalletConfig;
 }

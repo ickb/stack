@@ -1,7 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { offlineTestnetClient } from "@ickb/testkit";
-import { QueryClient } from "@tanstack/react-query";
 import { vi } from "vitest";
 import type { getL1State } from "../../../src/app/queries.ts";
 
@@ -18,8 +17,6 @@ export function walletConfigReading(state: ickb.State): Parameters<typeof getL1S
   });
   return {
     chain: "testnet",
-    cccClient,
-    queryClient: new QueryClient(),
     signer: testSigner(cccClient),
     address: "ckt1test",
   };

@@ -46,14 +46,3 @@ export function lendClient(chain: RootConfig["chain"]): ccc.Owner<ccc.Client> {
   });
 }
 export const savedConnectionRestoreMs = 800;
-
-export function createRootConfig(
-  chain: RootConfig["chain"],
-  cccClient: ccc.Client,
-): RootConfig {
-  return {
-    chain,
-    queryClient,
-    cccClient,
-  };
-}

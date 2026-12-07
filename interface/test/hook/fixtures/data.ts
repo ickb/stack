@@ -6,7 +6,6 @@ import { state } from "../../action/fixtures/transaction.ts";
 import {
   CKB,
   clients,
-  queryClient,
   type Action,
   type L1StateType,
   type QuoteState,
@@ -84,7 +83,6 @@ export function rootConfig(chain: RootConfig["chain"]): RootConfig {
   return {
     chain,
     cccClient: clients[chain],
-    queryClient,
   };
 }
 

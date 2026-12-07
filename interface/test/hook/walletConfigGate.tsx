@@ -48,7 +48,6 @@ describe("hook-based wallet config gate", () => {
     });
     const { walletConfig } = elementProps<Parameters<typeof App>[0]>(result.current);
     expect(walletConfig.address).toBe("ckt1recommended");
-    expect(walletConfig.cccClient).toBe(signer.client);
 
     // The same signer and config read nothing again, however often the gate renders.
     await rerender({ ...props, text: "2" });

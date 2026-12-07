@@ -1,16 +1,9 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
-import { offlineTestnetClient } from "@ickb/testkit";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import { childElements, elementProps, firstElement } from "../support/react.ts";
-import {
-  clients,
-  createRootConfig,
-  Interface,
-  queryClient,
-  walletLabel,
-} from "./fixtures/modules.ts";
+import { clients, Interface, walletLabel } from "./fixtures/modules.ts";
 
 describe("hook-based interface runtime", () => {
   it("wraps the wallet interface with query and CCC providers", () => {
@@ -53,11 +46,7 @@ describe("hook-based interface runtime", () => {
     }
   });
 
-  it("exposes interface config helpers", () => {
-    const client = offlineTestnetClient();
-    const root = createRootConfig("testnet", client);
-
-    expect(root).toMatchObject({ chain: "testnet", cccClient: client, queryClient });
+  it("labels the wallet by its name and its signer's", () => {
     expect(walletLabel("JoyID", "CKB")).toBe("JoyID CKB");
     expect(walletLabel(undefined, undefined)).toBe("Wallet");
   });

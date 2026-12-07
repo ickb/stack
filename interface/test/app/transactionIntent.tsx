@@ -24,11 +24,11 @@ const mocks = vi.hoisted<{
   },
 }));
 
-vi.mock(import("@tanstack/react-query"), () => {
+vi.mock(import("@tanstack/react-query"), async (importOriginal) => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- The test supplies the query result subset read by App through React Query's overloaded hook type.
   const useQuery = (() =>
     mocks.queryResult) as unknown as typeof ReactQueryModule.useQuery;
-  return { useQuery };
+  return { ...(await importOriginal()), useQuery };
 });
 
 vi.mock(import("../../src/app/queries.ts"), () => {

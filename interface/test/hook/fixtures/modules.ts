@@ -33,7 +33,6 @@ export const LandingPage = landingPageModule.LandingPage;
 export const WalletConfigGate = walletConfigGateModule.default;
 export const WalletGate = walletGateModule.WalletGate;
 export const appName = interfaceConfigModule.appName;
-export const createRootConfig = interfaceConfigModule.createRootConfig;
 export const clients = interfaceConfigModule.clients;
 export const queryClient = interfaceConfigModule.queryClient;
 export const CKB = sharedUtilsModule.CKB;

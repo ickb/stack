@@ -2,7 +2,6 @@ import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 
 import { byte32FromByte, offlineTestnetClient } from "@ickb/testkit";
-import { QueryClient } from "@tanstack/react-query";
 import { vi } from "vitest";
 import type { buildTransactionPreview } from "../../../src/action/transaction.ts";
 import type { SendableTx } from "../../../src/shared/utils.ts";
@@ -35,8 +34,6 @@ export function walletConfigWith(
   const cccClient = offlineTestnetClient();
   return {
     chain: "testnet",
-    cccClient,
-    queryClient: new QueryClient(),
     signer: testSigner(cccClient),
     address: "ckt1test",
   };

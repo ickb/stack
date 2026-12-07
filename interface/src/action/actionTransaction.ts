@@ -1,5 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
+import { queryClient } from "../app/interfaceConfig.ts";
 import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
 import type { SendableTx, WalletConfig } from "../shared/utils.ts";
 import { transactionIntentMessage } from "./actionStatus.ts";
@@ -128,7 +129,7 @@ async function completeConfirmedTransaction(
   txHash: ccc.Hex,
   { freezePreview, formReset, walletConfig }: TransactionCallbacks,
 ): Promise<void> {
-  await walletConfig.queryClient.invalidateQueries({
+  await queryClient.invalidateQueries({
     queryKey: l1StateQueryKey(walletConfig),
     exact: true,
   });
