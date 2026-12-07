@@ -5,7 +5,7 @@
     "build": "pnpm --filter @ickb/sdk build",
     "check": "CI=true pnpm lint && CI=true pnpm --filter ./interface build",
     "fresh": "CI=true pnpm audit && pnpm -r outdated --include-github-actions",
-    "lint": "pnpm run \"/^lint:(typecheck|format|duplication|knip|architecture|coverage|eslint)$/\" && pnpm lint:api && pnpm lint:publish",
+    "lint": "pnpm run \"/^lint:(typecheck|format|duplication|knip|architecture|eslint)$/\" && pnpm lint:coverage && pnpm lint:api && pnpm lint:publish",
     "lint:typecheck": "tsgo --noEmit -p tsconfig.json",
     "lint:format": "prettier --check .",
     "lint:duplication": "jscpd --min-lines 12 --min-tokens 100 --threshold 0.1 --reporters console --format typescript,tsx sdk testkit interface scripts",
