@@ -6,16 +6,24 @@ iCKB is CKB locked in the Nervos DAO, as a token you can hold and move. It keeps
 
 ## How it works
 
-A conversion goes one or both of two ways:
+A conversion never pays out in its own transaction. It converts first, then a later transaction collects what's ready. It goes one or both of two ways:
 
-- **Direct:** CKB to iCKB is a DAO deposit into the iCKB pool. It gives a receipt, which your next transaction turns into iCKB. iCKB to CKB withdraws a pool deposit close to its claim, so the CKB arrives at that claim date.
-- **Order:** a limit order the bot fills, often within minutes, as long as it holds the other side.
+- **Direct:** CKB to iCKB is a DAO deposit into the iCKB pool. It gives a receipt, which a later transaction turns into iCKB. iCKB to CKB withdraws a pool deposit close to its claim, so the CKB arrives at that claim date.
+- **Order:** a limit order the bot fills, often within minutes, as long as it holds the other side. The [bot](node/README.md) fills orders from its own inventory, keeping iCKB liquid.
 
 Every transaction also collects what's ready: receipts, matured withdrawals and orders the bot won't fill.
 
+Three things an app must get right:
+
+- **Handle every outcome:** each comes back as a value with its `reason`, so one exhaustive `switch` is the whole error handling.
+- **Pass states back whole:** a deep copy loses what the SDK needs ([reading the state](docs/state_read.md#pass-it-back-whole)).
+- **Mind the client cache:** a rejected conversion clears it, so mark your own pending sends again ([the client cache](docs/signing_and_broadcast.md#the-client-cache)).
+
 ## Use iCKB as a token
 
-iCKB is a plain xUDT, so an app can hold it, price in it, accept it next to CKB or pay with it like any other xUDT, no conversion needed. Its type script is `ickb.UDT`, the same on mainnet and testnet. A transaction that spends or creates it needs the xUDT code as a cell dep: CCC's known xUDT script carries it on both networks (its testnet cell holds the same binary, the `data1` code hash `ickb.UDT` names), so `await tx.addCellDepsOfKnownScripts(client, ccc.KnownScript.XUdt)` adds it, and CCC's `tx.completeInputsByUdt(signer, ickb.UDT)` gathers the inputs. Most apps need nothing more: a conversion never pays out in its own transaction, so converting is the last thing to reach for.
+iCKB is a plain xUDT, so an app can hold it, price in it, accept it next to CKB or pay with it like any other xUDT, no conversion needed. Most apps need nothing more, so converting is the last thing to reach for.
+
+Its type script is `ickb.UDT`, the same on mainnet and testnet. A transaction that spends or creates it needs the xUDT code as a cell dep, which `await tx.addCellDepsOfKnownScripts(client, ccc.KnownScript.XUdt)` adds. CCC's `tx.completeInputsByUdt(signer, ickb.UDT)` gathers the inputs.
 
 Whatever an app shows of iCKB, it names with the [words to show users](docs/terminology.md), so users meet the same terms in every app.
 
@@ -43,7 +51,7 @@ export const client = ccc.ClientPublicTestnet.open({
 
 ## Convert
 
-One read gives the whole picture: balances, Max, every ongoing conversion, the pool and the DAO rate, all plain fields. Then quote, build and commit, which signs, sends and watches it to its outcome:
+One read gives the whole picture: balances, Max (the most one transaction can convert), every ongoing conversion, the pool and the DAO rate, all plain fields. Then quote, build and commit, which signs, sends and watches it to its outcome:
 
 ```ts
 import { ccc } from "@ckb-ccc/core";
@@ -137,17 +145,19 @@ function unhandled(outcome: never): never {
 }
 ```
 
-Every call takes what it reads from first, the signer then the state. Pass a state or a build result as it was returned, or a spread of it: a deep copy, such as JSON or `structuredClone`, loses what the SDK needs ([reading the state](docs/state_read.md#public-fields-and-internals)). Every outcome an app should handle comes back as a value with its `reason`, so one exhaustive `switch` is the whole error handling:
-
-- **quote:** `unrepresentable`, an amount no order can express (zero included).
-- **build:** `nothing-to-collect` at an amount of zero, `insufficient-ckb`, `insufficient-ickb`, `exceeds-one-transaction` (an iCKB amount past `ickbConvertible`), `insufficient-capacity`, `amount-too-small` with the `minimum` that works, or `inputs-pending`, an input a send not yet committed spends (build again once it settles: [the client cache](docs/signing_and_broadcast.md#the-client-cache)).
-- **commit:** a step per `next()`. `sent` once with the `txHash` (a `cause` is what the first send got instead of a clear acceptance, which the next step settles), then `pending` (a `cause` is a failed read or send being retried) until `committed`, or a last `ok: false` step: `not-signed` (offer to sign again), `expired` (nothing was sent: build again), `abandoned` (past the deadline and no longer sent, though it may still land) or `rejected` (its `cause` says why). A `break` stops watching, not the transaction ([confirmation](docs/confirmation.md)).
+Every call takes what it reads from first, the signer then the state. A quote fails only as `unrepresentable`, an amount no order can express (zero included). [What a build returns](docs/build_result.md#failures) lists the build failures, [confirmation](docs/confirmation.md) the commit steps.
 
 An amount of zero collects what's ready without converting anything new: `state.hasCollectable` says whether there's anything.
 
 ## Balances
 
-Each balance comes in three parts, for CKB and iCKB alike: `ckbNative` is in the wallet, `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero, and `ckbConverting` is still converting. Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". `cellSpaceCollectable` is the part of `ckbCollectable` that only returns the [cell space](docs/projection.md#cell-space) a request took beside its amount, so a collect screen can show it apart from the converted funds. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee.
+Each balance comes in three parts, for CKB and iCKB alike:
+
+- `ckbNative` is in the wallet;
+- `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero;
+- `ckbConverting` is still converting.
+
+Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee.
 
 ## Positions and history
 
@@ -189,14 +199,13 @@ A position's `collectable` says how much of it can be collected now, an amount o
 
 To show a position's time, `createdAt` is when it was requested. Until all of it is collectable it has a `readyAt`, the expected date of its last part. Count down to it from the clock, as `readyText` does: the date stays put from one read to the next. Once it has passed, the funds come back any moment, or take longer than usual while `isLate` says the bot has left an order sitting.
 
-To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points `{ time, ckbPerIckb }` from genesis to now: what one iCKB was worth in CKB, one to one at genesis. It reads nothing: it follows the DAO rate of RFC 0023 over CKB's issuance schedule, within 0.04% of the real rate on mainnet, and it's made for display.
+To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points `{ time, ckbPerIckb }` from genesis to now: what one iCKB was worth in CKB, one to one at genesis. It reads nothing, since it follows the DAO rate over the issuance schedule of CKB. It's made for display.
 
 ## Good to know
 
 - **Nodes aren't trusted:** every header and transaction the SDK reads is checked against its hash. The send checks the inputs, the body and the fee before anything goes out.
 - **Throws are bugs:** a node that can't answer, an answer that fails a check, or misuse such as a negative amount.
 - **Every conversion has an order:** the most direct plan first, plus a limit order the bot fills for at least part of the amount, at a 0.01% fee.
-- **Transactions tidy up:** each one also collects receipts, matured withdrawals and orders the bot won't fill. It always stays within what one transaction can carry.
 
 The [docs](docs/README.md) explain how each part works and why.
 
