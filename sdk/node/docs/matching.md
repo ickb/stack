@@ -20,7 +20,7 @@ Each fill is sized to the largest payment the remaining balances cover: the whol
 
 The contract rounds each take down to whole units, so the value of a fill doesn't grow with every unit paid. Now and then the largest payment nets zero after the ten-fee cost while a smaller one gains, and the bot skips the order that turn. The gain skipped is less than one base unit of the asset that rounds: under one shannon when the CKB side rounds, under one iCKB base unit when the iCKB side does. An iCKB base unit is worth at least one shannon, and more as the DAO accrues, so that bound can sit a little above one shannon.
 
-This is accepted. iCKB's value changes over time relative to CKB, so no order stalls indefinitely: the exchange ratio moves the fill off break-even at a later turn. Probing every payment would recover a gain of less than one base unit, at the cost of a scan of payments for every order at every step. The [match property](../test/bot/match_properties.ts) allows exactly this skip and fails on any other gaining fill left on the book.
+This is accepted. iCKB's value changes over time relative to CKB, so no order stalls indefinitely: the exchange ratio moves a skipped sell into profit at a later turn, and a skipped buy out of it until the wallet collects it back as an [order no bot would fill](../../../interface/docs/converting.md#orders-no-bot-would-fill). Probing every payment would recover a gain of less than one base unit, at the cost of a scan of payments for every order at every step. The [match property](../test/bot/match_properties.ts) allows exactly this skip and fails on any other gaining fill left on the book.
 
 ## Why not search the book
 
