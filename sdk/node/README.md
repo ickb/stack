@@ -42,11 +42,4 @@ Each network gets one hand-edited systemd user unit, running from a git checkout
 
 ## Docs
 
-- [Bot policy](docs/policy.md): what one turn does, the thresholds, the reserve and the timing rules.
-- [Runtime config](docs/runtime_config.md): the environment variables, the key file and the RPC list.
-- [The loop](docs/loop.md): the cadence, the six-hour exit, the warm cache and the rejected designs.
-- [Events](docs/events.md): every `bot.*` event, its fields and some `jq` queries.
-- [Monitoring](docs/monitoring.md): what to alert on, what the journals should show.
-- [Generator](docs/generator.md): how the testnet activity is drawn and logged.
-- [Deployment](docs/deployment.md): systemd install, updates, host isolation.
-- [Changing the key](docs/changing_the_key.md): moving the bot to a new key without a second unit.
+The [docs](docs/README.md) explain each part of the bot and the generator, and why.
