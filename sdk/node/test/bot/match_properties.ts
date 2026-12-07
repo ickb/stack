@@ -2,16 +2,22 @@
  * The bot's match search against brute force over the contract oracle, on small books:
  * every fill it takes is one the contract accepts, the balances pay and the fill policy
  * admits, and once it stops no order left on the book has an admissible fill that gains,
- * at any payment the balances cover.
+ * at any payment the balances cover, but for the rounding skip `matchTurn` documents.
  *
  * The policy brute force applies is the one `matchTurn` documents: each fill gains on its
  * own after ten fees, is paid from the balances the previous fills left, and a partial
  * leaves at least the order's own minimum match. It tries every payment, not just the one
- * the bot sizes, and every take the contract accepts for it.
+ * the bot sizes, and every take the contract accepts for it. An order may go unfilled only
+ * when the payment the bot sizes nets at most zero and every smaller one that gains nets
+ * less than one base unit of the asset that rounds.
+ *
+ * Amounts are shannons and iCKB base units; an exchange ratio of 2:3 values one shannon at 2
+ * and one iCKB base unit at 3, so the unit is worth 1.5 shannons.
  *
  * Seed discipline: fast-check prints the failing seed and the shrunk counterexample on
  * failure. Set VITEST_FC_SEED=<seed> to replay that exact run.
  */
+import { ccc } from "@ckb-ccc/core";
 import {
   oracleFills,
   validateMatch,
@@ -74,68 +80,61 @@ const turnArb = fc.record({
 });
 
 /**
- * Books the search found where the bot's one payment size gains nothing while a smaller
- * payment gains: the contract rounds each payment's take down to whole units, so the
- * largest payment the balances cover is not always the best one.
+ * Books where the bot skips an order by the documented rounding rule: the contract rounds
+ * each take down to whole units, so the largest payment the balances cover nets zero while
+ * a smaller one gains, by less than one base unit of the asset that rounds.
  */
-const ROUNDING: Array<[ValueOf<typeof turnArb>]> = [
-  // A buyer gives 2 CKB per iCKB; at 2:3 the whole fill, 3 CKB for 2 iCKB, nets 0, while
-  // 2 CKB for 1 iCKB nets 1.
-  [
-    {
-      book: [
-        [
-          {
-            side: "buyer",
-            ckbToUdt: { ckbScale: 1n, udtScale: 2n },
-            udtToCkb: { ckbScale: 1n, udtScale: 1n },
-            ckb: 3n,
-            udt: 0n,
-            ckbMinMatchLog: 0,
-          },
-          false,
-        ],
-      ],
-      ckb: 0n,
-      udt: 2n,
-      exchangeRatio: { ckbScale: 2n, udtScale: 3n },
-      feeRate: 0n,
-      seed: 0,
-    },
-  ],
-  // A seller gives 2 iCKB per 3 CKB; at 1:2 paying all 4 CKB takes 2 iCKB and nets 0,
-  // while paying 3 CKB takes the same 2 iCKB and nets 1.
-  [
-    {
-      book: [
-        [
-          {
-            side: "seller",
-            ckbToUdt: { ckbScale: 1n, udtScale: 1n },
-            udtToCkb: { ckbScale: 2n, udtScale: 3n },
-            ckb: 0n,
-            udt: 4n,
-            ckbMinMatchLog: 0,
-          },
-          false,
-        ],
-      ],
-      ckb: 4n,
-      udt: 0n,
-      exchangeRatio: { ckbScale: 1n, udtScale: 2n },
-      feeRate: 0n,
-      seed: 0,
-    },
-  ],
+const SKIPS: Array<[ValueOf<typeof turnArb>]> = [
+  // A buyer gives 2 shannons per iCKB base unit, worth 1.5 shannons: the whole fill, 3
+  // shannons for 2 units, nets 0; 2 shannons for 1 unit nets 0.5 shannon.
+  [skip("buyer", { ckbScale: 1n, udtScale: 2n }, 3n, { ckb: 0n, udt: 2n }, 2n, 3n)],
+  // A seller gives 2 iCKB base units per 3 shannons, a unit worth 2 shannons: paying 4
+  // shannons takes 2 units and nets 0; paying 3 takes the same 2 and nets 1 shannon.
+  [skip("seller", { ckbScale: 2n, udtScale: 3n }, 4n, { ckb: 4n, udt: 0n }, 1n, 2n)],
+  // A buyer gives 4 shannons per iCKB base unit, worth 3 shannons: the whole fill, 9
+  // shannons for 3 units, nets 0; 8 shannons for 2 units nets 2 shannons, more than one
+  // shannon but less than the unit.
+  [skip("buyer", { ckbScale: 1n, udtScale: 4n }, 9n, { ckb: 0n, udt: 3n }, 1n, 3n)],
 ];
 
+/** A one-order book at no fee, the order holding `amount` of what it gives. */
+function skip(
+  side: "buyer" | "seller",
+  ratio: { ckbScale: bigint; udtScale: bigint },
+  amount: bigint,
+  balances: { ckb: bigint; udt: bigint },
+  ckbScale: bigint,
+  udtScale: bigint,
+): ValueOf<typeof turnArb> {
+  const unit = { ckbScale: 1n, udtScale: 1n };
+  return {
+    book: [
+      [
+        {
+          side,
+          ckbToUdt: side === "buyer" ? ratio : unit,
+          udtToCkb: side === "seller" ? ratio : unit,
+          ckb: side === "buyer" ? amount : 0n,
+          udt: side === "seller" ? amount : 0n,
+          ckbMinMatchLog: 0,
+        },
+        false,
+      ],
+    ],
+    ...balances,
+    exchangeRatio: { ckbScale, udtScale },
+    feeRate: 0n,
+    seed: 0,
+  };
+}
+
 describe("matchTurn versus brute force over the contract", () => {
-  it("takes only admissible gaining fills and stops only when none is left", () => {
+  it("takes only admissible gaining fills and stops only when none is left but a rounding skip", () => {
     fc.assert(
       fc.property(turnArb, (turn) => {
         expect(missedFills(turn)).toEqual([]);
       }),
-      { ...runs, examples: ROUNDING },
+      { ...runs, examples: SKIPS },
     );
   });
 });
@@ -155,7 +154,7 @@ function missedFills({
   order: string;
   isCkb2Udt: boolean;
   payment: bigint;
-  take: bigint;
+  net: bigint;
 }> {
   const orders = book.flatMap(([spec, twin], index) =>
     (twin ? [spec, spec] : [spec]).flatMap(
@@ -197,26 +196,42 @@ function missedFills({
   expect(match.partials.length).toBeLessThanOrEqual(MAX_MATCH_PARTIALS);
   expect({ ckb: ckb + match.ckbDelta, udt: udt + match.udtDelta }).toEqual(balances);
 
-  // An order left with an admissible gaining fill is one the bot missed: these books stay
-  // far below the partial cap.
+  // An order left with an admissible gaining fill is one the bot missed, unless it is the
+  // documented rounding skip: these books stay far below the partial cap.
   return orders
     .filter((group) => !filled.has(group))
     .flatMap((group) =>
-      [true, false].flatMap((isCkb2Udt) =>
-        fillsOf(group, isCkb2Udt)
-          .filter(
-            ({ payment, take, completes }, _, fills) =>
-              payment <= (isCkb2Udt ? balances.udt : balances.ckb) &&
-              admissible(fills, payment, completes) &&
-              netOf(isCkb2Udt, payment, take, cost, exchangeRatio) > 0n,
-          )
-          .map(({ payment, take }) => ({
-            order: group.order.cell.outPoint.txHash,
-            isCkb2Udt,
-            payment,
-            take,
-          })),
-      ),
+      [true, false].flatMap((isCkb2Udt) => {
+        const fills = fillsOf(group, isCkb2Udt);
+        const balance = isCkb2Udt ? balances.udt : balances.ckb;
+        const net = ({ payment, take }: OracleFill): bigint =>
+          netOf(isCkb2Udt, payment, take, cost, exchangeRatio);
+        const gaining = fills.filter(
+          (fill) =>
+            fill.payment <= balance &&
+            admissible(fills, fill.payment, fill.completes) &&
+            net(fill) > 0n,
+        );
+        const largest = fills.find(
+          (fill) => fill.payment === largestPayment(fills, balance),
+        );
+        // The documented skip: the sized payment nets at most zero, and a smaller one gains
+        // less than one base unit of the asset that rounds: what a completion overpays, or
+        // what a partial takes.
+        const unit =
+          (largest?.completes ?? false) === isCkb2Udt
+            ? exchangeRatio.udtScale
+            : exchangeRatio.ckbScale;
+        const skipped =
+          (largest === undefined || net(largest) <= 0n) &&
+          gaining.every((fill) => net(fill) < unit);
+        return (skipped ? [] : gaining).map((fill) => ({
+          order: group.order.cell.outPoint.txHash,
+          isCkb2Udt,
+          payment: fill.payment,
+          net: net(fill),
+        }));
+      }),
     );
 }
 
@@ -269,6 +284,21 @@ function fillsOf(group: OrderGroup, isCkb2Udt: boolean): OracleFill[] {
   const fills = oracleFills(stateOf(group), infoOf(group), isCkb2Udt, 64n);
   byDirection.set(isCkb2Udt, fills);
   return fills;
+}
+
+/**
+ * The payment the bot sizes from a balance: the completion when the balance covers it,
+ * else the largest partial that leaves the smallest partial payment; 0 when none.
+ */
+function largestPayment(fills: readonly OracleFill[], balance: bigint): bigint {
+  const completion = fills.find((fill) => fill.completes)?.payment;
+  if (completion !== undefined && balance >= completion) {
+    return completion;
+  }
+  const minimum = fills.find((fill) => fill.partial)?.payment;
+  return completion === undefined || minimum === undefined
+    ? 0n
+    : ccc.numMin(balance, completion - minimum);
 }
 
 /**
