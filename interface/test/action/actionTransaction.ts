@@ -193,7 +193,7 @@ describe("transact commit steps", () => {
     expect(calls.formReset).toHaveBeenCalledTimes(1);
   });
 
-  it("releases the preview on a declined signature, showing no failure", async () => {
+  it("releases the preview on a declined signature, showing and logging its cause", async () => {
     const cause = new Error("User rejected");
     committing({ ok: false, reason: "not-signed", txHash, cause });
     const calls = transactionCalls();
@@ -203,7 +203,7 @@ describe("transact commit steps", () => {
     expect(log).toHaveBeenCalledExactlyOnceWith(cause);
     // The draft returns as it was: a message set now would never render once released.
     expect(values(calls, "message")).toHaveLength(2);
-    expect(values(calls, "failure").at(-1)).toBe("");
+    expect(values(calls, "failure").at(-1)).toBe("Not signed: User rejected");
     expect(values(calls, "frozenPreview").at(-1)).toBeUndefined();
     expect(calls.formReset).not.toHaveBeenCalled();
     expect(values(calls, "phase")).toEqual(["preparing", "signing", "idle"]);

@@ -324,7 +324,9 @@ class Model {
       this.confirmation = `Transaction confirmed. Hash: ${answer.txHash}`;
     } else if (answer.reason === "rejected" && answer.cause === undefined) {
       this.failure = silentRejection;
-    } else if (answer.reason !== "not-signed") {
+    } else if (answer.reason === "not-signed") {
+      this.failure = `Not signed: ${answer.cause?.message ?? ""}`;
+    } else {
       this.failure = commitFailures[answer.reason];
     }
     this.endAttempt();

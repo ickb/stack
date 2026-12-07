@@ -53,6 +53,18 @@ describe("errorMessageOf", () => {
     expect(errorMessageOf(new Error(""))).toBe("Unknown error");
   });
 
+  it("shows the innermost cause that says something, else the Error's own message", () => {
+    expect(
+      errorMessageOf(new Error("outer", { cause: new Error("mid", { cause: "inner" }) })),
+    ).toBe("inner");
+    // The SDK's wrapper around a plain-object rejection without a message.
+    expect(errorMessageOf(new Error("[object Object]", { cause: { code: 4001 } }))).toBe(
+      '{"code":4001}',
+    );
+    // eslint-disable-next-line unicorn/error-message -- An empty cause says nothing.
+    expect(errorMessageOf(new Error("outer", { cause: new Error("") }))).toBe("outer");
+  });
+
   it("uses a plain object's message and stringifies the rest", () => {
     expect(errorMessageOf({ code: 4001, message: "User rejected the request." })).toBe(
       "User rejected the request.",

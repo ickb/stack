@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { queryClient } from "../app/interfaceConfig.ts";
 import { l1StateQueryKey } from "../app/queries.ts";
-import type { SendableTx, WalletConfig } from "../shared/utils.ts";
+import { errorMessageOf, type SendableTx, type WalletConfig } from "../shared/utils.ts";
 import { transactionIntentMessage } from "./actionStatus.ts";
 import { buildTransactionPreview, inputsPendingMessage } from "./transaction.ts";
 
@@ -92,10 +92,14 @@ export async function transact({
         // `sent`, the first of these, comes once the wallet has signed.
         update({ phase: "confirming", message: waitingMessage(step) });
       } else if (step.reason === "not-signed") {
-        // Declining is the user's choice, not a failure: the draft returns as it was. A
-        // connector that failed to sign ends here too, so its cause is logged.
+        // Shown for a decline too: CCC has no shared code for one and a wallet's words change
+        // with its version and language, so it can't be told from a connector that failed,
+        // and whatever cause a user reports reaches a developer who can read it.
         console.error(step.cause);
-        update({ frozenPreview: undefined });
+        update({
+          failure: `Not signed: ${errorMessageOf(step.cause)}`,
+          frozenPreview: undefined,
+        });
       } else {
         // The preview is released and the next one rebuilds from a fresh state read.
         update({ failure: failureMessage(step.reason, step), frozenPreview: undefined });

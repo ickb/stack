@@ -123,10 +123,20 @@ export function clampShannons(amount: bigint): bigint {
   return ccc.numMin(amount, maxShannons);
 }
 
+/**
+ * What a failure says, as it came: no classification and no matching of its words. An
+ * Error shows its innermost cause that says something, then its own message, never a stack.
+ */
 export function errorMessageOf(error: unknown): string {
+  return messageOf(error) ?? "Unknown error";
+}
+
+function messageOf(error: unknown): string | undefined {
   if (error instanceof Error) {
-    // An empty message would fall to JSON.stringify, which shows "{}" for an Error.
-    return error.message === "" ? "Unknown error" : error.message;
+    // A wrapper says least: the SDK wraps a wallet's plain-object rejection as an Error whose
+    // message may be "[object Object]", the rejection itself its cause. An empty message
+    // would fall to JSON.stringify, which shows "{}" for an Error.
+    return messageOf(error.cause) ?? (error.message === "" ? undefined : error.message);
   }
 
   if (typeof error === "string") {
@@ -153,5 +163,5 @@ export function errorMessageOf(error: unknown): string {
     return String(error);
   }
 
-  return "Unknown error";
+  return undefined;
 }
