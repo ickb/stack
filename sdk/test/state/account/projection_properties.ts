@@ -242,9 +242,9 @@ function positionKeys(
   return new Set([
     ...orders.map(
       (g) =>
-        `${g.master.cell.outPoint.txHash}/${g.origin.data.info.isCkb2Udt() ? "ckb-to-ickb" : "ickb-to-ckb"}`,
+        `${g.master.outPoint.txHash}/${g.origin.data.info.isCkb2Udt() ? "ckb-to-ickb" : "ickb-to-ckb"}`,
     ),
-    ...withdrawals.map((g) => `${g.owner.cell.outPoint.txHash}/ickb-to-ckb`),
+    ...withdrawals.map((g) => `${g.owner.outPoint.txHash}/ickb-to-ckb`),
   ]);
 }
 
