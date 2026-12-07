@@ -27,7 +27,7 @@ The CCC connector owns the wallet and the chain. It offers every CCC signer: EVM
 
 ## Converting
 
-Each conversion shows when its funds come back: a direct deposit or withdrawal on its claim date, an order once a bot fills it. Every transaction also collects what's ready ([converting](docs/converting.md)).
+Each conversion shows when its funds come back: an order once a bot fills it, a direct withdrawal on its claim date. Every transaction also collects what's ready ([converting](docs/converting.md)).
 
 ## Signing
 

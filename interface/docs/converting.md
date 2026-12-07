@@ -1,6 +1,6 @@
 # Converting and collecting
 
-The funds of a conversion come back on a date: a direct deposit or withdrawal on its claim date, an order once a bot fills it. Every transaction also collects what's ready.
+The funds of a conversion come back on a date: an order once a bot fills it, a direct withdrawal on its claim date. A CKB-to-iCKB conversion is always an order ([buys are orders](../../sdk/docs/transaction_completion.md#buys-are-orders)). Every transaction also collects what's ready.
 
 ## Dates
 
@@ -12,7 +12,7 @@ Form quotes use the SDK [default order fee](../../sdk/src/order/conversion.ts), 
 
 The preview's Fee is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. NervDAO's Fee is the same sum, so the word means one thing in both apps. A collection mints no order: its Fee is the network fee alone.
 
-The completed preview shows the actual plan: a standing order, alone or beside direct deposits or withdrawals. Every conversion mints one ([always an order](../../sdk/docs/transaction_completion.md#always-an-order)). Its rounded output can differ from the form quote. The SDK chooses the [first fundable direct-first plan](../../sdk/docs/transaction_completion.md#direct-first), not the plan with the earliest estimated completion.
+The completed preview shows the actual plan: a standing order, alone or beside direct withdrawals. Every conversion mints one ([always an order](../../sdk/docs/transaction_completion.md#always-an-order)). Its rounded output can differ from the form quote. The SDK chooses the [first fundable direct-first plan](../../sdk/docs/transaction_completion.md#direct-first), not the plan with the earliest estimated completion.
 
 ## Collection
 

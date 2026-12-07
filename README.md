@@ -10,7 +10,7 @@
 
 iCKB is CKB locked in the Nervos DAO, as a token you can hold and move. It keeps earning the DAO interest the whole time. Turn it back into CKB whenever you want!
 
-A conversion goes through the DAO directly where it can. For the rest it places an order, which a bot fills. So its funds come back later: on the DAO claim date, or once a bot fills the order ([how it works](sdk/README.md#how-it-works)).
+A conversion places an order, which a bot fills. Turning iCKB back into CKB also withdraws from the DAO directly where it can, with no bot needed. So its funds come back later: once a bot fills the order, or on the DAO claim date ([how it works](sdk/README.md#how-it-works)).
 
 This repository is the whole iCKB stack on [CCC](https://github.com/ckb-devrel/ccc):
 
