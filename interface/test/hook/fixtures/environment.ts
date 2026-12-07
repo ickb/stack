@@ -35,12 +35,7 @@ const mocks = vi.hoisted(
       },
       signer: undefined,
     },
-    transactMock: {
-      transact: vi.fn(async (params) => {
-        params.setPhase("preparing");
-        await params.refreshState();
-      }),
-    },
+    transactMock: { transact: vi.fn() },
   }),
 );
 

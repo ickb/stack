@@ -26,17 +26,12 @@ export interface AttemptState {
   readonly frozenPreview: SendableTx | undefined;
 }
 
-export interface TransactionCallbacks {
-  readonly freezePreview: (preview: SendableTx | undefined) => void;
-  readonly setMessage: (message: string) => void;
-  readonly setFailure: (message: string) => void;
-  readonly setPhase: (phase: AttemptPhase) => void;
+interface TransactParams {
+  /** Sets what the session's attempt shows. */
+  readonly update: (patch: Partial<AttemptState>) => void;
   /** Clears the draft, showing `confirmation` until the next attempt or an edit. */
   readonly formReset: (confirmation: string) => void;
   readonly walletConfig: WalletConfig;
-}
-
-interface TransactParams extends TransactionCallbacks {
   /** The account read again, or undefined when that read failed. */
   readonly refreshState: () => Promise<ickb.State | undefined>;
   readonly isCkb2Udt: boolean;
@@ -51,63 +46,69 @@ export async function transact({
   refreshState,
   isCkb2Udt,
   amount,
-  ...callbacks
+  update,
+  formReset,
+  walletConfig,
 }: TransactParams): Promise<void> {
   try {
-    callbacks.setFailure("");
-    callbacks.setPhase("preparing");
-    callbacks.setMessage("Preparing preview...");
+    update({
+      phase: "preparing",
+      message: "Preparing preview...",
+      failure: "",
+      confirmation: "",
+    });
     const state = await refreshState();
     if (state === undefined) {
-      callbacks.setFailure("Unable to load iCKB data");
+      update({ failure: "Unable to load iCKB data" });
       return;
     }
-    const txInfo = await buildTransactionPreview(
-      state,
-      isCkb2Udt,
-      amount,
-      callbacks.walletConfig,
-    );
+    const txInfo = await buildTransactionPreview(state, isCkb2Udt, amount, walletConfig);
     if (!txInfo.ok) {
-      callbacks.setFailure(txInfo.error);
+      update({ failure: txInfo.error });
       return;
     }
-    callbacks.freezePreview(txInfo);
-    callbacks.setMessage(
-      transactionIntentMessage(txInfo, state.hasCollectable, state.ckbConverting > 0n),
-    );
+    update({
+      frozenPreview: txInfo,
+      message: transactionIntentMessage(
+        txInfo,
+        state.hasCollectable,
+        state.ckbConverting > 0n,
+      ),
+    });
     // A task, not a microtask: React commits the frozen preview in a scheduled task. When
     // every read before the signature answers from cache, the commit could otherwise open the
     // wallet over the live preview.
     await ccc.sleep(0);
-    callbacks.setPhase("signing");
-    for await (const step of ickb.commitTransaction(
-      callbacks.walletConfig.signer,
-      txInfo,
-    )) {
+    update({ phase: "signing" });
+    for await (const step of ickb.commitTransaction(walletConfig.signer, txInfo)) {
       if (step.ok && step.status === "committed") {
-        await completeConfirmedTransaction(step.txHash, callbacks);
+        await queryClient.invalidateQueries({
+          queryKey: l1StateQueryKey(walletConfig),
+          exact: true,
+        });
+        formReset(`Transaction confirmed. Hash: ${step.txHash}`);
+        update({ frozenPreview: undefined });
       } else if (step.ok) {
         // `sent`, the first of these, comes once the wallet has signed.
-        callbacks.setPhase("confirming");
-        callbacks.setMessage(waitingMessage(step));
+        update({ phase: "confirming", message: waitingMessage(step) });
       } else if (step.reason === "not-signed") {
         // Declining is the user's choice, not a failure: the draft returns as it was.
-        callbacks.freezePreview(undefined);
+        update({ frozenPreview: undefined });
       } else {
         // The preview is released and the next one rebuilds from a fresh state read.
-        callbacks.setFailure(failureMessage(step.reason, step));
-        callbacks.freezePreview(undefined);
+        update({ failure: failureMessage(step.reason, step), frozenPreview: undefined });
       }
     }
   } catch (error) {
     // Nothing was sent: the SDK throws only before the broadcast. The failure shows in the
     // message's place until the next attempt sets both.
     console.error(error);
-    callbacks.setFailure("Something went wrong. Please try again later.");
-    callbacks.freezePreview(undefined);
+    update({
+      failure: "Something went wrong. Please try again later.",
+      frozenPreview: undefined,
+    });
   } finally {
-    callbacks.setPhase("idle");
+    update({ phase: "idle" });
   }
 }
 
@@ -129,16 +130,4 @@ function failureMessage(
     abandoned: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
     rejected: `Transaction rejected: ${cause?.message ?? "the network gave no reason"}. Hash: ${txHash}`,
   }[reason];
-}
-
-async function completeConfirmedTransaction(
-  txHash: ccc.Hex,
-  { freezePreview, formReset, walletConfig }: TransactionCallbacks,
-): Promise<void> {
-  await queryClient.invalidateQueries({
-    queryKey: l1StateQueryKey(walletConfig),
-    exact: true,
-  });
-  formReset(`Transaction confirmed. Hash: ${txHash}`);
-  freezePreview(undefined);
 }

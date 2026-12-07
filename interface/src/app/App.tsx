@@ -2,9 +2,9 @@ import type { ickb } from "@ickb/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type JSX } from "react";
 import Action from "../action/Action.tsx";
-import { transact, type AttemptPhase } from "../action/actionTransaction.ts";
+import { transact, type AttemptState } from "../action/actionTransaction.ts";
 import RateChart from "../chart/RateChart.tsx";
-import { parseAmountInput, type SendableTx, type WalletConfig } from "../shared/utils.ts";
+import { parseAmountInput, type WalletConfig } from "../shared/utils.ts";
 import { Dashboard } from "../view/Dashboard.tsx";
 import Form from "../view/Form.tsx";
 import { WalletPage } from "../view/WalletPage.tsx";
@@ -30,31 +30,43 @@ export default function App({
   quoteState?: QuoteState;
 }>): JSX.Element {
   const amountInput = parseAmountInput(text);
-  // The attempt lives with the wallet session, not with the action view: a remount of the
-  // view neither stops a commit nor loses what it shows.
-  const [phase, setPhase] = useState<AttemptPhase>("idle");
-  // Shown only while an attempt prepares or holds a preview, and each attempt sets it first.
-  // Stryker disable next-line StringLiteral: see above.
-  const [message, setMessage] = useState("");
-  const [frozenPreview, setFrozenPreview] = useState<SendableTx>();
-  // The last attempt's failure or confirmation, kept until the next attempt or an edit of
-  // the draft: React's pattern for state that depends on a prop, so a stale "enter a larger
-  // amount" never advises on a draft the user has already changed.
   const draftOf = (draftText: string): string =>
     `${String(isCkb2Udt)}:${String(parseAmountInput(draftText).amount)}`;
   const draft = draftOf(text);
-  const noOutcome = { draft, failure: "", confirmation: "" };
-  const [outcome, setOutcome] = useState(noOutcome);
-  if (outcome.draft !== draft) {
-    setOutcome(noOutcome);
+  // The attempt lives with the wallet session, not with the action view: a remount of the
+  // view neither stops a commit nor loses what it shows. `draft` is the draft its outcome
+  // belongs to.
+  const [attempt, setAttempt] = useState<AttemptState & { draft: string }>({
+    draft,
+    phase: "idle",
+    // Shown only while an attempt prepares or holds a preview, and each attempt sets it first.
+    // Stryker disable next-line StringLiteral: see above.
+    message: "",
+    failure: "",
+    confirmation: "",
+    frozenPreview: undefined,
+  });
+  // The last attempt's failure or confirmation, kept until the next attempt or an edit of
+  // the draft: React's pattern for state that depends on a prop, so a stale "enter a larger
+  // amount" never advises on a draft the user has already changed.
+  if (attempt.draft !== draft) {
+    setAttempt({ ...attempt, draft, failure: "", confirmation: "" });
   }
+  const update = (patch: Partial<AttemptState>): void => {
+    setAttempt((current) => ({ ...current, ...patch }));
+  };
   // The draft and the account read hold still from the click to the commit's last step.
-  const isFrozen = phase !== "idle";
+  const isFrozen = attempt.phase !== "idle";
   const l1StateQuery = useQuery(l1StateOptions(walletConfig, isFrozen));
   const formReset = (confirmation: string): void => {
     setText("");
     // Kept for the draft as the reset leaves it.
-    setOutcome({ draft: draftOf(""), failure: "", confirmation });
+    setAttempt((current) => ({
+      ...current,
+      draft: draftOf(""),
+      failure: "",
+      confirmation,
+    }));
   };
   const l1State = l1StateQuery.data;
   const refreshState = async (): Promise<ickb.State | undefined> => {
@@ -84,13 +96,7 @@ export default function App({
           amount={amountInput.amount}
           amountError={amountInput.error}
           walletConfig={walletConfig}
-          attempt={{
-            phase,
-            message,
-            failure: outcome.failure,
-            confirmation: outcome.confirmation,
-            frozenPreview,
-          }}
+          attempt={attempt}
           onAction={() => {
             const { amount } = amountInput;
             if (amount === undefined) {
@@ -100,12 +106,7 @@ export default function App({
               refreshState,
               isCkb2Udt,
               amount,
-              freezePreview: setFrozenPreview,
-              setMessage,
-              setFailure: (failure) => {
-                setOutcome({ ...noOutcome, failure });
-              },
-              setPhase,
+              update,
               formReset,
               walletConfig,
             });

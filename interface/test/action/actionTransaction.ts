@@ -1,9 +1,9 @@
 import type { ickb } from "@ickb/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { transact, type AttemptPhase } from "../../src/action/actionTransaction.ts";
+import { transact, type AttemptState } from "../../src/action/actionTransaction.ts";
 import { queryClient } from "../../src/app/interfaceConfig.ts";
 import { l1StateQueryKey } from "../../src/app/queries.ts";
-import type { SendableTx, WalletConfig } from "../../src/shared/utils.ts";
+import type { WalletConfig } from "../../src/shared/utils.ts";
 import { activeTxInfo, state } from "./fixtures/transaction.ts";
 
 const txHash = `0x${"ab".repeat(32)}` as const;
@@ -87,8 +87,18 @@ describe("transact fresh preview boundary", () => {
       "ckb-to-ickb",
       1n,
     );
-    expect(calls.freezePreview).toHaveBeenCalledWith(freshTxInfo);
-    expect(vi.mocked(calls.freezePreview).mock.invocationCallOrder[0]).toBeLessThan(
+    // The attempt starts clean of the last one's outcome.
+    expect(calls.update).toHaveBeenNthCalledWith(1, {
+      phase: "preparing",
+      message: "Preparing preview...",
+      failure: "",
+      confirmation: "",
+    });
+    expect(values(calls, "frozenPreview")).toEqual([freshTxInfo, undefined]);
+    const frozenAt = vi
+      .mocked(calls.update)
+      .mock.calls.findIndex(([patch]) => patch.frozenPreview === freshTxInfo);
+    expect(vi.mocked(calls.update).mock.invocationCallOrder[frozenAt]).toBeLessThan(
       commitTransaction.mock.invocationCallOrder[0] ?? 0,
     );
     expect(commitTransaction).toHaveBeenCalledTimes(1);
@@ -96,7 +106,7 @@ describe("transact fresh preview boundary", () => {
     // The whole build result goes to the commit, so its deadline cannot be dropped.
     expect(commitTransaction.mock.calls[0]?.[1]).toBe(freshTxInfo);
     expect(commitTransaction.mock.calls[0]?.[1].tx).not.toBe(cachedTx);
-    expect(calls.setMessage).toHaveBeenCalledWith(waiting);
+    expect(values(calls, "message")).toContain(waiting);
     // The confirmation outlives the attempt, kept with the reset draft.
     expect(calls.formReset).toHaveBeenCalledExactlyOnceWith(
       `Transaction confirmed. Hash: ${txHash}`,
@@ -105,8 +115,12 @@ describe("transact fresh preview boundary", () => {
       queryKey: l1StateQueryKey(calls.walletConfig),
       exact: true,
     });
-    expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
-    expect(phases(calls)).toEqual(["preparing", "signing", "confirming", "idle"]);
+    expect(values(calls, "phase")).toEqual([
+      "preparing",
+      "signing",
+      "confirming",
+      "idle",
+    ]);
   });
 
   it("surfaces refresh failure and unlocks without sending", async () => {
@@ -116,12 +130,12 @@ describe("transact fresh preview boundary", () => {
     await transact(calls);
 
     // The query cache logged the read's error.
-    expect(calls.setFailure).toHaveBeenLastCalledWith("Unable to load iCKB data");
+    expect(values(calls, "failure").at(-1)).toBe("Unable to load iCKB data");
     expect(log).not.toHaveBeenCalled();
-    expect(calls.freezePreview).not.toHaveBeenCalled();
+    expect(values(calls, "frozenPreview")).toEqual([]);
     expect(commitTransaction).not.toHaveBeenCalled();
     expect(calls.formReset).not.toHaveBeenCalled();
-    expect(phases(calls)).toEqual(["preparing", "idle"]);
+    expect(values(calls, "phase")).toEqual(["preparing", "idle"]);
   });
 
   it("refuses a refreshed preview that failed, without freezing it", async () => {
@@ -130,9 +144,9 @@ describe("transact fresh preview boundary", () => {
 
     await transact(calls);
 
-    expect(calls.setFailure).toHaveBeenLastCalledWith("More CKB than you have");
-    expect(calls.freezePreview).not.toHaveBeenCalled();
-    expect(phases(calls)).toEqual(["preparing", "idle"]);
+    expect(values(calls, "failure").at(-1)).toBe("More CKB than you have");
+    expect(values(calls, "frozenPreview")).toEqual([]);
+    expect(values(calls, "phase")).toEqual(["preparing", "idle"]);
     expect(commitTransaction).not.toHaveBeenCalled();
   });
 });
@@ -149,7 +163,7 @@ describe("transact commit steps", () => {
 
       await transact(calls);
 
-      expect(calls.setMessage).toHaveBeenNthCalledWith(2, intent);
+      expect(values(calls, "message")[1]).toBe(intent);
     },
   );
 
@@ -168,16 +182,14 @@ describe("transact commit steps", () => {
       [new TypeError("fetch failed")],
       [new Error("node lagging")],
     ]);
-    expect(vi.mocked(calls.setMessage).mock.calls).toEqual([
-      ["Preparing preview..."],
-      [
-        "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
-      ],
-      [retrying],
-      [waiting],
-      [retrying],
+    expect(values(calls, "message")).toEqual([
+      "Preparing preview...",
+      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
+      retrying,
+      waiting,
+      retrying,
     ]);
-    expect(calls.setFailure).toHaveBeenLastCalledWith("");
+    expect(values(calls, "failure").at(-1)).toBe("");
     expect(calls.formReset).toHaveBeenCalledTimes(1);
   });
 
@@ -193,11 +205,11 @@ describe("transact commit steps", () => {
     await transact(calls);
 
     // The draft returns as it was: a message set now would never render once released.
-    expect(calls.setMessage).toHaveBeenCalledTimes(2);
-    expect(calls.setFailure).toHaveBeenLastCalledWith("");
-    expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
+    expect(values(calls, "message")).toHaveLength(2);
+    expect(values(calls, "failure").at(-1)).toBe("");
+    expect(values(calls, "frozenPreview").at(-1)).toBeUndefined();
     expect(calls.formReset).not.toHaveBeenCalled();
-    expect(phases(calls)).toEqual(["preparing", "signing", "idle"]);
+    expect(values(calls, "phase")).toEqual(["preparing", "signing", "idle"]);
   });
 
   it.each([
@@ -226,11 +238,11 @@ describe("transact commit steps", () => {
 
       await transact(calls);
 
-      expect(calls.setFailure).toHaveBeenLastCalledWith(failure);
-      expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
+      expect(values(calls, "failure").at(-1)).toBe(failure);
+      expect(values(calls, "frozenPreview").at(-1)).toBeUndefined();
       expect(calls.formReset).not.toHaveBeenCalled();
       expect(invalidateQueries).not.toHaveBeenCalled();
-      expect(phases(calls).at(-1)).toBe("idle");
+      expect(values(calls, "phase").at(-1)).toBe("idle");
     },
   );
 
@@ -242,14 +254,14 @@ describe("transact commit steps", () => {
 
     await transact(calls);
 
-    expect(calls.setFailure).toHaveBeenLastCalledWith(
+    expect(values(calls, "failure").at(-1)).toBe(
       "Something went wrong. Please try again later.",
     );
     expect(log).toHaveBeenCalledExactlyOnceWith(
       new Error("Signer altered the transaction inputs, outputs or outputs data"),
     );
-    expect(calls.freezePreview).toHaveBeenLastCalledWith(undefined);
-    expect(phases(calls)).toEqual(["preparing", "signing", "idle"]);
+    expect(values(calls, "frozenPreview").at(-1)).toBeUndefined();
+    expect(values(calls, "phase")).toEqual(["preparing", "signing", "idle"]);
   });
 });
 
@@ -263,18 +275,20 @@ function transactionCalls(fresh = freshState()): Parameters<typeof transact>[0] 
     }),
     isCkb2Udt: true,
     amount: 1n,
-    freezePreview: vi.fn<(value: SendableTx | undefined) => void>(),
-    setMessage: vi.fn<(message: string) => void>(),
-    setFailure: vi.fn<(failure: string) => void>(),
-    setPhase: vi.fn<(phase: AttemptPhase) => void>(),
+    update: vi.fn<(patch: Partial<AttemptState>) => void>(),
     formReset: vi.fn<(confirmation: string) => void>(),
     walletConfig: walletConfig(),
   };
 }
 
-/** The phases an attempt went through, in order. */
-function phases(calls: Parameters<typeof transact>[0]): AttemptPhase[] {
-  return vi.mocked(calls.setPhase).mock.calls.map(([phase]) => phase);
+/** What an attempt set `key` to, in order. */
+function values<K extends keyof AttemptState>(
+  calls: Parameters<typeof transact>[0],
+  key: K,
+): Array<Partial<AttemptState>[K]> {
+  return vi
+    .mocked(calls.update)
+    .mock.calls.flatMap(([patch]) => (key in patch ? [patch[key]] : []));
 }
 
 /** A fresh state with something to collect. */

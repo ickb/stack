@@ -80,8 +80,7 @@ function registerAppStateTests(): void {
     formReset("");
     expect(props.setText).toHaveBeenCalledWith("");
     await expect(refreshState()).resolves.toBe(loadedState);
-    // The attempt's own refresh, and the one called here.
-    expect(ickb.readState).toHaveBeenCalledTimes(5);
+    expect(ickb.readState).toHaveBeenCalledTimes(4);
     await unmount();
   });
 
@@ -346,23 +345,23 @@ function registerActionAttemptTests(): void {
     const view = (): ReactElement => app.result.current;
 
     await inAct(() => {
-      params.setPhase("preparing");
+      params.update({ phase: "preparing" });
     });
-    await flush();
     expect(formOf(view()).isFrozen).toBe(true);
     expect(elementProps<DashboardProps>(slot(view(), "header")).disabled).toBe(true);
-    // The first read and the attempt's refresh; no poll while the attempt holds.
-    expect(ickb.readState).toHaveBeenCalledTimes(2);
+    // No poll while the attempt holds the account read.
     await flush(120_000);
-    expect(ickb.readState).toHaveBeenCalledTimes(2);
+    expect(ickb.readState).toHaveBeenCalledTimes(1);
 
     const preview = activeTxInfo();
     await inAct(() => {
-      params.freezePreview(preview);
-      params.setPhase("confirming");
-      params.setMessage("Transaction sent. Waiting for network confirmation...");
+      params.update({
+        frozenPreview: preview,
+        phase: "confirming",
+        message: "Transaction sent. Waiting for network confirmation...",
+      });
     });
-    expect(actionOf(view()).attempt).toEqual({
+    expect(actionOf(view()).attempt).toMatchObject({
       phase: "confirming",
       message: "Transaction sent. Waiting for network confirmation...",
       failure: "",
@@ -372,17 +371,19 @@ function registerActionAttemptTests(): void {
 
     // The last step releases the preview and ends the attempt; only then does the form thaw.
     await inAct(() => {
-      params.setFailure("Transaction rejected: dead input. Hash: 0xab");
-      params.freezePreview(undefined);
+      params.update({
+        failure: "Transaction rejected: dead input. Hash: 0xab",
+        frozenPreview: undefined,
+      });
     });
     expect(formOf(view()).isFrozen).toBe(true);
     await inAct(() => {
-      params.setPhase("idle");
+      params.update({ phase: "idle" });
     });
     expect(formOf(view()).isFrozen).toBe(false);
     // The held read is stale by now: the account is read again at once.
     await flush();
-    expect(ickb.readState).toHaveBeenCalledTimes(3);
+    expect(ickb.readState).toHaveBeenCalledTimes(2);
     expect(actionOf(view()).attempt.failure).toBe(
       "Transaction rejected: dead input. Hash: 0xab",
     );
@@ -409,7 +410,7 @@ function registerActionAttemptTests(): void {
     const next = await startedAttempt(view());
     expect(actionOf(view()).attempt.confirmation).toBe(confirmation);
     await inAct(() => {
-      next.setFailure("");
+      next.update({ failure: "", confirmation: "" });
     });
     expect(actionOf(view()).attempt.confirmation).toBe("");
     await app.unmount();
