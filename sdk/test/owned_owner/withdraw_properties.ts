@@ -11,12 +11,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DAO, OWNED_OWNER } from "../../src/constants.ts";
 import { DAO_HEADER_INDEX_LIMIT } from "../../src/dao.ts";
-import {
-  encodeOwnerData,
-  OwnerCell,
-  withdraw,
-  WithdrawalGroup,
-} from "../../src/owned_owner.ts";
+import { OwnerDataCodec, withdraw, WithdrawalGroup } from "../../src/owned_owner.ts";
 
 // This package is browser-safe and loads no node types; declare the one node
 // global the seed hook needs instead of widening the package's program.
@@ -38,13 +33,11 @@ function group(index: number, depositHeader: ccc.ClientBlockHeader): WithdrawalG
     cellOutput: { capacity: ccc.fixedPointFrom(100082), lock: OWNED_OWNER, type: DAO },
     outputData: ccc.mol.Uint64LE.encode(depositHeader.number),
   });
-  const owner = new OwnerCell(
-    ccc.Cell.from({
-      outPoint: { txHash: hashOf(3, index), index: 1n },
-      cellOutput: { capacity: 61n, lock: script("44"), type: OWNED_OWNER },
-      outputData: encodeOwnerData({ ownedDistance: -1n }),
-    }),
-  );
+  const owner = ccc.Cell.from({
+    outPoint: { txHash: hashOf(3, index), index: 1n },
+    cellOutput: { capacity: 61n, lock: script("44"), type: OWNED_OWNER },
+    outputData: OwnerDataCodec.encode({ ownedDistance: -1n }),
+  });
   const requestHeader = headerLike({ number: 10n, hash: hashOf(2, index % 7) });
   return new WithdrawalGroup(
     {

@@ -6,7 +6,7 @@
  * failure. Set VITEST_FC_SEED=<seed> to replay that exact run.
  */
 import { ccc } from "@ckb-ccc/core";
-import { committedTransactionResponse, script, StubClient } from "@ickb/testkit";
+import { committedTransactionResponse, defined, script, StubClient } from "@ickb/testkit";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DAO, ICKB_LOGIC, ICKB_UDT, ORDER, OWNED_OWNER } from "../../../src/constants.ts";
@@ -14,10 +14,10 @@ import { projectState } from "../../../src/conversion/projection.ts";
 import type { AccountState, Position } from "../../../src/conversion/types.ts";
 import { wholePositions } from "../../../src/history.ts";
 import { encodeReceiptData, type ReceiptCell } from "../../../src/logic.ts";
-import { MasterCell, OrderCell, OrderGroup } from "../../../src/order/cells.ts";
+import { OrderCell, OrderGroup } from "../../../src/order/cells.ts";
 import { Info } from "../../../src/order/info.ts";
 import { OrderData } from "../../../src/order/order_data.ts";
-import { encodeOwnerData, OwnerCell, WithdrawalGroup } from "../../../src/owned_owner.ts";
+import { OwnerDataCodec, WithdrawalGroup } from "../../../src/owned_owner.ts";
 import { DEPOSIT_USED_CAPACITY } from "../../../src/udt.ts";
 import { headerLike, state } from "../../transaction/base/support/sdk_core_support.ts";
 
@@ -107,7 +107,7 @@ function placed({ isCkb2Udt, parts, order, created, depositBlock }: Conversion):
       );
       add(
         { capacity: ccc.fixedPointFrom(61), lock: USER, type: OWNED_OWNER },
-        encodeOwnerData({ ownedDistance: -1n }),
+        OwnerDataCodec.encode({ ownedDistance: -1n }),
       );
       later.push((txHash) => {
         const owned = cell(txHash, index);
@@ -122,7 +122,7 @@ function placed({ isCkb2Udt, parts, order, created, depositBlock }: Conversion):
               isReady: true,
               ckbValue: owned.cellOutput.capacity,
             },
-            new OwnerCell(cell(txHash, index + 1)),
+            cell(txHash, index + 1),
           ),
         );
       });
@@ -141,10 +141,8 @@ function placed({ isCkb2Udt, parts, order, created, depositBlock }: Conversion):
     const index = add(mint, data.toBytes());
     add({ capacity: ccc.fixedPointFrom(61), lock: USER, type: ORDER }, "0x");
     later.push((txHash) => {
-      const origin = OrderCell.mustFrom(cell(txHash, index), 1n);
-      held.orders.push(
-        new OrderGroup(new MasterCell(cell(txHash, index + 1)), origin, origin, header),
-      );
+      const origin = defined(OrderCell.tryFrom(cell(txHash, index), 1n));
+      held.orders.push(new OrderGroup(cell(txHash, index + 1), origin, origin, header));
     });
   }
   const txHash = tx.hash();
