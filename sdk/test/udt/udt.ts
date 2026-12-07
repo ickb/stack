@@ -1,4 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
+import { cccA } from "@ckb-ccc/core/advanced";
 import {
   byte32FromByte,
   depositToIckb,
@@ -10,11 +11,14 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAO, ICKB_LOGIC, ICKB_UDT } from "../../src/constants.ts";
 import { DAO_DEPOSIT_DATA } from "../../src/dao.ts";
+import { ickb } from "../../src/index.ts";
 import { encodeReceiptData } from "../../src/logic.ts";
 import {
   addChange,
   ckbFromUdt,
+  DEPOSIT_USED_CAPACITY,
   exchangeRatioAt,
+  ICKB_DEPOSIT_CAP,
   ickbAccountingRatio,
   ickbValue,
   inputBalance,
@@ -23,6 +27,8 @@ import {
   udtFromCkb,
   worthCurve,
 } from "../../src/udt.ts";
+import { headerHash } from "../../src/utils/verified_client.ts";
+import { WORTH_CURVE_HEADERS } from "./fixtures/worth_curve_headers.ts";
 
 // This package is browser-safe and loads no node types; declare the one node
 // global the seed hook needs instead of widening the package's program.
@@ -286,3 +292,44 @@ describe("worthCurve", () => {
     );
   });
 });
+
+// worthCurve's doc (sdk/src/udt.ts) states the bounds and what is compared: "Checked
+// against headers across each chain's history in November 2026: within 0.04% on mainnet,
+// 0.11% on testnet." and "The standard deposit's occupied capacity is left out, so genesis
+// reads one to one."
+const WORTH_CURVE_ACCURACY = { mainnet: 0.0004, testnet: 0.0011 } as const;
+
+describe.each(["mainnet", "testnet"] as const)(
+  "worthCurve against %s headers",
+  (chain) => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // The recorded blocks: mainnet 5,000,000, 10,000,000, 15,000,000 and 21,000,000; testnet
+    // 5,000,000, 10,000,000, 16,000,000 and 23,000,000 (fixtures/README.md).
+    it.each(WORTH_CURVE_HEADERS[chain].map((raw) => [Number(raw.number), raw] as const))(
+      "is within the documented accuracy at block %i",
+      (_, raw) => {
+        const header = cccA.JsonRpcTransformers.blockHeaderTo(raw);
+        // The fixture is the header the chain hashed, not one edited by hand.
+        expect(headerHash(header)).toBe(header.hash);
+        // The curve's last point is now, so now is the header's time.
+        vi.useFakeTimers({ now: Number(header.timestamp) });
+        const point = ickb.worthCurve(chain).at(-1);
+        // One deposit cap's worth at the header's ratio, less the occupied capacity the
+        // ratio spreads over it: the DAO accumulated rate the curve models.
+        const real =
+          Number(
+            ckbFromUdt(ICKB_DEPOSIT_CAP, ickb.exchangeRatioAt(header)) -
+              DEPOSIT_USED_CAPACITY,
+          ) / Number(ICKB_DEPOSIT_CAP);
+
+        expect(point?.time.getTime()).toBe(Number(header.timestamp));
+        expect(Math.abs((point?.ckbPerIckb ?? 0) / real - 1)).toBeLessThanOrEqual(
+          WORTH_CURVE_ACCURACY[chain],
+        );
+      },
+    );
+  },
+);

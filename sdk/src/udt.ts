@@ -167,7 +167,8 @@ export interface WorthPoint {
  * by the DAO in proportion to the CKB supply). Given a real epoch the formula matches the
  * chain's rate exactly; the gap left is real epochs drifting from four hours, so a time
  * maps to a slightly different epoch. Checked against headers across each chain's history
- * in November 2026: within 0.04% on mainnet, 0.11% on testnet. Reading 36 past headers
+ * in November 2026: within 0.04% on mainnet, 0.11% on testnet; the tests hold it there
+ * against recorded headers (test/udt/fixtures). Reading 36 past headers
  * would be exact on both axes, for a difference the chart can't show. The standard
  * deposit's occupied capacity is left out, so genesis reads one to one.
  */
