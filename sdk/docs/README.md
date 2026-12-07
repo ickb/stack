@@ -2,8 +2,7 @@
 
 The details behind the [SDK README](../README.md), one topic per page:
 
-- [Package shape](package.md): layout, CCC as a peer, the runtime floor, versioning.
-- [The `ickb` namespace](namespace.md): one barrel, one name, why no flat exports.
+- [Package shape](package.md): the one public name, CCC as a peer, the runtime floor, versioning.
 - [Reading the state](state_read.md): what `readState` reads, public fields and internals, the lock-up presets, pool totals, APY.
 - [Scans](scans.md): one scan per lock, the page loop, batched reads, order dates.
 - [Node trust](node_trust.md): what the SDK checks in every node answer, what a lie can still cost.
