@@ -531,10 +531,6 @@ function registerWalletViewTests(): void {
       ckbNative: 3n * CKB,
       ickbNative: 2n * CKB,
     });
-    // Another wallet config remounts the action, dropping what its view held.
-    const { key } = slot(result.current, "action");
-    await rerender({ ...props, walletConfig: { ...props.walletConfig } });
-    expect(slot(result.current, "action").key).not.toBe(key);
     await unmount();
   });
 }

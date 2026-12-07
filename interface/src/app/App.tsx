@@ -7,12 +7,7 @@ import { parseAmountInput, type SendableTx, type WalletConfig } from "../shared/
 import { Dashboard } from "../view/Dashboard.tsx";
 import Form from "../view/Form.tsx";
 import { WalletPage } from "../view/WalletPage.tsx";
-import {
-  l1StateOptions,
-  objectIdentityKey,
-  type L1StateType,
-  type QuoteState,
-} from "./queries.ts";
+import { l1StateOptions, type L1StateType, type QuoteState } from "./queries.ts";
 
 export default function App({
   walletConfig,
@@ -86,7 +81,6 @@ export default function App({
       }
       action={
         <Action
-          key={`${walletConfig.chain}:${walletConfig.address}:${String(objectIdentityKey(walletConfig))}`}
           isCkb2Udt={isCkb2Udt}
           amount={amountInput.amount}
           amountError={amountInput.error}
