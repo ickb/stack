@@ -28,19 +28,18 @@ export function sittingSeller(
   price: { ckbScale: bigint; udtScale: bigint } = HALF_PRICE,
   udtValue = 10n ** 13n,
 ): OrderGroup {
-  const group = projectionOrderGroup({
+  return projectionOrderGroup({
     ckbValue: 0n,
     udtValue,
     isDualRatio: false,
     isMatchable: true,
     blockNumber,
+    info: Info.from({
+      ckbToUdt: Ratio.empty(),
+      udtToCkb: Ratio.from(price),
+      ckbMinMatchLog: 0,
+    }),
   });
-  group.order.data.info = Info.from({
-    ckbToUdt: Ratio.empty(),
-    udtToCkb: Ratio.from(price),
-    ckbMinMatchLog: 0,
-  });
-  return group;
 }
 
 /** A buyer the bot would take whole: a cap's worth of CKB at twice the DAO price. */
@@ -48,18 +47,17 @@ export function fillableBuyer(
   ckbValue = 10n ** 13n,
   price: { ckbScale: bigint; udtScale: bigint } = DOUBLE_PRICE,
 ): OrderGroup {
-  const group = projectionOrderGroup({
+  return projectionOrderGroup({
     ckbValue,
     udtValue: 0n,
     isDualRatio: false,
     isMatchable: true,
+    info: Info.from({
+      ckbToUdt: Ratio.from(price),
+      udtToCkb: Ratio.empty(),
+      ckbMinMatchLog: 0,
+    }),
   });
-  group.order.data.info = Info.from({
-    ckbToUdt: Ratio.from(price),
-    udtToCkb: Ratio.empty(),
-    ckbMinMatchLog: 0,
-  });
-  return group;
 }
 
 /** The default-fee quote, as the planners take it; throws when no order ratio represents it. */

@@ -29,6 +29,8 @@ interface ProjectionOrderOptions {
   blockNumber?: bigint;
   /** The mint's header, `baseTip` by default. */
   header?: ccc.ClientBlockHeader;
+  /** The order's info, a directional or dual-ratio one at `ratio` by default. */
+  info?: Info;
 }
 
 class ProjectionOrderCell extends OrderCell {
@@ -63,7 +65,7 @@ class ProjectionOrderGroup extends OrderGroup {
           type: "relative",
           value: { distance: 1n, padding: new Uint8Array(32) },
         },
-        info: Info.create(!projection.isDualRatio, ratio),
+        info: projection.info ?? Info.create(!projection.isDualRatio, ratio),
       }),
       ckbUnoccupied: projection.ckbValue,
       absTotal: projection.ckbValue + projection.udtValue,
