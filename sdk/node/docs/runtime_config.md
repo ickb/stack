@@ -15,9 +15,9 @@ An invalid value fails with `Invalid env <NAME>`. The value itself never appears
 
 List the node of the operator beside providers such as a free-tier Ankr or GetBlock endpoint. Each process shuffles the list. CCC moves to the next URL only when a request fails in transport or gets a non-2xx HTTP status, then stays there. A node that answers with a JSON-RPC error, which CKB sends under HTTP 200, or a stale tip doesn't move it: it fails the turn instead. With two nodes, a restart starts on the other one time in two, more often with more nodes.
 
-The list is required, even with only public nodes: the public pool of CCC keeps a fixed order the shuffle can't reach. List one URL per node, as the testnet units do. The WebSocket and HTTPS URLs of `testnet.ckb.dev` reach the same node (same `local_node_info` id), so listing both would only make that node the start two times in three.
+The list is required, even with only public nodes: the public pool of CCC keeps a fixed order the shuffle can't reach. List one URL per node: two URLs of one node only make it the start more often.
 
-The shuffle replaced a fixed order with the node of the operator first. A liveness review found that a node answering badly then failed every restart from the same first URL. The cost: that node no longer takes most of the load, so provider quotas are spent in proportion.
+The shuffle keeps a node answering badly from failing every restart from the same first URL. The cost: the node of the operator no longer takes most of the load, so provider quotas are spent in proportion.
 
 The SDK verifies what it reads: every header against its hash. A tip whose parent is more than five minutes behind the host clock, the slack of the bot policy, fails the turn.
 
@@ -37,10 +37,6 @@ The key lives in a file rather than a variable because unit files, `systemctl sh
 
 ## The fee cap
 
-The state read caps the fee rate the node samples at `BOT_MAX_FEE_RATE`, through the CCC `getFeeRate(…, { maxFeeRate })`. Nothing can verify that sampled rate. The cap bounds what a node can make the bot pay. It also bounds what a node can make the [match gate](matching.md) refuse by inflating the fee it subtracts.
+The bot plans at the fee rate the node samples, capped at `BOT_MAX_FEE_RATE`. Nothing can verify that sampled rate. The cap bounds what a node can make the bot pay. It also bounds what a node can make the [match gate](matching.md) refuse by inflating the fee it subtracts.
 
 A mainnet unit sets 1000, since mainnet activity is low. The testnet unit sets none, because the testnet rate moves. The [send](../../docs/signing_and_broadcast.md#before-the-send) refuses a fee above the planned one, measured from verified inputs, so the cap also bounds what the chain takes. `bot.state.read` carries the rate planning uses, which equals the cap when it binds.
-
-## The client
-
-The process owns the CCC client. It disposes the client when it ends, so open sockets don't keep it alive. The SDK only borrows the client: it neither picks endpoints nor disposes it.
