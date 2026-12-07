@@ -57,10 +57,7 @@ export class Info extends ccc.Entity.Base<InfoLike, Info>() {
 
   /** Normalizes an `InfoLike` wire object or existing entity into `Info`. */
   public static override from(info: InfoLike): Info {
-    if (info instanceof Info) {
-      return info;
-    }
-
+    // No early return for an Info: rebuilt, it shares the same Ratio instances and number.
     const { ckbToUdt, udtToCkb, ckbMinMatchLog } = info;
     return new Info(Ratio.from(ckbToUdt), Ratio.from(udtToCkb), Number(ckbMinMatchLog));
   }
