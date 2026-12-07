@@ -6,7 +6,7 @@ The details behind the [SDK README](../README.md), in the order an app meets the
 - [The state](projection.md): balances, cell space, when an order is collected, positions, Max.
 - [Pool maturity estimates](pool_maturity_estimates.md): how an order is dated, where the date shows up, what the model leaves out.
 - [History](history.md): `readHistory`, listing only completed conversions, what it leaves out.
-- [Building a conversion](transaction_completion.md): direct first, always an order, every transaction tidies up.
+- [Building a conversion](transaction_completion.md): buys are orders, sales direct first, always an order, every transaction tidies up.
 - [What a build returns](build_result.md): the result fields, narrowing on `conversionKind`, who owns the outputs, the failures.
 - [Limits of one transaction](transaction_limits.md): the script bounds, the input shares, outputs per conversion.
 - [Signing and broadcast](signing_and_broadcast.md): the client cache, the checks before a send, the transaction hash.

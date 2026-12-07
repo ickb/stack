@@ -168,16 +168,9 @@ const FEE_MARGIN = ccc.One;
 
 /**
  * The CKB a CKB-to-iCKB conversion can always spend: the offered CKB less the outputs
- * of the order-only shape, the one with the fewest cells to fund (the order cell, its
- * master, a plain and an iCKB change, the last always set aside for simplicity), and a fee
- * bound for that shape over every input the next transaction is offered, with the largest
- * supported witness. Never negative.
- *
- * @remarks The order-only shape, not a deposit: an order brings the bot the CKB it is
- * usually short of, and its 0.01% fee is earned back by DAO interest in under two days
- * (mainnet's rate was 2.0% a year in November 2026). A deposit shape would need a receipt reserve and a round-down for remainders an
- * order cannot represent. Accepted: at Max the walk first tries every deposit plan above
- * the order-only one, which only a very large account on many cells notices.
+ * of its one shape, an order (the order cell, its master, a plain and an iCKB change, the
+ * last always set aside for simplicity), and a fee bound for that shape over every input
+ * the next transaction is offered, with the largest supported witness. Never negative.
  */
 function convertibleCkb(
   {

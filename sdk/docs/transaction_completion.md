@@ -1,10 +1,23 @@
 # Building a Conversion
 
-`buildConversionTransaction` tries the plans most direct first and returns the first one it can fund. Every conversion carries a limit order. Every transaction also tidies the account. What it returns is in [what a build returns](build_result.md).
+`buildConversionTransaction` builds a buy as one limit order. A sale it tries most direct first and returns the first plan it can fund. Every conversion carries a limit order. Every transaction also tidies the account. What it returns is in [what a build returns](build_result.md).
+
+## Buys are orders
+
+A CKB-to-iCKB conversion is always one limit order, which the bot fills. The SDK never deposits a buy directly. The protocol is unchanged, so anyone can still deposit by hand.
+
+The bot deposits one cap per turn, so the pool maturities stay spread out and withdrawals find deposits close to their claim. On mainnet, the large buyers who deposited directly bunched them: they later withdrew directly too, taking the deposits closest to their claim, often the bot's, and leaving their own fresh ones. It's simpler as well: there is no deposit plan to walk, and the [Max](projection.md#max) has one shape.
+
+Rejected:
+
+- **A cap on deposits, a size threshold or a forecast of the order book:** each keeps the deposit walk and adds a guess.
+- **A bot making several deposits per turn:** it bunches the maturities the same way.
+
+Accepted: a large buy waits for bot turns, about one deposit cap per turn beyond the iCKB the bot holds, and every buy needs a running, funded bot. The order fee, 0.01%, is under two days of DAO interest at mainnet's 2.0% a year (November 2026). A direct deposit would cost more: its 82 CKB of occupied capacity goes to whoever withdraws it, about 0.08% of a cap.
 
 ## Direct first
 
-Only completion knows if a plan is affordable: markers, remainder orders, change and fees all count. So the build completes each plan in turn, and a shortfall moves it on to the next. When none can be funded, the last shortfall is the result.
+A sale withdraws pool deposits directly where it can. Only completion knows if a plan is affordable: markers, remainder orders, change and fees all count. So the build completes each plan in turn, and a shortfall moves it on to the next. When none can be funded, the last shortfall is the result.
 
 Direct-first favors a known claim date with no order fee over a faster estimated fill by the bot. So a user may get a direct withdrawal days away even when an order could fill in minutes. The [estimate](pool_maturity_estimates.md) describes the chosen plan; it doesn't rank plans.
 
@@ -12,9 +25,9 @@ Withdrawals pick ready deposits earliest claim first. They skip the [ring anchor
 
 ## Always an order
 
-Every conversion mints a limit order, beside its deposits or withdrawals or alone. Only a collection, amount zero, mints none.
+Every conversion mints a limit order, beside its withdrawals or alone. Only a collection, amount zero, mints none.
 
-The bot fills from the CKB of the order, or the CKB its iCKB brings in. It's usually short of CKB, so a conversion of deposits alone would give it nothing. So a plan that converts the whole amount directly leaves its last deposit or withdrawal to the order instead. The cost is the order fee, 0.01%, on that part.
+The bot fills from the CKB of the order, or the CKB its iCKB brings in. It's usually short of CKB, so a sale of withdrawals alone would give it nothing. So a plan that withdraws the whole amount directly leaves its last withdrawal to the order instead. The cost is the order fee, 0.01%, on that part.
 
 ## Every transaction tidies up
 

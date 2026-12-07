@@ -13,8 +13,8 @@ iCKB is CKB locked in the Nervos DAO, as a token you can hold and move. It keeps
 
 A conversion never pays out in its own transaction. It converts first, then a later transaction collects what's ready. It goes one or both of two ways:
 
-- **Direct:** CKB to iCKB is a DAO deposit into the iCKB pool. It gives a receipt, which a later transaction turns into iCKB. iCKB to CKB withdraws a pool deposit close to its claim, so the CKB arrives at that claim date.
-- **Order:** a limit order the bot fills, often within minutes, as long as it holds the other side. The [bot](node/README.md) fills orders from its own inventory, keeping iCKB liquid.
+- **Direct:** iCKB to CKB withdraws a pool deposit close to its claim, so the CKB arrives at that claim date. CKB to iCKB never goes direct: the bot deposits for it, one cap per turn, keeping the pool maturities spread out ([buys are orders](docs/transaction_completion.md#buys-are-orders)).
+- **Order:** a limit order the bot fills, often within minutes, as long as it holds the other side. The [bot](node/README.md) fills orders from its own inventory, keeping iCKB liquid. A buy is an order alone, so it needs a running bot; a direct withdrawal doesn't.
 
 Every transaction also collects what's ready: receipts, matured withdrawals and orders the bot won't fill.
 
@@ -210,7 +210,7 @@ To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points
 
 - **Nodes aren't trusted:** every header and transaction the SDK reads is checked against its hash. The send checks the inputs, the body and the fee before anything goes out.
 - **Throws are bugs:** a node that can't answer, an answer that fails a check, or misuse such as a negative amount.
-- **Every conversion has an order:** the most direct plan first, plus a limit order the bot fills for at least part of the amount, at a 0.01% fee.
+- **Every conversion has an order:** a limit order the bot fills, at a 0.01% fee. A buy is the order alone; a sale withdraws directly where it can and leaves at least part of the amount to the order.
 
 The [docs](docs/README.md) explain how each part works and why.
 

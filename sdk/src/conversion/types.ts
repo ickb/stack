@@ -12,7 +12,7 @@ export type ConversionDirection = "ckb-to-ickb" | "ickb-to-ckb";
 
 /**
  * Composition category selected for a built conversion. Every conversion mints an order,
- * beside direct deposits or withdrawals or alone; a collection mints none.
+ * beside direct withdrawals or alone; a collection mints none.
  */
 export type ConversionKind = "order" | "direct-plus-order" | "collect-only";
 

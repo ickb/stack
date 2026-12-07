@@ -18,7 +18,7 @@ import type {
 } from "./conversion/types.ts";
 import { broadcastDeadline } from "./dao.ts";
 import { internalsOf, withInternal } from "./internal.ts";
-import { completeDeposit, deposit, type DepositCell } from "./logic.ts";
+import { completeDeposit, type DepositCell } from "./logic.ts";
 import { isCkbToIckb } from "./order/conversion.ts";
 import { melt, mint } from "./order/order.ts";
 import { requestWithdrawal, withdraw } from "./owned_owner.ts";
@@ -33,10 +33,10 @@ type CollectSteps = Pick<
  * Builds and completes one conversion transaction from a read state.
  *
  * @remarks
- * Every branch returns a transaction funded from the signer's committed cells: the
- * candidate plans (deposit counts, or prefixes of the greedy withdrawal selection with
- * their rebuilt remainder order) are completed most direct first and the first fundable one
- * wins, so a wallet short of CKB degrades to fewer direct actions plus a larger standing
+ * Every branch returns a transaction funded from the signer's committed cells: a CKB amount
+ * has one plan, an order; an iCKB amount has the prefixes of the greedy withdrawal selection
+ * with their rebuilt remainder order, completed most direct first, and the first fundable
+ * one wins, so a wallet short of CKB degrades to fewer withdrawals plus a larger standing
  * order rather than failing. Failure results are
  * expected planning outcomes; when no plan can be funded the last shortfall is the result,
  * `insufficient-capacity`. An iCKB amount past what one transaction is offered is
@@ -129,8 +129,8 @@ async function buildCollectOnlyConversion(
 
 /**
  * Builds one direction's conversion: its plans, most direct first, the first fundable one
- * completed. A plan's direct part is deposits or withdrawal requests, the other empty, and
- * both steps add nothing for an empty one.
+ * completed. A plan's direct part is its withdrawal requests, none for a CKB amount, and the
+ * request step adds nothing for none.
  */
 async function buildConversion(
   signer: ccc.Signer,
@@ -151,16 +151,14 @@ async function buildConversion(
     };
   }
   const done = await completeFirstFundable(plans, async (candidate) => {
-    let partial = buildBaseTransaction(ccc.Transaction.default(), state, {
+    const partial = buildBaseTransaction(ccc.Transaction.default(), state, {
       deposits: candidate.selectedDeposits,
       lock,
     });
-    // A receipt for no deposits is refused on chain, so the deposit step needs one.
-    if (candidate.depositCount > 0) {
-      partial = deposit(partial, candidate.depositCount, state.depositCapacity, lock);
-    }
-    partial = mint(partial, lock, candidate.order.estimate.info, candidate.order.amounts);
-    return completeTransaction(partial, { signer, state });
+    return completeTransaction(
+      mint(partial, lock, candidate.order.estimate.info, candidate.order.amounts),
+      { signer, state },
+    );
   });
   if (!done.ok) {
     return buildFailure(done);
@@ -173,7 +171,7 @@ async function buildConversion(
       networkFee,
       readyAt: new Date(Number(plan.readyAt)),
       conversionKind:
-        plan.depositCount > 0 || plan.selectedDeposits.length > 0
+        plan.selectedDeposits.length > 0
           ? ("direct-plus-order" as const)
           : ("order" as const),
       // Collected cells are inputs: the outputs with cell space are the ones it creates.

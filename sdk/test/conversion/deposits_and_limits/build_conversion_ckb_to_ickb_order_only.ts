@@ -1,10 +1,12 @@
+import { ccc } from "@ckb-ccc/core";
+import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction } from "../../../src/complete.ts";
-import { DAO } from "../../../src/constants.ts";
+import { ORDER } from "../../../src/constants.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
-import { stubSigner } from "./support/sdk_fixture_support.ts";
+import { mintedOrders, stubSigner } from "./support/sdk_fixture_support.ts";
 
 // The built transaction as is: these tests read what the builders put in.
 vi.mock(import("../../../src/complete.ts"), async (importOriginal) =>
@@ -19,12 +21,37 @@ afterEach(() => {
   vi.mocked(completeTransaction).mockReset();
 });
 
-// Beside the receipt, the order, its master and the change.
-const maxDirectDeposits = 60;
-
 const CKB_TO_ICKB = "ckb-to-ickb";
 
 describe("buildConversionTransaction", () => {
+  it("builds a CKB-to-iCKB conversion of several deposit caps as one order", async () => {
+    const lock = script("11");
+    const amount = ICKB_DEPOSIT_CAP * 2n + ccc.fixedPointFrom(10000);
+
+    const result = await buildConversionTransaction(
+      stubSigner,
+      state({ ckbAvailable: amount, ickbAvailable: 0n }),
+      CKB_TO_ICKB,
+      amount,
+    );
+
+    expect(result).toMatchObject({ ok: true, conversionKind: "order" });
+    if (!result.ok || result.conversionKind === "collect-only") {
+      throw new Error("Expected a conversion");
+    }
+    // The order and its master alone: no deposit, no receipt.
+    expect(result.tx.outputs.map(({ lock: outputLock }) => outputLock)).toEqual([
+      ORDER,
+      lock,
+    ]);
+    expect(mintedOrders(result.tx)).toMatchObject([{ ckbValue: amount, udtValue: 0n }]);
+    // The order's occupied part and the master are the cell space collecting returns.
+    const [order, master] = [...result.tx.outputCells];
+    expect(result.cellSpace).toBe(
+      ccc.fixedPointFrom(order?.occupiedSize ?? 0) + (master?.cellOutput.capacity ?? 0n),
+    );
+  });
+
   it("throws when the walk ends on the DAO output limit, which its last plans never reach", async () => {
     vi.mocked(completeTransaction).mockResolvedValue({
       ok: false,
@@ -39,25 +66,5 @@ describe("buildConversionTransaction", () => {
         ICKB_DEPOSIT_CAP * 2n,
       ),
     ).rejects.toThrow(new Error("The last plan exceeds the DAO output limit"));
-  });
-
-  it("starts CKB-to-iCKB planning at the most deposits a conversion holds", async () => {
-    const result = await buildConversionTransaction(
-      stubSigner,
-      state({
-        ckbAvailable: ICKB_DEPOSIT_CAP * BigInt(maxDirectDeposits + 1),
-        ickbAvailable: 0n,
-      }),
-      CKB_TO_ICKB,
-      ICKB_DEPOSIT_CAP * BigInt(maxDirectDeposits + 1),
-    );
-
-    if (!result.ok) {
-      throw new Error("Expected a conversion");
-    }
-    // The first candidate, the one passthrough completion accepts, deposits the most.
-    expect(result.tx.outputs.filter(({ type }) => type?.eq(DAO) === true)).toHaveLength(
-      maxDirectDeposits,
-    );
   });
 });

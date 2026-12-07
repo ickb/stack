@@ -1,8 +1,8 @@
 /**
  * Every build stays inside what the deployed scripts accept: at most 64 outputs once it
  * touches the DAO, every deposit-header index under 256, at most 128 orders collected; and
- * its walk takes the first plan that fits, stepping past the DAO limit only for the one
- * plan an iCKB change can push over it. Seeds: see support/chain_state.ts.
+ * its walk takes the first plan that fits, never planning past the DAO limit. Seeds: see
+ * support/chain_state.ts.
  */
 import { ccc } from "@ckb-ccc/core";
 import fc from "fast-check";
@@ -90,11 +90,12 @@ describe("conversion build limits", () => {
             }
             return settled.value;
           });
-          // Only the first plan, the most direct, may be past the DAO limit: one iCKB change.
-          const overLimit = outcomes.flatMap((outcome, index) =>
-            !outcome.ok && outcome.reason === "dao-output-limit" ? [index] : [],
-          );
-          expect(overLimit.filter((index) => index > 0)).toEqual([]);
+          // The request cap counts both changes, so no plan is past the DAO limit.
+          expect(
+            outcomes.filter(
+              (outcome) => !outcome.ok && outcome.reason === "dao-output-limit",
+            ),
+          ).toEqual([]);
           // The walk stops at the first fundable plan.
           expect(outcomes.slice(0, -1).filter(({ ok }) => ok)).toEqual([]);
           if (!result.ok) {

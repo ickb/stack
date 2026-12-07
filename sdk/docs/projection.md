@@ -39,7 +39,7 @@ No age cutoff backs the rule: one would only refund an order the bot could fill 
 
 - **`amount`:** what its transaction took in, in the source unit, summed as the [history](history.md) sums it.
 - **`progress`:** from 0 to 1, an estimate. An order by its fill, a direct withdrawal by time from its request to its claim. A part collectable now is done.
-- **`collectable`:** `"none"`, `"some"` or `"all"`. Collecting takes what can be, the rest stays: holding the ready parts back would tie the receipts of a conversion to the bot filling its order.
+- **`collectable`:** `"none"`, `"some"` or `"all"`. Collecting takes what can be, the rest stays: holding the ready parts back would tie the withdrawals of a conversion to the bot filling its order.
 - **`createdAt`:** when the conversion was requested, a `Date`.
 - **`readyAt`**, **`isLate`:** only while something still converts. `readyAt` is the latest date among the converting parts. `isLate` says it has passed while the bot has left an order sitting ([estimates](pool_maturity_estimates.md)).
 
@@ -47,7 +47,7 @@ A transaction built outside the SDK can hold parts of both directions. It shows 
 
 ## Max
 
-`state.ckbConvertible` is the most CKB a CKB-to-iCKB conversion can always take: the amount for a Max button. It's the CKB the next transaction is offered, less the cells and a fee bound for an order-only conversion. It's never negative. The planner still tries deposit plans first and takes one when it can fund it.
+`state.ckbConvertible` is the most CKB a CKB-to-iCKB conversion can always take: the amount for a Max button. It's the CKB the next transaction is offered, less the cells and a fee bound for its order, the one shape a buy takes ([buys are orders](transaction_completion.md#buys-are-orders)). It's never negative.
 
 `state.ickbConvertible` is the iCKB Max. An iCKB-to-CKB conversion needs no iCKB beyond the amount.
 

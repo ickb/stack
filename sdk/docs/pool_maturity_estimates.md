@@ -13,7 +13,7 @@ Each built conversion carries its own `readyAt`: its direct claims and its order
 
 ## A buyer (CKB to iCKB)
 
-A buyer waits for the bot to mint. The model assumes the bot mints one deposit cap per ten-minute turn, so the wait is one turn plus one per whole cap the order asked. It doesn't check the bot funds or whether it's running.
+Every buy is an order ([buys are orders](transaction_completion.md#buys-are-orders)), so a buyer waits for the bot to mint. The model assumes the bot mints one deposit cap per ten-minute turn, so the wait is one turn plus one per whole cap the order asked. It doesn't check the bot funds or whether it's running.
 
 ## A seller (iCKB to CKB)
 

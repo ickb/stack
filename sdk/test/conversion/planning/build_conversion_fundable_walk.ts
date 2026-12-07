@@ -219,57 +219,6 @@ describe("buildConversionTransaction fundable walk", () => {
     ).resolves.toEqual(INSUFFICIENT_CAPACITY);
   });
 
-  it("completes the most deposits a conversion holds at the first plan", async () => {
-    // Sixty deposits, their receipt, the remainder order's two cells and the change: 64.
-    const fixture = baseTransactionFixture();
-    const lock = fixture.botLock;
-    const amount = 64n * DEPOSIT;
-    const cells = [plainCapacityCell(amount + ccc.fixedPointFrom(100_000), lock, "f4")];
-    const completions = vi.spyOn(completion, "completeTransaction");
-
-    const result = await buildConversionTransaction(
-      fundedSigner(cells, [lock]).signer,
-      state({ cells, ckbAvailable: amount }),
-      "ckb-to-ickb",
-      amount,
-    );
-
-    if (!result.ok) {
-      throw new Error(result.reason);
-    }
-    expect({
-      deposits: outputsTyped(result.tx, fixture.dao),
-      outputs: result.tx.outputs.length,
-      completions: completions.mock.calls.length,
-    }).toEqual({ deposits: 60, outputs: DAO_OUTPUT_LIMIT, completions: 1 });
-  });
-
-  it("steps plans over the DAO output limit down to one that fits", async () => {
-    // An iCKB cell beside the CKB leaves an iCKB change output too: 65 outputs at sixty
-    // deposits, so the walk steps down one.
-    const fixture = baseTransactionFixture();
-    const lock = fixture.botLock;
-    const amount = 64n * DEPOSIT;
-    const cells = [
-      plainCapacityCell(amount + ccc.fixedPointFrom(100_000), lock, "f4"),
-      nativeUdtCell(DEPOSIT, { lock, capacity: UDT_CELL_CKB, byte: "f5" }),
-    ];
-
-    const result = await buildConversionTransaction(
-      fundedSigner(cells, [lock]).signer,
-      state({ cells, ckbAvailable: amount }),
-      "ckb-to-ickb",
-      amount,
-    );
-
-    if (!result.ok) {
-      throw new Error(result.reason);
-    }
-    expect(outputsTyped(result.tx, fixture.dao)).toBe(59);
-    expect(result.tx.outputs).toHaveLength(DAO_OUTPUT_LIMIT);
-    expect(result.conversionKind).toBe("direct-plus-order");
-  });
-
   it("completes the most withdrawal requests a conversion holds at the first plan", async () => {
     // Thirty requests and their owner markers, the remainder order's two cells, the CKB
     // change and the iCKB change: 64.

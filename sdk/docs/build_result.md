@@ -50,7 +50,7 @@ The stack assumes every user-owned cell has a [lock whose signature binds the wh
 
 ## Composing with other actions
 
-The build takes no cells from the caller. So an app composes a conversion with its own actions in separate transactions, each committed before the next is built. A conversion yields nothing spendable in its own transaction anyway: a deposit gives a receipt for the next one, an order waits for its fill, a withdrawal for its claim. The cost is one more transaction to use what a conversion yields. Reopen when an app is blocked, not merely slowed.
+The build takes no cells from the caller. So an app composes a conversion with its own actions in separate transactions, each committed before the next is built. A conversion yields nothing spendable in its own transaction anyway: an order waits for its fill, a withdrawal for its claim. The cost is one more transaction to use what a conversion yields. Reopen when an app is blocked, not merely slowed.
 
 ## Amount zero
 

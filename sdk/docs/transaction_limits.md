@@ -22,9 +22,7 @@ The balances still count everything the account owns. Only the two Maxes, `ckbCo
 
 ## Outputs per conversion
 
-The 64 DAO outputs leave room for 60 deposits beside the receipt, the order, its master and the change, or 59 with an iCKB change. Each withdrawal request takes two outputs, a request plus its owner cell, so a conversion holds 30 beside the order, its master and the two changes.
-
-There's no lower cap. A large depositor can send several transactions. Through the SDK the rest becomes an order the bot refills one cap at a time: only a fee and a wait more.
+A buy is an order alone, so only a sale meets the 64 DAO outputs. Each withdrawal request takes two outputs, a request plus its owner cell, so a conversion holds 30 beside the order, its master and the two changes. The rest of a larger sale goes to the order.
 
 ## A dropped large transaction
 
