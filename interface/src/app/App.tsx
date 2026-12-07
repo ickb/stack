@@ -1,5 +1,5 @@
 import type { ickb } from "@ickb/sdk";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type JSX } from "react";
 import Action from "../action/Action.tsx";
 import { transact, type AttemptState } from "../action/actionTransaction.ts";
@@ -29,6 +29,7 @@ export default function App({
   setText: (value: string) => void;
   quoteState?: QuoteState;
 }>): JSX.Element {
+  const queryClient = useQueryClient();
   const amountInput = parseAmountInput(text);
   const draftOf = (draftText: string): string =>
     `${String(isCkb2Udt)}:${String(parseAmountInput(draftText).amount)}`;
@@ -102,6 +103,12 @@ export default function App({
             if (amount === undefined) {
               return;
             }
+            // A read or build in flight at the click must not land during the attempt: the
+            // wallet's chain and address prefix both the account and the preview keys, and a
+            // cancel reverts each to its last data.
+            void queryClient.cancelQueries({
+              queryKey: [walletConfig.chain, walletConfig.address],
+            });
             void transact({
               refreshState,
               isCkb2Udt,

@@ -337,6 +337,44 @@ function registerActionAttemptTests(): void {
     await unfinished.unmount();
   });
 
+  it("lets no read or build in flight at the click land during the attempt", async () => {
+    const shown = l1State();
+    vi.mocked(ickb.readState).mockResolvedValueOnce(shown);
+    const app = await renderApp(appProps());
+    await flush();
+    // A poll and a preview build are both under way when the user clicks.
+    const read = Promise.withResolvers<Sdk.State>();
+    vi.mocked(ickb.readState).mockReturnValueOnce(read.promise);
+    await flush(60_000);
+    const build = Promise.withResolvers<Sdk.ConversionTransactionResult>();
+    vi.mocked(ickb.buildConversionTransaction).mockReturnValueOnce(build.promise);
+    const action = await renderAction(actionOf(app.result.current));
+    await flush();
+    expect(ickb.buildConversionTransaction).toHaveBeenCalledTimes(1);
+    // Reads beyond the wallet's, such as the quote, run on.
+    const quote = Promise.withResolvers<number>();
+    const otherRead = queryClient.query({
+      queryKey: ["quote"],
+      queryFn: async () => quote.promise,
+    });
+
+    const params = await startedAttempt(app.result.current);
+    await inAct(() => {
+      params.update({ phase: "preparing" });
+    });
+    await action.rerender(actionOf(app.result.current));
+    read.resolve({ ...l1State(), apyPercent: 9 });
+    build.resolve(activeTxInfo());
+    quote.resolve(1);
+    await flush();
+    await expect(otherRead).resolves.toBe(1);
+
+    expect(actionOf(app.result.current).l1State).toBe(shown);
+    expect(layout(action.result.current).fee).toBe("...");
+    await action.unmount();
+    await app.unmount();
+  });
+
   it("holds the draft and the account read from the click to the last step", async () => {
     const props = appProps();
     const app = await renderApp(props);
@@ -543,7 +581,7 @@ function registerWalletViewTests(): void {
       disabled: false,
     });
 
-    read.resolve(l1State());
+    read.resolve({ ...l1State(), apyPercent: 9 });
     await flush();
     expect(formOf(result.current).state).toMatchObject({
       ckbNative: 3n * CKB,
