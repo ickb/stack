@@ -77,3 +77,20 @@ export async function settle(): Promise<void> {
     });
   });
 }
+
+/** A promise the test settles from outside: `Promise.withResolvers`, which ES2023 lacks. */
+export function deferred<T>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason: unknown) => void;
+} {
+  let settlers: Pick<ReturnType<typeof deferred<T>>, "resolve" | "reject"> | undefined;
+  const promise = new Promise<T>((resolve, reject) => {
+    settlers = { resolve, reject };
+  });
+  // The executor runs synchronously, so the settlers are set by now.
+  if (settlers === undefined) {
+    throw new Error("The promise executor did not run");
+  }
+  return { promise, ...settlers };
+}

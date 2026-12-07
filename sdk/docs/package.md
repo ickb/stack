@@ -36,7 +36,7 @@ A second copy can still show up through a wallet connector, or an integrator who
 
 ## Runtime
 
-The SDK targets ES2023. The newest built-in it calls is `toSorted`, one of the copying array methods. So it runs on every supported Node, or Safari 16, Chrome 110, Firefox 115 and newer. The build checks the SDK source against the ES2023 library, so a newer built-in fails it.
+The SDK targets ES2023. The newest built-in it calls is `toSorted`, one of the copying array methods. So it runs on every supported Node, or Safari 16, Chrome 110, Firefox 115 and newer. TypeScript's `lib` holds that floor: [`tsconfig.build.json`](../tsconfig.build.json) checks the SDK source, and [`interface/tsconfig.json`](../../interface/tsconfig.json) the app and its tests, against the ES2023 library, so a newer built-in fails the typecheck.
 
 ES2024 was rejected: bundlers still target Safari 16.4 to 17.3 by default. Those browsers broke after a send while the SDK called `Promise.withResolvers`.
 

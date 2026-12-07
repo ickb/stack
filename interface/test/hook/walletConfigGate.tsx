@@ -1,7 +1,7 @@
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { elementProps } from "../support/react.ts";
-import { inAct, renderHook, settle } from "../support/renderHook.ts";
+import { deferred, inAct, renderHook, settle } from "../support/renderHook.ts";
 import { walletConfigGateProps, walletSigner } from "./fixtures/data.ts";
 import {
   App,
@@ -23,7 +23,7 @@ afterEach(() => {
 describe("hook-based wallet config gate", () => {
   it("shows the connect step until the read lands, then renders the app once", async () => {
     const signer = walletSigner(false);
-    const connected = Promise.withResolvers<undefined>();
+    const connected = deferred<undefined>();
     signer.connect.mockReturnValueOnce(connected.promise);
     const props = walletConfigGateProps(signer);
     const { result, rerender, unmount } = await renderGate(props);
@@ -98,7 +98,7 @@ describe("hook-based wallet config gate", () => {
     });
 
     // The retry's read is pending: the gate shows the connect step, not the old error.
-    const retried = Promise.withResolvers<unknown>();
+    const retried = deferred<unknown>();
     signer.getRecommendedAddressObj.mockReturnValueOnce(retried.promise);
     await inAct(() => {
       failed.onAction?.();
@@ -126,7 +126,7 @@ describe("hook-based wallet config gate", () => {
   it("shows a new signer's account, never the old one, even when the old read lands last", async () => {
     const first = walletSigner(true);
     const second = walletSigner(true);
-    const firstAddress = Promise.withResolvers<unknown>();
+    const firstAddress = deferred<unknown>();
     first.getRecommendedAddressObj.mockReturnValueOnce(firstAddress.promise);
     second.getRecommendedAddressObj.mockResolvedValueOnce({
       toString: (): string => "ckt1second",
@@ -149,7 +149,7 @@ describe("hook-based wallet config gate", () => {
 
     // Back on the first signer, its read is not the one that landed unseen: it reads again,
     // showing the connect step meanwhile.
-    const again = Promise.withResolvers<unknown>();
+    const again = deferred<unknown>();
     first.getRecommendedAddressObj.mockReturnValueOnce(again.promise);
     await rerender(props);
     expect(pendingAction(result.current).action).toBe("Connect wallet");

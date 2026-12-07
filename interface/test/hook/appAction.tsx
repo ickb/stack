@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activeTxInfo } from "../action/fixtures/transaction.ts";
 import { elementProps } from "../support/react.ts";
-import { inAct, renderHook } from "../support/renderHook.ts";
+import { deferred, inAct, renderHook } from "../support/renderHook.ts";
 import { actionProps, l1State, quoteState, walletConfig } from "./fixtures/data.ts";
 import { transactMock } from "./fixtures/environment.ts";
 import {
@@ -43,7 +43,7 @@ describe("hook-based app and action state", () => {
 function registerAppStateTests(): void {
   it("reads the account, polls it every minute, and quotes the form at its ratio", async () => {
     const loadedState = l1State();
-    const read = Promise.withResolvers<Sdk.State>();
+    const read = deferred<Sdk.State>();
     vi.mocked(ickb.readState)
       .mockReturnValueOnce(read.promise)
       .mockResolvedValue(loadedState);
@@ -85,7 +85,7 @@ function registerAppStateTests(): void {
   });
 
   it("follows the draft in the same render, before any account data or quote", async () => {
-    vi.mocked(ickb.readState).mockReturnValue(Promise.withResolvers<Sdk.State>().promise);
+    vi.mocked(ickb.readState).mockReturnValue(deferred<Sdk.State>().promise);
     const { result, unmount } = await renderApp(appProps({ text: "1e2" }));
 
     expect(formOf(result.current).exchangeRatio).toBeUndefined();
@@ -318,7 +318,7 @@ function registerActionAlternativeTests(): void {
     expect(idle.maturity).toBe("...");
     // A preview still building dates nothing yet.
     vi.mocked(ickb.buildConversionTransaction).mockReturnValue(
-      Promise.withResolvers<Sdk.ConversionTransactionResult>().promise,
+      deferred<Sdk.ConversionTransactionResult>().promise,
     );
     const loading = await actionLayout({
       ...actionProps(),
@@ -361,16 +361,16 @@ function registerActionAttemptTests(): void {
     const app = await renderApp(appProps());
     await flush();
     // A poll and a preview build are both under way when the user clicks.
-    const read = Promise.withResolvers<Sdk.State>();
+    const read = deferred<Sdk.State>();
     vi.mocked(ickb.readState).mockReturnValueOnce(read.promise);
     await flush(60_000);
-    const build = Promise.withResolvers<Sdk.ConversionTransactionResult>();
+    const build = deferred<Sdk.ConversionTransactionResult>();
     vi.mocked(ickb.buildConversionTransaction).mockReturnValueOnce(build.promise);
     const action = await renderAction(actionOf(app.result.current));
     await flush();
     expect(ickb.buildConversionTransaction).toHaveBeenCalledTimes(1);
     // Reads beyond the wallet's, such as the quote, run on.
-    const quote = Promise.withResolvers<number>();
+    const quote = deferred<number>();
     const otherRead = queryClient.query({
       queryKey: ["quote"],
       queryFn: async () => quote.promise,
@@ -580,7 +580,7 @@ function registerActionAttemptTests(): void {
 
 function registerWalletViewTests(): void {
   it("lays out the page from the session, the form with balances once they load", async () => {
-    const read = Promise.withResolvers<Sdk.State>();
+    const read = deferred<Sdk.State>();
     vi.mocked(ickb.readState).mockReturnValue(read.promise);
     const props = appProps();
     const { result, unmount } = await renderApp(props);
