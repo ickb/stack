@@ -1,72 +1,81 @@
-import { ccc } from "@ckb-ccc/ccc";
+import type { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
-
-import { headerLike, offlineTestnetClient, StubClient } from "@ickb/testkit";
+import { headerLike, StubClient } from "@ickb/testkit";
 import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
-import {
-  getL1State,
-  l1StateOptions,
-  l1StateQueryKey,
-  quoteStateOptions,
-} from "../../src/app/queries.ts";
-import { state as sampledState } from "../action/fixtures/transaction.ts";
-import { testSigner, walletConfigReading } from "./fixtures/query.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { l1StateOptions, quoteStateOptions } from "../../src/app/queries.ts";
+import type { WalletConfig } from "../../src/shared/utils.ts";
+import { state, testSigner } from "../action/fixtures/transaction.ts";
 
-// The SDK's read and build are its own tests'; here each test serves the signer's state
-// and a refused build.
+// The SDK's read is its own tests'; here each test serves the signer's state.
 vi.mock(import("@ickb/sdk"), async (importOriginal) => {
   const { ickb: actual } = await importOriginal();
-  return {
-    ickb: {
-      ...actual,
-      readState: vi.fn(),
-      buildConversionTransaction: vi.fn(),
-    },
-  };
+  return { ickb: { ...actual, readState: vi.fn() } };
 });
 
 // Without a window TanStack Query takes Node for a server and schedules no polling.
 environmentManager.setIsServer(() => false);
 
-function itKeysL1StateByAccountLocks(): void {
-  it("keys L1 state by the wallet config object, not its shape", () => {
-    const walletConfig = { chain: "testnet", address: "ckt1same" } as const;
-    const key = l1StateQueryKey(walletConfig);
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
 
-    expect(key).toEqual(["testnet", "ckt1same", key[2], "l1State"]);
-    expect(l1StateQueryKey(walletConfig)).toEqual(key);
-    expect(l1StateQueryKey({ ...walletConfig })).not.toEqual(key);
+describe("the account query", () => {
+  it("serves the signer's read as the SDK returns it, read again every minute", async () => {
+    vi.useFakeTimers();
+    const read = state({ apyPercent: 4.2 });
+    vi.mocked(ickb.readState).mockResolvedValue(read);
+    const config = walletConfig();
+    const queryClient = new QueryClient();
+    const observer = new QueryObserver(queryClient, l1StateOptions(config, false));
+    const unsubscribe = observer.subscribe(vi.fn<() => void>());
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(observer.getCurrentResult().data).toBe(read);
+    expect(ickb.readState).toHaveBeenCalledExactlyOnceWith(config.signer);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ickb.readState).toHaveBeenCalledTimes(2);
+    unsubscribe();
+    queryClient.clear();
   });
-}
 
-function itPollsLiveStateUnlessFrozen(): void {
-  it("polls live state every minute unless a transaction is frozen", () => {
-    const walletConfig = {
-      ...walletConfigReading(sampledState()),
-      cccClient: offlineTestnetClient(),
-      signer: testSigner(),
-      address: "ckt1same",
-    } satisfies Parameters<typeof l1StateOptions>[0];
+  it("holds the read while an attempt is under way", async () => {
+    vi.useFakeTimers();
+    vi.mocked(ickb.readState).mockResolvedValue(state());
+    const config = walletConfig();
+    const queryClient = new QueryClient();
+    const observer = new QueryObserver(queryClient, l1StateOptions(config, false));
+    const unsubscribe = observer.subscribe(vi.fn<() => void>());
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(l1StateOptions(walletConfig, false).enabled).toBe(true);
-    expect(l1StateOptions(walletConfig, true).enabled).toBe(false);
-    expect(l1StateOptions(walletConfig, false).refetchInterval).toBe(60_000);
+    observer.setOptions(l1StateOptions(config, true));
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(ickb.readState).toHaveBeenCalledTimes(1);
+    // The attempt's end reads again at once: the held read is stale.
+    observer.setOptions(l1StateOptions(config, false));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ickb.readState).toHaveBeenCalledTimes(2);
+    unsubscribe();
+    queryClient.clear();
   });
-}
 
-function itRunsL1StateOptionsQuery(): void {
-  it("runs L1 state through the query option function", async () => {
-    const options = l1StateOptions(
-      walletConfigReading(sampledState({ apyPercent: 4.2 })),
-      false,
-    );
+  it("reads each wallet config apart, even one of the same shape", async () => {
+    vi.mocked(ickb.readState).mockResolvedValue(state());
+    const config = walletConfig();
+    const queryClient = new QueryClient();
+    const cached = async (walletConfig: WalletConfig): Promise<ickb.State> =>
+      queryClient.query({ ...l1StateOptions(walletConfig, false), staleTime: "static" });
 
-    await expect(options.queryFn()).resolves.toMatchObject({ apyPercent: 4.2 });
+    await cached(config);
+    await cached(config);
+    expect(ickb.readState).toHaveBeenCalledTimes(1);
+    await cached({ ...config });
+    expect(ickb.readState).toHaveBeenCalledTimes(2);
   });
-}
+});
 
-function itQuotesEachClientsTip(): void {
+describe("the quote query", () => {
   it("quotes each client's tip, read again every minute", async () => {
     vi.useFakeTimers();
     const tipReads: bigint[] = [];
@@ -89,10 +98,10 @@ function itQuotesEachClientsTip(): void {
     const unsubscribe = observer.subscribe(vi.fn<() => void>());
     await vi.advanceTimersByTimeAsync(0);
 
-    const state = observer.getCurrentResult().data;
-    expect(state?.exchangeRatio.ckbScale).toBe(10000000000000000n);
-    expect(state?.exchangeRatio.udtScale).toBe(10008200000000000n);
-    expect(state?.tipTimestamp).toBe(25n);
+    const quote = observer.getCurrentResult().data;
+    expect(quote?.exchangeRatio.ckbScale).toBe(10000000000000000n);
+    expect(quote?.exchangeRatio.udtScale).toBe(10008200000000000n);
+    expect(quote?.tipTimestamp).toBe(25n);
     expect(tipReads).toEqual([25n]);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(tipReads).toEqual([25n, 25n]);
@@ -106,49 +115,8 @@ function itQuotesEachClientsTip(): void {
     unsubscribe();
     queryClient.clear();
   });
+});
+
+function walletConfig(): WalletConfig {
+  return { chain: "testnet", signer: testSigner(), address: "ckt1test" };
 }
-
-describe("getL1State", () => {
-  itKeysL1StateByAccountLocks();
-  itPollsLiveStateUnlessFrozen();
-  itRunsL1StateOptionsQuery();
-  itQuotesEachClientsTip();
-});
-
-it("serves the signer's read with the app's preview and converting flag", async () => {
-  const read = sampledState({
-    ckbNative: ccc.fixedPointFrom(50),
-    ckbConvertible: ccc.fixedPointFrom(50),
-  });
-  const walletConfig = walletConfigReading(read);
-
-  const state = await getL1State(walletConfig);
-
-  expect(ickb.readState).toHaveBeenCalledWith(walletConfig.signer);
-  expect(state).toMatchObject({ ...read, hasConverting: false });
-  expect(state.stateId).toMatch(/^\d+$/u);
-  // The fixture SDK refuses every build as short of CKB.
-  await expect(state.txBuilder(true, 1n)).resolves.toMatchObject({
-    error: "More CKB than you have",
-  });
-});
-
-it("flags CKB still converting: a withdrawal or an order stays after the next collection", async () => {
-  // Collectable funds alone leave nothing converting.
-  const collectable = await getL1State(
-    walletConfigReading(sampledState({ ckbCollectable: 1n, ickbConverting: 0n })),
-  );
-  const converting = await getL1State(
-    walletConfigReading(sampledState({ ckbConverting: 1n })),
-  );
-
-  expect(collectable.hasConverting).toBe(false);
-  expect(converting.hasConverting).toBe(true);
-});
-
-it("gives every fetch its own stateId, so each poll rebuilds the preview", async () => {
-  const first = await getL1State(walletConfigReading(sampledState()));
-  const second = await getL1State(walletConfigReading(sampledState()));
-
-  expect(first.stateId).not.toBe(second.stateId);
-});

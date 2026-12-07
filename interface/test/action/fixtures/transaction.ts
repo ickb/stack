@@ -5,7 +5,6 @@ import { byte32FromByte, offlineTestnetClient } from "@ickb/testkit";
 import { vi } from "vitest";
 import type { buildTransactionPreview } from "../../../src/action/transaction.ts";
 import type { SendableTx } from "../../../src/shared/utils.ts";
-import { testSigner } from "../../app/fixtures/query.ts";
 
 type BuildConversionTransactionMock = ReturnType<
   typeof vi.fn<typeof ickb.buildConversionTransaction>
@@ -37,6 +36,10 @@ export function walletConfigWith(
     signer: testSigner(cccClient),
     address: "ckt1test",
   };
+}
+
+export function testSigner(client: ccc.Client = offlineTestnetClient()): ccc.Signer {
+  return new ccc.SignerCkbPrivateKey(client, `0x${"11".repeat(32)}`);
 }
 
 export function buildConversionTransactionMock(

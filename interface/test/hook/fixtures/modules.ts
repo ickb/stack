@@ -1,7 +1,7 @@
 import "./environment.ts";
 
 export type { ActionLayout } from "../../../src/action/ActionLayout.tsx";
-export type { L1StateType, QuoteState } from "../../../src/app/queries.ts";
+export type { QuoteState } from "../../../src/app/queries.ts";
 export type {
   RootConfig,
   SendableTx,

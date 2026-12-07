@@ -1,42 +1,22 @@
 import { ickb } from "@ickb/sdk";
 import { queryOptions } from "@tanstack/react-query";
-import { buildTransactionPreview } from "../action/transaction.ts";
-import type { RootConfig, TxInfo, WalletConfig } from "../shared/utils.ts";
-
-/** The SDK's state with what this app derives from it. */
-export interface L1StateType extends ickb.State {
-  stateId: string;
-  txBuilder: (isCkb2Udt: boolean, amount: bigint) => Promise<TxInfo>;
-  /**
-   * A withdrawal or order stays after the next collection: the intent line says so. Either
-   * holds CKB, so the CKB still converting tells.
-   */
-  hasConverting: boolean;
-}
+import type { RootConfig, WalletConfig } from "../shared/utils.ts";
 
 export interface QuoteState {
   exchangeRatio: ickb.ExchangeRatio;
   tipTimestamp: bigint;
 }
 
-/** Builds the L1 account query options for one wallet config. */
-export function l1StateOptions(
-  walletConfig: WalletConfig,
-  isFrozen: boolean,
-): {
-  enabled: boolean;
-  retry: number;
-  refetchInterval: number;
-  queryKey: readonly [WalletConfig["chain"], string, number, "l1State"];
-  queryFn: () => Promise<L1StateType>;
-} {
-  return {
+/** The signer's account state, the SDK's read as it is, polled while no attempt holds it. */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- queryOptions types the key with its data, which a written type would only restate.
+export function l1StateOptions(walletConfig: WalletConfig, isFrozen: boolean) {
+  return queryOptions({
     enabled: !isFrozen,
     retry: 2,
     refetchInterval: 60_000,
     queryKey: l1StateQueryKey(walletConfig),
-    queryFn: async () => getL1State(walletConfig),
-  };
+    queryFn: async () => ickb.readState(walletConfig.signer),
+  });
 }
 
 /**
@@ -64,25 +44,6 @@ export function quoteStateOptions(rootConfig: RootConfig) {
       };
     },
   });
-}
-
-/**
- * Loads L1 account state and prepares the transaction-preview context for the current wallet.
- *
- * @remarks The stateId is the identity of this fetch's sampled state, so every fetch
- * gets a new preview. The builder closes over the current
- * wallet config, client, and signer supplied by the UI.
- */
-export async function getL1State(walletConfig: WalletConfig): Promise<L1StateType> {
-  const state = await ickb.readState(walletConfig.signer);
-
-  return {
-    ...state,
-    stateId: String(objectIdentityKey(state)),
-    txBuilder: async (isCkb2Udt, amount) =>
-      buildTransactionPreview(state, isCkb2Udt, amount, walletConfig),
-    hasConverting: state.ckbConverting > 0n,
-  };
 }
 
 let nextObjectKey = 1;

@@ -50,14 +50,7 @@ const mocks = vi.hoisted(
     transactMock: {
       transact: vi.fn(async (params) => {
         params.setPhase("preparing");
-        const state = await params.refreshState();
-        if (state === undefined) {
-          return;
-        }
-        const txInfo = await state.txBuilder(params.isCkb2Udt, params.amount);
-        if (txInfo.ok) {
-          params.freezePreview(txInfo);
-        }
+        await params.refreshState();
       }),
     },
   }),
@@ -101,6 +94,20 @@ vi.mock(import("@ckb-ccc/connector-react"), async () => {
 });
 
 vi.mock(import("../../../src/action/actionTransaction.ts"), () => transactMock);
+
+// Every preview the SDK builds has nothing to sign, as for an account with nothing to collect.
+vi.mock(import("@ickb/sdk"), async (importActual) => {
+  const { ickb: actual } = await importActual();
+  return {
+    ickb: {
+      ...actual,
+      buildConversionTransaction: vi.fn(async () => {
+        await Promise.resolve();
+        return { ok: false as const, reason: "nothing-to-collect" as const };
+      }),
+    },
+  };
+});
 
 beforeEach(() => {
   queryMock.options = undefined;

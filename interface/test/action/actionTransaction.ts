@@ -2,23 +2,31 @@ import type { ickb } from "@ickb/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { transact, type AttemptPhase } from "../../src/action/actionTransaction.ts";
 import { queryClient } from "../../src/app/interfaceConfig.ts";
-import { l1StateQueryKey, type L1StateType } from "../../src/app/queries.ts";
-import type { SendableTx, TxInfo, WalletConfig } from "../../src/shared/utils.ts";
-import { l1State } from "../app/fixtures/l1State.ts";
-import { activeTxInfo } from "./fixtures/transaction.ts";
+import { l1StateQueryKey } from "../../src/app/queries.ts";
+import type { SendableTx, WalletConfig } from "../../src/shared/utils.ts";
+import { activeTxInfo, state } from "./fixtures/transaction.ts";
 
 const txHash = `0x${"ab".repeat(32)}` as const;
 const waiting = "Transaction sent. Waiting for network confirmation...";
 const retrying = "Transaction sent. Retrying network confirmation...";
 
-const { commitTransaction } = vi.hoisted(() => ({
+const { buildConversionTransaction, commitTransaction } = vi.hoisted(() => ({
+  buildConversionTransaction: vi.fn<typeof ickb.buildConversionTransaction>(),
   commitTransaction: vi.fn<typeof ickb.commitTransaction>(),
 }));
 
 vi.mock(import("@ickb/sdk"), async (importActual) => {
   const { ickb: actual } = await importActual();
-  return { ickb: { ...actual, commitTransaction } };
+  return { ickb: { ...actual, buildConversionTransaction, commitTransaction } };
 });
+
+/** Every build from here on returns `result`. */
+function building(result: ickb.ConversionTransactionResult): void {
+  buildConversionTransaction.mockImplementation(async () => {
+    await Promise.resolve();
+    return result;
+  });
+}
 
 /** Every commit from here on yields `steps`. */
 function committing(...steps: ickb.CommitStep[]): void {
@@ -42,6 +50,7 @@ afterEach(() => {
     { ok: true, status: "sent", txHash },
     { ok: true, status: "committed", txHash },
   );
+  building(activeTxInfo("22"));
 });
 
 describe("transact fresh preview boundary", () => {
@@ -57,11 +66,9 @@ describe("transact fresh preview boundary", () => {
       readyAt: new Date(123),
       conversionKind: "direct-plus-order",
     });
-    const build = vi.fn(async () => {
-      await Promise.resolve();
-      return freshTxInfo;
-    });
-    const calls = transactionCalls(freshState({ txBuilder: build }));
+    building(freshTxInfo);
+    const fresh = freshState();
+    const calls = transactionCalls(fresh);
     const earlierTask = vi.fn<() => void>();
     setTimeout(earlierTask, 0);
     const promise = transact(calls);
@@ -74,7 +81,12 @@ describe("transact fresh preview boundary", () => {
     );
 
     expect(calls.refreshState).toHaveBeenCalledTimes(1);
-    expect(build).toHaveBeenCalledExactlyOnceWith(true, 1n);
+    expect(buildConversionTransaction).toHaveBeenCalledExactlyOnceWith(
+      calls.walletConfig.signer,
+      fresh,
+      "ckb-to-ickb",
+      1n,
+    );
     expect(calls.freezePreview).toHaveBeenCalledWith(freshTxInfo);
     expect(vi.mocked(calls.freezePreview).mock.invocationCallOrder[0]).toBeLessThan(
       commitTransaction.mock.invocationCallOrder[0] ?? 0,
@@ -113,18 +125,12 @@ describe("transact fresh preview boundary", () => {
   });
 
   it("refuses a refreshed preview that failed, without freezing it", async () => {
-    const calls = transactionCalls(
-      freshState({
-        txBuilder: async () => {
-          await Promise.resolve();
-          return { ok: false, error: "fresh preview failed" };
-        },
-      }),
-    );
+    building({ ok: false, reason: "insufficient-ckb" });
+    const calls = transactionCalls();
 
     await transact(calls);
 
-    expect(calls.setFailure).toHaveBeenLastCalledWith("fresh preview failed");
+    expect(calls.setFailure).toHaveBeenLastCalledWith("More CKB than you have");
     expect(calls.freezePreview).not.toHaveBeenCalled();
     expect(phases(calls)).toEqual(["preparing", "idle"]);
     expect(commitTransaction).not.toHaveBeenCalled();
@@ -132,6 +138,21 @@ describe("transact fresh preview boundary", () => {
 });
 
 describe("transact commit steps", () => {
+  it.each([
+    [0n, "Collects everything that was converting."],
+    [1n, "Collects what is ready, the rest keeps converting."],
+  ])(
+    "names what stays converting after a collection, with %i CKB converting",
+    async (ckbConverting, intent) => {
+      building({ ...activeTxInfo("22"), conversionKind: "collect-only" });
+      const calls = transactionCalls(state({ hasCollectable: true, ckbConverting }));
+
+      await transact(calls);
+
+      expect(calls.setMessage).toHaveBeenNthCalledWith(2, intent);
+    },
+  );
+
   it("logs a sent or pending step's cause and shows a retry, never the hash", async () => {
     committing(
       { ok: true, status: "sent", txHash, cause: new TypeError("fetch failed") },
@@ -232,13 +253,13 @@ describe("transact commit steps", () => {
   });
 });
 
-function transactionCalls(state = freshState()): Parameters<typeof transact>[0] & {
-  refreshState: ReturnType<typeof vi.fn<() => Promise<L1StateType | undefined>>>;
+function transactionCalls(fresh = freshState()): Parameters<typeof transact>[0] & {
+  refreshState: ReturnType<typeof vi.fn<() => Promise<ickb.State | undefined>>>;
 } {
   return {
     refreshState: vi.fn(async () => {
       await Promise.resolve();
-      return state;
+      return fresh;
     }),
     isCkb2Udt: true,
     amount: 1n,
@@ -256,17 +277,9 @@ function phases(calls: Parameters<typeof transact>[0]): AttemptPhase[] {
   return vi.mocked(calls.setPhase).mock.calls.map(([phase]) => phase);
 }
 
-/** A fresh state with something to collect, whose builder returns a transaction. */
-function freshState(overrides: Partial<L1StateType> = {}): L1StateType {
-  return {
-    ...l1State(),
-    hasCollectable: true,
-    txBuilder: async (): Promise<TxInfo> => {
-      await Promise.resolve();
-      return activeTxInfo("22");
-    },
-    ...overrides,
-  };
+/** A fresh state with something to collect. */
+function freshState(): ickb.State {
+  return state({ hasCollectable: true });
 }
 
 function walletConfig(): WalletConfig {

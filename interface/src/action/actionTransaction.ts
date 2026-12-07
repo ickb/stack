@@ -1,9 +1,10 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { queryClient } from "../app/interfaceConfig.ts";
-import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
+import { l1StateQueryKey } from "../app/queries.ts";
 import type { SendableTx, WalletConfig } from "../shared/utils.ts";
 import { transactionIntentMessage } from "./actionStatus.ts";
+import { buildTransactionPreview } from "./transaction.ts";
 
 const expiredMessage =
   "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
@@ -37,7 +38,7 @@ export interface TransactionCallbacks {
 
 interface TransactParams extends TransactionCallbacks {
   /** The account read again, or undefined when that read failed. */
-  readonly refreshState: () => Promise<L1StateType | undefined>;
+  readonly refreshState: () => Promise<ickb.State | undefined>;
   readonly isCkb2Udt: boolean;
   readonly amount: bigint;
 }
@@ -61,14 +62,19 @@ export async function transact({
       callbacks.setFailure("Unable to load iCKB data");
       return;
     }
-    const txInfo = await state.txBuilder(isCkb2Udt, amount);
+    const txInfo = await buildTransactionPreview(
+      state,
+      isCkb2Udt,
+      amount,
+      callbacks.walletConfig,
+    );
     if (!txInfo.ok) {
       callbacks.setFailure(txInfo.error);
       return;
     }
     callbacks.freezePreview(txInfo);
     callbacks.setMessage(
-      transactionIntentMessage(txInfo, state.hasCollectable, state.hasConverting),
+      transactionIntentMessage(txInfo, state.hasCollectable, state.ckbConverting > 0n),
     );
     // A task, not a microtask: React commits the frozen preview in a scheduled task. When
     // every read before the signature answers from cache, the commit could otherwise open the

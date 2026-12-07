@@ -10,6 +10,10 @@ export interface ActionFlags {
   readonly failure: string;
   readonly confirmation: string;
   readonly hasCollectable: boolean;
+  /**
+   * A withdrawal or order stays after the next collection: the intent line says so. Either
+   * holds CKB, so the SDK's `ckbConverting` above zero tells.
+   */
   readonly hasConverting: boolean;
   /** An attempt is under way and shows its own message. */
   readonly isFrozen: boolean;

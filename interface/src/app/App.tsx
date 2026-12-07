@@ -1,3 +1,4 @@
+import type { ickb } from "@ickb/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type JSX } from "react";
 import Action from "../action/Action.tsx";
@@ -7,7 +8,7 @@ import { parseAmountInput, type SendableTx, type WalletConfig } from "../shared/
 import { Dashboard } from "../view/Dashboard.tsx";
 import Form from "../view/Form.tsx";
 import { WalletPage } from "../view/WalletPage.tsx";
-import { l1StateOptions, type L1StateType, type QuoteState } from "./queries.ts";
+import { l1StateOptions, type QuoteState } from "./queries.ts";
 
 export default function App({
   walletConfig,
@@ -49,16 +50,14 @@ export default function App({
   }
   // The draft and the account read hold still from the click to the commit's last step.
   const isFrozen = phase !== "idle";
-  const l1StateQuery = useQuery<L1StateType>({
-    ...l1StateOptions(walletConfig, isFrozen),
-  });
+  const l1StateQuery = useQuery(l1StateOptions(walletConfig, isFrozen));
   const formReset = (confirmation: string): void => {
     setText("");
     // Kept for the draft as the reset leaves it.
     setOutcome({ draft: draftOf(""), failure: "", confirmation });
   };
   const l1State = l1StateQuery.data;
-  const refreshState = async (): Promise<L1StateType | undefined> => {
+  const refreshState = async (): Promise<ickb.State | undefined> => {
     // Without throwOnError the refetch resolves with the query's error, which the query
     // cache logs, beside the last good data: only a refetch without an error is fresh.
     const result = await l1StateQuery.refetch();
@@ -112,6 +111,7 @@ export default function App({
             });
           }}
           l1State={l1State}
+          stateUpdatedAt={l1StateQuery.dataUpdatedAt}
           isStateFetching={l1StateQuery.isFetching}
           stateError={l1StateQuery.error}
           retryState={() => {

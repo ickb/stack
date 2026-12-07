@@ -149,7 +149,7 @@ function registerActionPreviewTests(): void {
     const onAction = vi.fn<() => void>();
     const ready = await renderAction({ ...actionProps(), onAction, l1State: l1State() });
     const props = layout(ready.result.current);
-    await expect(queryFnOf(txPreviewQueryOptions())()).resolves.toBe(nothingToSign);
+    await expect(queryFnOf(txPreviewQueryOptions())()).resolves.toEqual(nothingToSign);
     // A failed build is shown, not retried: each one completes a real transaction.
     expect(txPreviewQueryOptions()).toMatchObject({ retry: false });
     expect(props.disabled).toBe(false);
@@ -205,7 +205,7 @@ function registerActionPreviewTests(): void {
       });
     };
 
-    expect(key()).toEqual(expect.arrayContaining(["state-id", String(CKB)]));
+    expect(key()).toEqual(expect.arrayContaining([1, String(CKB)]));
     await rerender({ ...props, amount: 2n * CKB });
     await wait(200);
     await rerender({ ...props, amount: 3n * CKB });
@@ -253,7 +253,7 @@ function registerActionAlternativeTests(): void {
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
     const convertingState = {
       ...l1State(),
-      hasConverting: true,
+      ckbConverting: CKB,
       positions: [
         {
           txHash: byte32FromByte("31"),
@@ -291,7 +291,7 @@ function registerActionAlternativeTests(): void {
     const loading = await actionLayout({
       ...actionProps(),
       amount: 0n,
-      l1State: { ...l1State(), hasConverting: true },
+      l1State: { ...l1State(), ckbConverting: CKB },
     });
     expect(loading.maturity).toBe("...");
 
