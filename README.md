@@ -124,7 +124,7 @@ Every header and transaction the SDK reads is checked against its hash before an
 
 Every pull request passes [the gate](scripts/README.md#what-the-gate-enforces) and CI before it merges:
 
-- The types are [strict](tsconfig.json), and [lint rules](scripts/docs/lint_rules.md) written for this code catch what generic ones miss.
+- The types are [strict](tsconfig.json), and [lint rules](scripts/README.md#lint-rules) written for this code catch what generic ones miss.
 - Tests run every line and branch of the SDK and the bot ([coverage](scripts/docs/coverage.md)). Any small change to the code must make a test fail ([mutation testing](scripts/docs/mutation_testing.md)).
 - Code that nothing uses [fails the check](knip.jsonc).
 - The SDK never pulls in Node-only code, and each part imports only what it [may](.dependency-cruiser.jsonc).
