@@ -9,9 +9,7 @@ import { followCommit } from "../shared/chain.ts";
 import { spendableCkb } from "../shared/reserve.ts";
 import type { BotEventEmitter } from "./events.ts";
 import { buildTransaction } from "./transaction.ts";
-import type { BotStateSummary, BuildTransactionResult, Runtime } from "./types.ts";
-
-type BuiltTransactionResult = Extract<BuildTransactionResult, { kind: "built" }>;
+import type { BotStateSummary, Runtime } from "./types.ts";
 
 export interface BotTurnContext {
   /** Event emitter scoped to this bot run. */
@@ -58,16 +56,6 @@ export async function runBotTurn(context: BotTurnContext): Promise<void> {
     return;
   }
   context.events.emit({ type: "bot.transaction.built", decision: result.decision });
-  await commitBuiltTransaction({ context, result });
-}
-
-async function commitBuiltTransaction({
-  context,
-  result,
-}: {
-  context: BotTurnContext;
-  result: BuiltTransactionResult;
-}): Promise<void> {
   // The journal keeps wall-clock times, which a stepped clock only misreports; the
   // budget runs on the monotonic one.
   const startedAt = Date.now();
