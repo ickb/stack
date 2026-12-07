@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { activeTxInfo } from "../action/fixtures/transaction.ts";
-import { elementProps, findElements, firstElement } from "../support/react.ts";
+import { elementProps } from "../support/react.ts";
 import { inAct, renderHook, settle } from "../support/renderHook.ts";
 import {
   actionProps,
@@ -23,16 +23,16 @@ import {
   Action,
   App,
   CKB,
-  Dashboard,
-  Form,
-  WalletAppView,
   type ActionLayout,
+  type Dashboard,
+  type Form,
 } from "./fixtures/modules.ts";
 
 type ActionProps = Parameters<typeof Action>[0];
 type AppProps = Parameters<typeof App>[0];
 type LayoutProps = Parameters<typeof ActionLayout>[0];
-type ViewProps = Parameters<typeof WalletAppView>[0];
+type FormProps = Parameters<typeof Form>[0];
+type DashboardProps = Parameters<typeof Dashboard>[0];
 
 const requestConversion = "request conversion";
 
@@ -54,18 +54,19 @@ function registerAppStateTests(): void {
     queryMock.result = { data: loadedState, error: null, isFetching: false, refetch };
     const props = appProps({ isCkb2Udt: false, text: "2", quoteState: quoteState() });
     const { result, rerender, unmount } = await renderApp(props);
-    const view = elementProps<ViewProps>(result.current);
+    const page = result.current;
 
     // The account query runs from the first render: nothing is frozen yet.
     expect(queryMock.options).toMatchObject({ enabled: true });
-    view.actionParams.retryState();
-    const { formReset, refreshState } = await startedAttempt(view);
+    actionOf(page).retryState();
+    const { formReset, refreshState } = await startedAttempt(page);
     formReset("");
     const refreshedState = await refreshState();
 
-    expect(view.isCkb2Udt).toBe(false);
-    expect(view.amount).toBe(2n * CKB);
-    expect(view.exchangeRatio).toBe(loadedState.exchangeRatio);
+    expect(formOf(page).isCkb2Udt).toBe(false);
+    expect(chartOf(page).amount).toBe(2n * CKB);
+    expect(actionOf(page)).toMatchObject({ isCkb2Udt: false, amount: 2n * CKB });
+    expect(formOf(page).exchangeRatio).toBe(loadedState.exchangeRatio);
     expect(props.setText).toHaveBeenCalledWith("");
     expect(refreshedState).toBe(loadedState);
     // The retry, the attempt's own refresh, and the one called here.
@@ -74,7 +75,14 @@ function registerAppStateTests(): void {
     // Without wallet data or a quote there is no ratio to quote the form at.
     queryMock.result = { data: undefined, error: null, isFetching: true, refetch };
     await rerender(appProps({ text: "" }));
-    expect(elementProps<ViewProps>(result.current).exchangeRatio).toBeUndefined();
+    expect(formOf(result.current).exchangeRatio).toBeUndefined();
+    // The amount follows the draft in the same render; an invalid one reaches no action.
+    await rerender(appProps({ text: "1e2" }));
+    expect(actionOf(result.current)).toMatchObject({
+      amount: undefined,
+      amountError: "Enter a decimal amount with up to 8 decimal places",
+    });
+    expect(chartOf(result.current).amount).toBe(0n);
     await unmount();
   });
 
@@ -93,9 +101,7 @@ function registerAppStateTests(): void {
         }),
       };
       const { result, unmount } = await renderApp(appProps());
-      const { refreshState } = await startedAttempt(
-        elementProps<ViewProps>(result.current),
-      );
+      const { refreshState } = await startedAttempt(result.current);
 
       await expect(refreshState()).resolves.toBeUndefined();
       await unmount();
@@ -313,16 +319,14 @@ function registerActionAttemptTests(): void {
   it("starts the session's attempt on the drafted amount, and none on an unfinished one", async () => {
     queryMock.result = { data: l1State(), error: null, isFetching: false };
     const app = await renderApp(appProps({ isCkb2Udt: false, text: "2" }));
-    const params = await startedAttempt(elementProps<ViewProps>(app.result.current));
+    const params = await startedAttempt(app.result.current);
 
     expect(params).toMatchObject({ isCkb2Udt: false, amount: 2n * CKB });
-    expect(params.walletConfig).toBe(
-      elementProps<ViewProps>(app.result.current).walletConfig,
-    );
+    expect(params.walletConfig).toBe(actionOf(app.result.current).walletConfig);
     await app.unmount();
 
     const unfinished = await renderApp(appProps({ text: "." }));
-    elementProps<ViewProps>(unfinished.result.current).actionParams.onAction();
+    actionOf(unfinished.result.current).onAction();
     expect(transactMock.transact).toHaveBeenCalledTimes(1);
     await unfinished.unmount();
   });
@@ -331,13 +335,14 @@ function registerActionAttemptTests(): void {
     queryMock.result = { data: l1State(), error: null, isFetching: false };
     const props = appProps();
     const app = await renderApp(props);
-    const params = await startedAttempt(elementProps<ViewProps>(app.result.current));
-    const view = (): ViewProps => elementProps<ViewProps>(app.result.current);
+    const params = await startedAttempt(app.result.current);
+    const view = (): ReactElement => app.result.current;
 
     await inAct(() => {
       params.setPhase("preparing");
     });
-    expect(view().isFrozen).toBe(true);
+    expect(formOf(view()).isFrozen).toBe(true);
+    expect(elementProps<DashboardProps>(slot(view(), "header")).disabled).toBe(true);
     expect(queryMock.options).toMatchObject({ enabled: false });
 
     const preview = activeTxInfo();
@@ -346,7 +351,7 @@ function registerActionAttemptTests(): void {
       params.setPhase("confirming");
       params.setMessage("Transaction sent. Waiting for network confirmation...");
     });
-    expect(view().actionParams.attempt).toEqual({
+    expect(actionOf(view()).attempt).toEqual({
       phase: "confirming",
       message: "Transaction sent. Waiting for network confirmation...",
       failure: "",
@@ -359,17 +364,17 @@ function registerActionAttemptTests(): void {
       params.setFailure("Transaction rejected: dead input. Hash: 0xab");
       params.freezePreview(undefined);
     });
-    expect(view().isFrozen).toBe(true);
+    expect(formOf(view()).isFrozen).toBe(true);
     await inAct(() => {
       params.setPhase("idle");
     });
-    expect(view().isFrozen).toBe(false);
-    expect(view().actionParams.attempt.failure).toBe(
+    expect(formOf(view()).isFrozen).toBe(false);
+    expect(actionOf(view()).attempt.failure).toBe(
       "Transaction rejected: dead input. Hash: 0xab",
     );
     // The failure belongs to the draft it was built for: an edit clears it.
     await app.rerender({ ...props, text: "2" });
-    expect(view().actionParams.attempt.failure).toBe("");
+    expect(actionOf(view()).attempt.failure).toBe("");
 
     // A confirmation belongs to the draft the reset leaves: it stays until an edit.
     const confirmation = "Transaction confirmed. Hash: 0xab";
@@ -379,20 +384,20 @@ function registerActionAttemptTests(): void {
       params.formReset(confirmation);
     });
     expect(props.setText).toHaveBeenLastCalledWith("");
-    expect(view().actionParams.attempt).toMatchObject({ failure: "", confirmation });
+    expect(actionOf(view()).attempt).toMatchObject({ failure: "", confirmation });
     await app.rerender({ ...props, text: "3" });
-    expect(view().actionParams.attempt.confirmation).toBe("");
+    expect(actionOf(view()).attempt.confirmation).toBe("");
     // A new attempt clears it too, from the draft the confirmation is kept for.
     await app.rerender({ ...props, text: "" });
     await inAct(() => {
       params.formReset(confirmation);
     });
     const next = await startedAttempt(view());
-    expect(view().actionParams.attempt.confirmation).toBe(confirmation);
+    expect(actionOf(view()).attempt.confirmation).toBe(confirmation);
     await inAct(() => {
       next.setFailure("");
     });
-    expect(view().actionParams.attempt.confirmation).toBe("");
+    expect(actionOf(view()).attempt.confirmation).toBe("");
     await app.unmount();
   });
 
@@ -501,62 +506,36 @@ function registerActionAttemptTests(): void {
 }
 
 function registerWalletViewTests(): void {
-  it("renders WalletAppView with and without loaded balances", () => {
-    const baseProps = {
-      walletConfig: walletConfig(),
-      walletName: "JoyID",
-      openWallet: vi.fn<() => void>(),
+  it("lays out the page from the session, the form with balances once they load", async () => {
+    queryMock.result = { data: undefined, error: null, isFetching: true };
+    const props = appProps();
+    const { result, rerender, unmount } = await renderApp(props);
+
+    expect(formOf(result.current).state).toBeUndefined();
+    // The form and the header run on the page's own draft and wallet.
+    expect(formOf(result.current)).toMatchObject({
       isCkb2Udt: true,
-      setIsCkb2Udt: vi.fn<(value: boolean) => void>(),
       text: "1",
-      setText: vi.fn<(value: string) => void>(),
-      exchangeRatio: quoteState().exchangeRatio,
+      setText: props.setText,
       isFrozen: false,
-      actionParams: actionProps(),
-      amount: CKB,
-    } satisfies Omit<ViewProps, "l1State">;
-
-    const withoutBalances = WalletAppView({ ...baseProps, l1State: undefined });
-    const withBalances = WalletAppView({ ...baseProps, l1State: l1State() });
-    const frozen = WalletAppView({ ...baseProps, isFrozen: true, l1State: l1State() });
-    const replacement = WalletAppView({
-      ...baseProps,
-      walletConfig: { ...baseProps.walletConfig },
-      l1State: l1State(),
     });
-    const formElements = findElements(withBalances, (element) => element.type === Form);
+    expect(elementProps<DashboardProps>(slot(result.current, "header"))).toMatchObject({
+      walletName: "JoyID",
+      openWallet: props.openWallet,
+      disabled: false,
+    });
 
-    expect(
-      findElements(withoutBalances, (element) => element.type === Form),
-    ).toHaveLength(1);
-    expect(
-      elementProps<Parameters<typeof Form>[0]>(firstElement(formElements)).state,
-    ).toMatchObject({
+    queryMock.result = { data: l1State(), error: null, isFetching: false };
+    await rerender(props);
+    expect(formOf(result.current).state).toMatchObject({
       ckbNative: 3n * CKB,
       ickbNative: 2n * CKB,
     });
-    // The form and the header run on the page's own draft and wallet.
-    expect(elementProps<object>(firstElement(formElements))).toMatchObject({
-      isCkb2Udt: true,
-      text: "1",
-      setText: baseProps.setText,
-    });
-    expect(
-      elementProps<object>(
-        firstElement(findElements(withBalances, (element) => element.type === Dashboard)),
-      ),
-    ).toMatchObject({ walletName: "JoyID", openWallet: baseProps.openWallet });
-    const frozenDashboard = firstElement(
-      findElements(frozen, (element) => element.type === Dashboard),
-    );
-    expect(elementProps<Parameters<typeof Dashboard>[0]>(frozenDashboard).disabled).toBe(
-      true,
-    );
-    expect(
-      firstElement(findElements(withBalances, (element) => element.type === Action)).key,
-    ).not.toBe(
-      firstElement(findElements(replacement, (element) => element.type === Action)).key,
-    );
+    // Another wallet config remounts the action, dropping what its view held.
+    const { key } = slot(result.current, "action");
+    await rerender({ ...props, walletConfig: { ...props.walletConfig } });
+    expect(slot(result.current, "action").key).not.toBe(key);
+    await unmount();
   });
 }
 
@@ -608,12 +587,32 @@ async function click(rendered: LayoutProps): Promise<void> {
   await settle();
 }
 
+/** What the page shows in one of its sections. */
+function slot(
+  page: ReactElement,
+  name: "header" | "form" | "action" | "chart",
+): ReactElement {
+  return elementProps<Record<typeof name, ReactElement>>(page)[name];
+}
+
+function actionOf(page: ReactElement): ActionProps {
+  return elementProps<ActionProps>(slot(page, "action"));
+}
+
+function formOf(page: ReactElement): FormProps {
+  return elementProps<FormProps>(slot(page, "form"));
+}
+
+function chartOf(page: ReactElement): { amount: bigint } {
+  return elementProps<{ amount: bigint }>(slot(page, "chart"));
+}
+
 /** Presses the session's action and returns what it handed `transact`. */
 async function startedAttempt(
-  view: ViewProps,
+  page: ReactElement,
 ): Promise<Parameters<typeof transactMock.transact>[0]> {
   await inAct(() => {
-    view.actionParams.onAction();
+    actionOf(page).onAction();
   });
   const params = transactMock.transact.mock.calls.at(-1)?.[0];
   if (params === undefined) {

@@ -1,9 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type JSX } from "react";
+import Action from "../action/Action.tsx";
 import { transact, type AttemptPhase } from "../action/actionTransaction.ts";
+import RateChart from "../chart/RateChart.tsx";
 import { parseAmountInput, type SendableTx, type WalletConfig } from "../shared/utils.ts";
-import { WalletAppView } from "../view/WalletAppView.tsx";
-import { l1StateOptions, type L1StateType, type QuoteState } from "./queries.ts";
+import { Dashboard } from "../view/Dashboard.tsx";
+import Form from "../view/Form.tsx";
+import { WalletPage } from "../view/WalletPage.tsx";
+import {
+  l1StateOptions,
+  objectIdentityKey,
+  type L1StateType,
+  type QuoteState,
+} from "./queries.ts";
 
 export default function App({
   walletConfig,
@@ -62,59 +71,67 @@ export default function App({
   };
 
   return (
-    <WalletAppView
-      {...{
-        walletConfig,
-        walletName,
-        openWallet,
-        isCkb2Udt,
-        setIsCkb2Udt,
-        text,
-        setText,
-        // The wallet's own sampled ratio quotes the form once the account state is in.
-        exchangeRatio: l1State?.exchangeRatio ?? quoteState?.exchangeRatio,
-        isFrozen,
-        amount: amountInput.amount ?? 0n,
-        l1State,
-      }}
-      actionParams={{
-        isCkb2Udt,
-        amount: amountInput.amount,
-        amountError: amountInput.error,
-        walletConfig,
-        attempt: {
-          phase,
-          message,
-          failure: outcome.failure,
-          confirmation: outcome.confirmation,
-          frozenPreview,
-        },
-        onAction: () => {
-          const { amount } = amountInput;
-          if (amount === undefined) {
-            return;
-          }
-          void transact({
-            refreshState,
-            isCkb2Udt,
-            amount,
-            freezePreview: setFrozenPreview,
-            setMessage,
-            setFailure: (failure) => {
-              setOutcome({ ...noOutcome, failure });
-            },
-            setPhase,
-            formReset,
-            walletConfig,
-          });
-        },
-        l1State,
-        isStateFetching: l1StateQuery.isFetching,
-        stateError: l1StateQuery.error,
-        retryState: () => {
-          void l1StateQuery.refetch();
-        },
-      }}
+    <WalletPage
+      header={
+        <Dashboard {...{ walletConfig, walletName, openWallet }} disabled={isFrozen} />
+      }
+      form={
+        <Form
+          {...{ isCkb2Udt, setIsCkb2Udt, text, setText, isFrozen }}
+          // The wallet's own sampled ratio quotes the form once the account state is in.
+          exchangeRatio={l1State?.exchangeRatio ?? quoteState?.exchangeRatio}
+          state={l1State}
+          chain={walletConfig.chain}
+        />
+      }
+      action={
+        <Action
+          key={`${walletConfig.chain}:${walletConfig.address}:${String(objectIdentityKey(walletConfig))}`}
+          isCkb2Udt={isCkb2Udt}
+          amount={amountInput.amount}
+          amountError={amountInput.error}
+          walletConfig={walletConfig}
+          attempt={{
+            phase,
+            message,
+            failure: outcome.failure,
+            confirmation: outcome.confirmation,
+            frozenPreview,
+          }}
+          onAction={() => {
+            const { amount } = amountInput;
+            if (amount === undefined) {
+              return;
+            }
+            void transact({
+              refreshState,
+              isCkb2Udt,
+              amount,
+              freezePreview: setFrozenPreview,
+              setMessage,
+              setFailure: (failure) => {
+                setOutcome({ ...noOutcome, failure });
+              },
+              setPhase,
+              formReset,
+              walletConfig,
+            });
+          }}
+          l1State={l1State}
+          isStateFetching={l1StateQuery.isFetching}
+          stateError={l1StateQuery.error}
+          retryState={() => {
+            void l1StateQuery.refetch();
+          }}
+        />
+      }
+      chart={
+        <RateChart
+          chain={walletConfig.chain}
+          isCkb2Udt={isCkb2Udt}
+          amount={amountInput.amount ?? 0n}
+        />
+      }
     />
   );
 }
