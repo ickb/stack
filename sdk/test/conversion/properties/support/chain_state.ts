@@ -192,6 +192,11 @@ export class Chain {
     );
   }
 
+  /** The hash of the deposit header a withdrawal request input names by its data. */
+  public depositHeaderHash(cell: ccc.Cell): ccc.Hex | undefined {
+    return this.headers.get(ccc.numFromBytes(cell.outputData))?.hash;
+  }
+
   /**
    * A testnet client serving this chain: its headers, cells and transactions, a proof for
    * each committed one, a live tip whose parent is the state's, an empty index, the fee-rate
@@ -428,6 +433,17 @@ export function signerFor(client: ccc.Client): ccc.Signer {
 
 /** CCC's default fee-rate ceiling, in shannons per kB. */
 export const MAX_FEE_RATE = cccA.DEFAULT_MAX_FEE_RATE;
+
+/**
+ * Fee rates from CCC's minimum to its ceiling, biased to both ends, and past it up to
+ * twenty times, where a caller's cap replaces that ceiling (sdk/docs/state_read.md).
+ */
+export const feeRateArb: fc.Arbitrary<bigint> = fc.oneof(
+  { arbitrary: fc.bigInt({ min: 1000n, max: MAX_FEE_RATE }), weight: 2 },
+  { arbitrary: fc.bigInt({ min: MAX_FEE_RATE - 1000n, max: MAX_FEE_RATE }), weight: 2 },
+  { arbitrary: fc.constantFrom(1000n, MAX_FEE_RATE), weight: 1 },
+  { arbitrary: fc.bigInt({ min: MAX_FEE_RATE, max: 20n * MAX_FEE_RATE }), weight: 2 },
+);
 
 const ckb = (min: number, max: number): fc.Arbitrary<bigint> =>
   fc.bigInt({ min: ccc.fixedPointFrom(min), max: ccc.fixedPointFrom(max) });
