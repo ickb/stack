@@ -8,7 +8,7 @@ import {
 import type { LockUpPolicy } from "../../../src/dao.ts";
 import { readyDeposits, type DepositCell } from "../../../src/logic.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
-import { CKB_RESERVE } from "../shared/reserve.ts";
+import { spendableCkb } from "../shared/reserve.ts";
 
 // The inventory band the pre-rewrite bot ran for a year: refill under 2,000 iCKB,
 // withdraw above 120,000 keeping 20,000, so a refill lands far below the withdrawal
@@ -68,11 +68,6 @@ export interface RebalancePlan {
     stress: boolean;
   };
   ring: RingSummary;
-}
-
-/** CKB a match or a deposit may spend: what is available above the reserve. */
-export function spendableCkb(ckb: bigint): bigint {
-  return ccc.numMax(0n, ckb - CKB_RESERVE);
 }
 
 /**

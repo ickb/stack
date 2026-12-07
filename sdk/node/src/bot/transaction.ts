@@ -10,8 +10,9 @@ import { deposit, receiptPhase2Capacity } from "../../../src/logic.ts";
 import { addMatch } from "../../../src/order/order.ts";
 
 import { transactionShape } from "../shared/format.ts";
+import { spendableCkb } from "../shared/reserve.ts";
 import { matchTurn, seedOf, type TurnMatch } from "./match.ts";
-import { planRebalance, spendableCkb, type RebalancePlan } from "./policy.ts";
+import { planRebalance, type RebalancePlan } from "./policy.ts";
 import type {
   BotActions,
   BotDecision,

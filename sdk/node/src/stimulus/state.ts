@@ -1,9 +1,9 @@
-import { ccc } from "@ckb-ccc/core";
+import type { ccc } from "@ckb-ccc/core";
 import type { State } from "../../../src/conversion/types.ts";
 import { internalsOf } from "../../../src/internal.ts";
 import { isCollectable } from "../../../src/order/fill.ts";
 import { readState } from "../../../src/state.ts";
-import { CKB_RESERVE } from "../shared/reserve.ts";
+import { spendableCkb } from "../shared/reserve.ts";
 import type { Budgets } from "./draw.ts";
 
 /** Runtime dependencies of one stimulus turn. */
@@ -27,8 +27,6 @@ export async function readStimulusState(runtime: Runtime): Promise<StimulusState
   const internals = internalsOf(state);
   const userOrders = [...internals.availableOrders, ...internals.pendingOrders];
   const live = userOrders.filter((group) => group.order.isMatchable());
-  // One transaction's draw: what it can convert from the cells it is offered.
-  const ckbBudget = state.ckbConvertible - CKB_RESERVE;
   return {
     ...state,
     orders: {
@@ -37,7 +35,8 @@ export async function readStimulusState(runtime: Runtime): Promise<StimulusState
       refused: live.filter((group) => isCollectable(group, internals)).length,
     },
     budgets: {
-      ckb: ccc.numMax(ckbBudget, 0n),
+      // One transaction's draw: what it can convert from the cells it is offered.
+      ckb: spendableCkb(state.ckbConvertible),
       ickb: state.ickbConvertible,
       ratio: state.exchangeRatio,
     },

@@ -6,8 +6,8 @@ import { readyDeposits } from "../../../src/logic.ts";
 import { readRawState } from "../../../src/state.ts";
 import { ckbFromUdt } from "../../../src/udt.ts";
 import { followCommit } from "../shared/chain.ts";
+import { spendableCkb } from "../shared/reserve.ts";
 import type { BotEventEmitter } from "./events.ts";
-import { spendableCkb } from "./policy.ts";
 import { buildTransaction } from "./transaction.ts";
 import type { BotStateSummary, BuildTransactionResult, Runtime } from "./types.ts";
 
