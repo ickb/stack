@@ -50,9 +50,10 @@ try {
     commitTransaction: (built) => commitTransaction(signer, built),
   };
   // Rejected: looping on after a failure, which keeps whatever state it left and delays
-  // updates; a timer per turn, since every CCC request already times out; a random
-  // interval, which lengthens the worst wait while a competing matcher watches every block;
-  // an interval setting, which buys little over a five-minute average wait.
+  // updates; a timer per turn, since every request already times out after RPC_TIMEOUT_MS
+  // per endpoint; a random interval, which lengthens the worst wait while a competing matcher
+  // watches every block; an interval setting, which buys little over a five-minute average
+  // wait.
   for (;;) {
     const started = Date.now();
     await runBotTurn({ events, runtime });

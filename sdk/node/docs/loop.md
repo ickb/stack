@@ -28,6 +28,6 @@ The unit also sets `RuntimeMaxSec=7h`, a backstop for a turn that never ends, su
 
 The bot selects deposits whose claim is 20 to 60 minutes out, then sends while 15 minutes remain. A fresh tip read after signing refuses a request that's too late, since committing after the claim locks the deposit for another cycle.
 
-The bot follows each commit for up to two minutes after the send, so its journal joins a send to its commit. A transaction still pending then ends the turn as `unresolved`. The next turn rebuilds from committed state in any case, which can repair a dropped request or replace a pending one that pays enough more.
+The bot follows each commit for two minutes after the send, so its journal joins a send to its commit. A transaction still pending at the first step past that ends the turn as `unresolved`. The budget is checked per step, not by a timer: a read in flight waits at most [`RPC_TIMEOUT_MS`](../src/shared/chain.ts) per endpoint, and a failed one ends the turn. The next turn rebuilds from committed state in any case, which can repair a dropped request or replace a pending one that pays enough more.
 
 A failure exits, then the next turn starts 10 to 12 minutes after the send. So a request selected with its claim less than about half an hour out can't be requested again after a failure. That deposit waits a cycle: the accepted cost of the restart cadence.

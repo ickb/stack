@@ -11,10 +11,18 @@ import { CACHE_SIZES } from "../../../src/utils/utils.ts";
 export const COMMIT_BUDGET_MS = 120_000;
 
 /**
+ * How long one RPC request waits on an endpoint before trying the next. It bounds a read in
+ * flight, which the commit budget doesn't: a read waits at most this per configured endpoint.
+ * CCC 1.24's default, set here so that a CCC update can't silently change it.
+ */
+export const RPC_TIMEOUT_MS = 30_000;
+
+/**
  * Follows a commit's steps to its end, or to a clean pending step {@link COMMIT_BUDGET_MS}
- * past `sent`, reporting each to the caller. A step that sent nothing, a rejection or a
- * failed read throws, after `failed`: the caller recovers by exiting, and the next process
- * rebuilds from committed state.
+ * past `sent`, reporting each to the caller. The budget is checked at each step, so the
+ * follow ends at the first step past it, a read in flight bounded by {@link RPC_TIMEOUT_MS}.
+ * A step that sent nothing, a rejection or a failed read throws, after `failed`: the caller
+ * recovers by exiting, and the next process rebuilds from committed state.
  */
 export async function followCommit(
   steps: AsyncIterable<CommitStep>,
@@ -85,5 +93,6 @@ export function createPublicClient(
   return (chain === "mainnet" ? ccc.ClientPublicMainnet : ccc.ClientPublicTestnet).open({
     cache: new ccc.ClientCacheMemory(...CACHE_SIZES),
     urls: rpcUrls,
+    timeout: RPC_TIMEOUT_MS,
   });
 }
