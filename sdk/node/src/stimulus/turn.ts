@@ -12,12 +12,7 @@ import { logExecution } from "../shared/logging.ts";
 import { CKB_RESERVE } from "../shared/reserve.ts";
 import type { ActorIdentity } from "../shared/runtime_config.ts";
 import { type Draw, drawTurn, type Override } from "./draw.ts";
-import {
-  MAX_LIVE_ORDERS,
-  readStimulusState,
-  type Runtime,
-  type StimulusState,
-} from "./state.ts";
+import { MAX_LIVE_ORDERS, readStimulusState, type StimulusState } from "./state.ts";
 
 /** Every way a turn ends; `committed` is the only one that proves stimulus reached the chain. */
 type Outcome = "committed" | "unresolved" | "rejected" | "skipped" | "failed";
@@ -66,12 +61,13 @@ type Built =
 
 /** Runs one turn, writes its log line, and leaves the exit code set. */
 export async function runStimulusTurn({
-  runtime,
+  signer,
   identity,
   override,
   random,
 }: {
-  runtime: Runtime;
+  /** Signer over the key file's keys; signing is its only secret-bearing purpose. */
+  signer: ccc.Signer;
   identity: NonNullable<StimulusLog["identity"]>;
   override: Override;
   random: () => number;
@@ -79,7 +75,7 @@ export async function runStimulusTurn({
   const startTime = new Date();
   const log: StimulusLog = { identity };
   try {
-    await stimulate(runtime, override, random, log);
+    await stimulate(signer, override, random, log);
   } catch (error) {
     log.outcome ??= "failed";
     log.error = error;
@@ -89,12 +85,12 @@ export async function runStimulusTurn({
 }
 
 async function stimulate(
-  runtime: Runtime,
+  signer: ccc.Signer,
   override: Override,
   random: () => number,
   log: StimulusLog,
 ): Promise<void> {
-  const state = await readStimulusState(runtime);
+  const state = await readStimulusState(signer);
   Object.assign(log, { balance: balanceLog(state), orders: state.orders });
   const draw = drawTurn(state.budgets, override, random);
   Object.assign(log, { draw });
@@ -104,25 +100,29 @@ async function stimulate(
   } else if (draw.kind === "order" && state.orders.live >= MAX_LIVE_ORDERS) {
     built = { skip: { reason: "live-order-cap", live: state.orders.live } };
   } else {
-    built = await build(runtime, state, draw);
+    built = await build(signer, state, draw);
   }
   // Whatever stopped the drawn action, collecting what the account has keeps it liquid;
   // the SDK's zero-amount conversion is exactly that transaction.
   if ("skip" in built) {
     Object.assign(log, { skip: built.skip });
-    const collection = await buildConversion(runtime, state, "ckb-to-ickb", 0n);
+    const collection = await buildConversion(signer, state, "ckb-to-ickb", 0n);
     if ("skip" in collection) {
       Object.assign(log, { collectSkip: collection.skip, outcome: "skipped" });
       return;
     }
     built = collection;
   }
-  await send(runtime, state, built, log);
+  await send(signer, state, built, log);
 }
 
-async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promise<Built> {
+async function build(
+  signer: ccc.Signer,
+  state: StimulusState,
+  draw: Draw,
+): Promise<Built> {
   if (draw.kind === "conversion") {
-    return buildConversion(runtime, state, draw.direction, draw.amount);
+    return buildConversion(signer, state, draw.direction, draw.amount);
   }
   const isCkb2Udt = draw.direction === "ckb-to-ickb";
   const amounts = isCkb2Udt
@@ -141,7 +141,7 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
   const orderOutput = base.outputs.length;
   const tx = mint(base, internals.changeLock, info, amounts);
   const done = await completeTransaction(tx, {
-    signer: runtime.signer,
+    signer,
     state: internals,
   });
   // A draw the account cannot fund or fit in one transaction is a skip, as it is for the bot.
@@ -160,24 +160,19 @@ async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promis
 }
 
 async function buildConversion(
-  runtime: Runtime,
+  signer: ccc.Signer,
   state: StimulusState,
   direction: Draw["direction"],
   amount: bigint,
 ): Promise<Built> {
-  const result = await buildConversionTransaction(
-    runtime.signer,
-    state,
-    direction,
-    amount,
-  );
+  const result = await buildConversionTransaction(signer, state, direction, amount);
   return result.ok
     ? { ...result, action: { conversionKind: result.conversionKind } }
     : { skip: { reason: "conversion-not-buildable", conversion: result.reason } };
 }
 
 async function send(
-  runtime: Runtime,
+  signer: ccc.Signer,
   state: StimulusState,
   built: Extract<Built, { tx: ccc.Transaction }>,
   log: StimulusLog,
@@ -192,7 +187,7 @@ async function send(
     },
   });
   // A pending step past the budget leaves the outcome `sent` set: unresolved.
-  await followCommit(commitTransaction(runtime.signer, built), {
+  await followCommit(commitTransaction(signer, built), {
     sent: ({ txHash }) => {
       Object.assign(log, { txHash, outcome: "unresolved" });
     },

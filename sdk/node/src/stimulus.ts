@@ -17,7 +17,7 @@ try {
   await verifyChainPreflight(client, chain);
   const { signer, address, primaryLock } = await keyAccount(client, privateKeys);
   await runStimulusTurn({
-    runtime: { signer },
+    signer,
     identity: {
       chain: "testnet",
       address,

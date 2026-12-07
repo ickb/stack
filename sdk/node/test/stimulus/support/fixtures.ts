@@ -22,7 +22,6 @@ import { Ratio } from "../../../../src/order/ratio.ts";
 import { readState } from "../../../../src/state.ts";
 import { ckbFromUdt, ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
 import type { ExchangeRatio } from "../../../../src/utils/utils.ts";
-import type { Runtime } from "../../../src/stimulus/state.ts";
 
 export const CKB = ccc.fixedPointFrom(1);
 export const PRIMARY_LOCK = script("11");
@@ -84,10 +83,10 @@ export function plainCell(capacity: bigint, txHashByte: string): ccc.Cell {
 }
 
 /**
- * Builds a runtime that serves the state the projection makes of `system`, `account` and
- * `orders` as the signer's read: the calling test file mocks `readState` (src/state.ts).
+ * Builds a signer whose read serves the state the projection makes of `system`, `account`
+ * and `orders`: the calling test file mocks `readState` (src/state.ts).
  */
-export function runtime({
+export function stubSigner({
   system = systemState(),
   account = accountState(),
   orders = [],
@@ -95,12 +94,12 @@ export function runtime({
   system?: SystemState;
   account?: AccountState;
   orders?: OrderGroup[];
-} = {}): Runtime {
+} = {}): ccc.Signer {
   const signer = new ccc.SignerCkbPrivateKey(new StubClient(), `0x${"11".repeat(32)}`);
   vi.mocked(readState).mockResolvedValue(
     projectState(system, account, orders, PRIMARY_LOCK),
   );
-  return { signer };
+  return signer;
 }
 
 const TWO_CKB_PER_UDT: ExchangeRatio = { ckbScale: 1n, udtScale: 2n };

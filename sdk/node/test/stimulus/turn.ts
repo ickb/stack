@@ -18,7 +18,7 @@ import { readState } from "../../../src/state.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { CKB_RESERVE } from "../../src/shared/reserve.ts";
 import type { Override } from "../../src/stimulus/draw.ts";
-import { MAX_LIVE_ORDERS, type Runtime } from "../../src/stimulus/state.ts";
+import { MAX_LIVE_ORDERS } from "../../src/stimulus/state.ts";
 import { runStimulusTurn, type StimulusLog } from "../../src/stimulus/turn.ts";
 import {
   accountState,
@@ -27,7 +27,7 @@ import {
   plainCell,
   PRIMARY_LOCK,
   receipt,
-  runtime,
+  stubSigner,
   systemState,
 } from "./support/fixtures.ts";
 
@@ -35,7 +35,7 @@ vi.mock(import("../../../src/send/commit_transaction.ts"), async (importOriginal
   ...(await importOriginal()),
   commitTransaction: vi.fn(),
 }));
-// The fixture runtime serves its state as the signer's read.
+// The fixture signer's read serves its state.
 vi.mock(import("../../../src/state.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   readState: vi.fn(),
@@ -156,9 +156,9 @@ function completing(change: bigint): void {
 }
 
 /** One turn, its clock run past the step after the send. */
-async function turn(target: Runtime, override: Override = {}): Promise<StimulusLog> {
+async function turn(target: ccc.Signer, override: Override = {}): Promise<StimulusLog> {
   const running = runStimulusTurn({
-    runtime: target,
+    signer: target,
     identity,
     override,
     random: () => 0.5,
@@ -193,14 +193,14 @@ describe("runStimulusTurn", () => {
         { broadcastBefore: DEADLINE },
       );
     });
-    const target = runtime({
+    const target = stubSigner({
       account: accountState({
         capacityCells: [plainCell(FUNDED_CKB, "b1")],
         receipts: [receipt("c1", 100n * CKB, 50n * CKB)],
       }),
       orders: live,
     });
-    const { ckbConvertible } = await readState(target.signer);
+    const { ckbConvertible } = await readState(target);
     const log = await turn(target, orderDraw);
 
     expect(sentTx().outputs.some(({ lock }) => lock.eq(ORDER))).toBe(false);
@@ -227,7 +227,7 @@ describe("runStimulusTurn", () => {
       return { ok: false, reason: "amount-too-small", minimum: 1n };
     });
     const log = await turn(
-      runtime({
+      stubSigner({
         account: fundedAccount,
         orders: Array.from({ length: MAX_LIVE_ORDERS }, () => fresh),
       }),
@@ -239,7 +239,7 @@ describe("runStimulusTurn", () => {
 
   it("skips a max draw on an empty side as it skips an unpinned one", async () => {
     const log = await turn(
-      runtime({
+      stubSigner({
         account: accountState({ capacityCells: [plainCell(6000n * CKB, "b1")] }),
       }),
       { kind: "conversion", direction: "ickb-to-ckb", amount: "max" },
@@ -254,7 +254,7 @@ describe("runStimulusTurn", () => {
 
   it("skips when nothing is spendable and nothing is collectable", async () => {
     const log = await turn(
-      runtime({
+      stubSigner({
         account: accountState({ capacityCells: [plainCell(6000n * CKB, "b1")] }),
       }),
       { direction: "ickb-to-ckb" },
@@ -275,7 +275,7 @@ describe("runStimulusTurn", () => {
   it("mints one order on the collection base and commits", async () => {
     const fulfilled = await order("a1", false);
     completing(5500n * CKB);
-    const target = runtime({ account: fundedAccount, orders: [fulfilled] });
+    const target = stubSigner({ account: fundedAccount, orders: [fulfilled] });
 
     const log = await turn(target, orderDraw);
 
@@ -314,7 +314,7 @@ describe("runStimulusTurn", () => {
 
   it("mints each direction's amount on its own side through the real mint", async () => {
     completing(5500n * CKB);
-    const log = await turn(runtime({ account: fundedAccount }), {
+    const log = await turn(stubSigner({ account: fundedAccount }), {
       ...orderDraw,
       direction: "ickb-to-ckb",
       fee: 0n,
@@ -322,7 +322,7 @@ describe("runStimulusTurn", () => {
     lines = [];
     completeMock.mockReset();
     // The real completer funds the CKB-to-iCKB order from the account's plain CKB.
-    const completed = await turn(runtime({ account: fundedAccount }), orderDraw);
+    const completed = await turn(stubSigner({ account: fundedAccount }), orderDraw);
 
     expect(log).toMatchObject({
       outcome: "committed",
@@ -366,7 +366,7 @@ describe("runStimulusTurn", () => {
     });
     completing(500n * CKB);
     const log = await turn(
-      runtime({
+      stubSigner({
         account: fundedAccount,
         orders: [refused],
       }),
@@ -383,7 +383,7 @@ describe("runStimulusTurn", () => {
 
   it("collects the receipts alone when the drawn conversion is refused", async () => {
     // The fallback fires on receipts, not only on orders.
-    const target = runtime({
+    const target = stubSigner({
       account: accountState({ receipts: [receipt("c2", 300n * CKB, ICKB_DEPOSIT_CAP)] }),
     });
     completeMock.mockResolvedValue(SHORTFALL);
@@ -411,7 +411,7 @@ describe("runStimulusTurn", () => {
   });
 
   it("skips amounts the order format cannot represent", async () => {
-    const log = await turn(runtime({ account: fundedAccount }), {
+    const log = await turn(stubSigner({ account: fundedAccount }), {
       ...orderDraw,
       amount: 0n,
     });
@@ -424,13 +424,13 @@ describe("runStimulusTurn", () => {
 
   it("skips what the completer cannot fund, from either builder", async () => {
     completeMock.mockResolvedValue(SHORTFALL);
-    const orderLog = await turn(runtime({ account: fundedAccount }), orderDraw);
+    const orderLog = await turn(stubSigner({ account: fundedAccount }), orderDraw);
     lines = [];
     buildMock.mockImplementation(async () => {
       await Promise.resolve();
       return SHORTFALL;
     });
-    const conversionLog = await turn(runtime({ account: fundedAccount }), {
+    const conversionLog = await turn(stubSigner({ account: fundedAccount }), {
       ...orderDraw,
       kind: "conversion",
     });
@@ -454,7 +454,7 @@ describe("runStimulusTurn", () => {
       await Promise.resolve();
       return { ok: false, reason: "amount-too-small", minimum: 1n };
     });
-    const log = await turn(runtime({ account: fundedAccount }), {
+    const log = await turn(stubSigner({ account: fundedAccount }), {
       ...orderDraw,
       kind: "conversion",
     });
@@ -466,13 +466,13 @@ describe("runStimulusTurn", () => {
   });
 
   it("fails with exit 1 on any other error", async () => {
-    const invalidFee = await turn(runtime({ account: fundedAccount }), {
+    const invalidFee = await turn(stubSigner({ account: fundedAccount }), {
       ...orderDraw,
       fee: DEFAULT_ORDER_FEE_BASE,
     });
     lines = [];
     completeMock.mockRejectedValue(new TypeError("fetch failed"));
-    const log = await turn(runtime({ account: fundedAccount }), orderDraw);
+    const log = await turn(stubSigner({ account: fundedAccount }), orderDraw);
 
     expect(invalidFee).toMatchObject({
       outcome: "failed",
@@ -495,7 +495,7 @@ describe("runStimulusTurn", () => {
     let settled = false;
     const running = (async (): Promise<void> => {
       await runStimulusTurn({
-        runtime: runtime({ account: fundedAccount }),
+        signer: stubSigner({ account: fundedAccount }),
         identity,
         override: orderDraw,
         random: () => 0.5,
@@ -542,13 +542,13 @@ describe("runStimulusTurn", () => {
       [SENT, { ok: false, reason: "abandoned", txHash: TX_HASH }],
     ] satisfies CommitStep[][]) {
       committing(steps);
-      outcomes.push(await turn(runtime({ account: fundedAccount }), orderDraw));
+      outcomes.push(await turn(stubSigner({ account: fundedAccount }), orderDraw));
       lines = [];
     }
     commitMock.mockImplementation(() => {
       throw new TypeError("signer offline");
     });
-    const offline = await turn(runtime({ account: fundedAccount }), orderDraw);
+    const offline = await turn(stubSigner({ account: fundedAccount }), orderDraw);
     const [rejected, unsigned, unread, abandoned] = outcomes;
 
     expect(rejected).toMatchObject({

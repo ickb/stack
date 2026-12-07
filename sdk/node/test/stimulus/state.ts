@@ -8,11 +8,11 @@ import {
   CKB,
   order,
   plainCell,
-  runtime,
+  stubSigner,
   systemState,
 } from "./support/fixtures.ts";
 
-// The fixture runtime serves its state as the signer's read.
+// The fixture signer's read serves its state.
 vi.mock(import("../../../src/state.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   readState: vi.fn(),
@@ -29,7 +29,7 @@ describe("readStimulusState", () => {
     // A buy at par: the bot's matcher gains nothing on it and the ratio only grows past it.
     const refused = await order("a5", true, system.exchangeRatio, tipNumber);
 
-    const target = runtime({
+    const target = stubSigner({
       system,
       account: accountState({ capacityCells: [plainCell(1500n * CKB, "b1")] }),
       orders: [fulfilled, old, uncommitted, refused],
@@ -37,7 +37,7 @@ describe("readStimulusState", () => {
 
     const state = await readStimulusState(target);
 
-    expect(readState).toHaveBeenCalledWith(target.signer);
+    expect(readState).toHaveBeenCalledWith(target);
 
     expect(state.orders).toEqual({ live: 3, fulfilled: 1, refused: 1 });
     expect(state.ckbNative).toBe(1500n * CKB);
@@ -54,7 +54,7 @@ describe("readStimulusState", () => {
 
   it("clamps the CKB budget at zero", async () => {
     const state = await readStimulusState(
-      runtime({
+      stubSigner({
         account: accountState({ capacityCells: [plainCell(100n * CKB, "b1")] }),
       }),
     );
