@@ -57,26 +57,14 @@ export class OrderCell implements ValueComponents {
     return this.data.udtValue;
   }
 
-  /** {@link OrderCell.mustFrom}, or undefined for a cell that is not a valid order. */
+  /** Parses a cell committed at `blockNumber` as an order, or undefined when it is not a valid one. */
   public static tryFrom(cell: ccc.Cell, blockNumber: ccc.Num): OrderCell | undefined {
-    try {
-      return OrderCell.mustFrom(cell, blockNumber);
-    } catch {
-      // Not an order: undefined, below.
-    }
-    return undefined;
-  }
-
-  /** Parses and validates a cell committed at `blockNumber` as an order, else throws. */
-  public static mustFrom(cell: ccc.Cell, blockNumber: ccc.Num): OrderCell {
     let data: OrderData;
     try {
       data = OrderData.decode(cell.outputData);
       data.validate();
-    } catch (error) {
-      throw new Error(`Invalid order payload at ${cell.outPoint.toHex()}`, {
-        cause: error,
-      });
+    } catch {
+      return undefined;
     }
 
     const udtValue = data.udtValue;
@@ -242,24 +230,12 @@ function compareOrderScore(left: OrderCell, right: OrderCell): number {
   return byProgress === 0 ? compareBigInt(left.absTotal, right.absTotal) : byProgress;
 }
 
-/**
- * Represents a master cell
- */
-export class MasterCell {
-  /** Raw live master cell that anchors an order group. */
-  public readonly cell: ccc.Cell;
-
-  constructor(cell: ccc.Cell) {
-    this.cell = cell;
-  }
-
-  /** Whether this master anchors `order`: its type is the order script and the order names it. */
-  public anchors(order: OrderCell): boolean {
-    return (
-      this.cell.cellOutput.type?.eq(order.cell.cellOutput.lock) === true &&
-      order.getMaster().eq(this.cell.outPoint)
-    );
-  }
+/** Whether `master` anchors `order`: its type is the order script and the order names it. */
+export function anchors(master: ccc.Cell, order: OrderCell): boolean {
+  return (
+    master.cellOutput.type?.eq(order.cell.cellOutput.lock) === true &&
+    order.getMaster().eq(master.outPoint)
+  );
 }
 
 /**
@@ -267,7 +243,7 @@ export class MasterCell {
  */
 export class OrderGroup implements ValueComponents {
   /** Master cell that authorizes and anchors the current order. */
-  public readonly master: MasterCell;
+  public readonly master: ccc.Cell;
   /** Current resolved order cell. */
   public readonly order: OrderCell;
   /** Origin order used to validate descendant progress and identity. */
@@ -276,7 +252,7 @@ export class OrderGroup implements ValueComponents {
   public readonly header: ccc.ClientBlockHeader;
 
   constructor(
-    master: MasterCell,
+    master: ccc.Cell,
     order: OrderCell,
     origin: OrderCell,
     header: ccc.ClientBlockHeader,
@@ -289,7 +265,7 @@ export class OrderGroup implements ValueComponents {
 
   /** The order's and the master's capacity together. */
   public get ckbValue(): ccc.FixedPoint {
-    return this.order.cell.cellOutput.capacity + this.master.cell.cellOutput.capacity;
+    return this.order.cell.cellOutput.capacity + this.master.cellOutput.capacity;
   }
 
   public get udtValue(): ccc.FixedPoint {
@@ -298,7 +274,7 @@ export class OrderGroup implements ValueComponents {
 
   /** The group, or undefined when it is not {@link OrderGroup.isValid}. */
   public static tryFrom(
-    master: MasterCell,
+    master: ccc.Cell,
     order: OrderCell,
     origin: OrderCell,
     header: ccc.ClientBlockHeader,
@@ -315,12 +291,12 @@ export class OrderGroup implements ValueComponents {
    * shares the origin's lock and master, so the master anchors the order as well.
    */
   public isValid(): boolean {
-    return this.master.anchors(this.origin) && this.origin.isValid(this.order);
+    return anchors(this.master, this.origin) && this.origin.isValid(this.order);
   }
 
   /** Whether the master's lock is one of `locks`. */
   public isOwner(...locks: ccc.Script[]): boolean {
-    const lock = this.master.cell.cellOutput.lock;
+    const lock = this.master.cellOutput.lock;
     return locks.some((l) => lock.eq(l));
   }
 }

@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { byte32FromByte } from "@ickb/testkit";
+import { byte32FromByte, defined } from "@ickb/testkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import {
@@ -136,13 +136,15 @@ function sentOrder(call = 0): OrderCell {
   if (output === undefined) {
     throw new Error("Expected a sent order output");
   }
-  return OrderCell.mustFrom(
-    ccc.Cell.from({
-      cellOutput: output.cellOutput,
-      outputData: output.outputData,
-      outPoint: { txHash: TX_HASH, index: 0n },
-    }),
-    0n,
+  return defined(
+    OrderCell.tryFrom(
+      ccc.Cell.from({
+        cellOutput: output.cellOutput,
+        outputData: output.outputData,
+        outPoint: { txHash: TX_HASH, index: 0n },
+      }),
+      0n,
+    ),
   );
 }
 
@@ -302,7 +304,7 @@ describe("runStimulusTurn", () => {
     // The base carries the fulfilled order's two melt inputs before the mint.
     expect(sent.inputs.slice(0, 2).map(({ previousOutput }) => previousOutput)).toEqual([
       fulfilled.order.cell.outPoint,
-      fulfilled.master.cell.outPoint,
+      fulfilled.master.outPoint,
     ]);
     // The minted order offers the drawn CKB for iCKB, its master at the primary lock.
     const minted = sentOrder();

@@ -6,6 +6,7 @@ import {
   capacityCell,
   committedTransactionResponse,
   composedClient,
+  defined,
   GENESIS_HEADERS,
   genesisHeader,
   headerLike,
@@ -23,6 +24,15 @@ describe("byte32FromByte", () => {
 
   it("rejects non-byte hex input", () => {
     expect(() => byte32FromByte("abc")).toThrow("Expected exactly one byte");
+  });
+});
+
+describe("defined", () => {
+  it("passes a value through and refuses a missing one", () => {
+    expect(defined(0)).toBe(0);
+    expect(() => {
+      defined(undefined);
+    }).toThrow("Expected a defined value");
   });
 });
 

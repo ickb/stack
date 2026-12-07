@@ -37,7 +37,7 @@ describe("buildBaseTransaction", () => {
     expect(tx.inputs.map(({ previousOutput }) => previousOutput.toHex())).toEqual([
       requestedDeposit.cell.outPoint.toHex(),
       placeholderOrder.order.cell.outPoint.toHex(),
-      placeholderOrder.master.cell.outPoint.toHex(),
+      placeholderOrder.master.outPoint.toHex(),
       placeholderReceipt.cell.outPoint.toHex(),
       placeholderWithdrawal.owned.cell.outPoint.toHex(),
       placeholderWithdrawal.owner.cell.outPoint.toHex(),

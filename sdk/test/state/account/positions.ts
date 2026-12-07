@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { script } from "@ickb/testkit";
+import { defined, script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
 import {
   MAX_COLLECTED_ORDERS,
@@ -69,7 +69,7 @@ function halfFilledBuy(
   });
   return new OrderGroup(
     group.master,
-    OrderCell.mustFrom(filled, 1n),
+    defined(OrderCell.tryFrom(filled, 1n)),
     group.origin,
     created,
   );
@@ -83,7 +83,7 @@ function receiptAt(byte: string, created: ccc.ClientBlockHeader): ReceiptCell {
 function committed(group: OrderGroup): OrderGroup {
   return new OrderGroup(
     group.master,
-    OrderCell.mustFrom(group.order.cell, 1n),
+    defined(OrderCell.tryFrom(group.order.cell, 1n)),
     group.origin,
     group.header,
   );

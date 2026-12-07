@@ -45,7 +45,7 @@ describe("buildBaseTransaction", () => {
       ccc.OutPoint.from({ txHash: hash("80"), index: 0n }).toHex(),
       requestedDeposit.cell.outPoint.toHex(),
       placeholderOrder.order.cell.outPoint.toHex(),
-      placeholderOrder.master.cell.outPoint.toHex(),
+      placeholderOrder.master.outPoint.toHex(),
     ]);
     // The request pairs with the deposit at its own index, after the caller's output.
     expect(tx.outputs.map(({ lock }) => lock)).toEqual([botLock, OWNED_OWNER, botLock]);

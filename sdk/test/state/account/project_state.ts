@@ -201,9 +201,9 @@ describe("projectState", () => {
     // Working capital covers it on an empty book: ten minutes from its request.
     expect(internalsOf(projected).availableOrders).toEqual([refused]);
     expect(projected.positions).toMatchObject([
-      { txHash: refused.master.cell.outPoint.txHash, collectable: "all" },
+      { txHash: refused.master.outPoint.txHash, collectable: "all" },
       {
-        txHash: matchable.master.cell.outPoint.txHash,
+        txHash: matchable.master.outPoint.txHash,
         collectable: "none",
         readyAt: new Date(Number(matchable.header.timestamp + 600_000n)),
         isLate: false,

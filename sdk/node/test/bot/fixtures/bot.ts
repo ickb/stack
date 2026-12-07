@@ -14,7 +14,7 @@ import {
   type DepositCell,
   type ReceiptCell,
 } from "../../../../src/logic.ts";
-import { MasterCell, OrderCell, OrderGroup } from "../../../../src/order/cells.ts";
+import { OrderCell, OrderGroup } from "../../../../src/order/cells.ts";
 import { Info } from "../../../../src/order/info.ts";
 import type { Match } from "../../../../src/order/matcher.ts";
 import { findOrders } from "../../../../src/order/order.ts";
@@ -32,6 +32,7 @@ import { ckbFromUdt, ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
 import {
   byte32FromByte,
   committedTransactionResponse,
+  defined,
   FRESH_BLOCK,
   headerLike,
   script,
@@ -155,29 +156,29 @@ export function marketOrder({
     cellOutput: { lock: ORDER, type: ICKB_UDT },
     outputData,
   });
-  const order = OrderCell.mustFrom(
-    ccc.Cell.from({
-      outPoint: minimal.outPoint,
-      cellOutput: {
-        capacity: minimal.cellOutput.capacity + ckb,
-        lock: ORDER,
-        type: ICKB_UDT,
-      },
-      outputData,
-    }),
-    FRESH_BLOCK,
+  const order = defined(
+    OrderCell.tryFrom(
+      ccc.Cell.from({
+        outPoint: minimal.outPoint,
+        cellOutput: {
+          capacity: minimal.cellOutput.capacity + ckb,
+          lock: ORDER,
+          type: ICKB_UDT,
+        },
+        outputData,
+      }),
+      FRESH_BLOCK,
+    ),
   );
-  const master = new MasterCell(
-    ccc.Cell.from({
-      outPoint: masterOutPoint,
-      cellOutput: {
-        capacity: ccc.fixedPointFrom(74),
-        lock: script("54"),
-        type: ORDER,
-      },
-      outputData: "0x",
-    }),
-  );
+  const master = ccc.Cell.from({
+    outPoint: masterOutPoint,
+    cellOutput: {
+      capacity: ccc.fixedPointFrom(74),
+      lock: script("54"),
+      type: ORDER,
+    },
+    outputData: "0x",
+  });
   return new OrderGroup(master, order, order, BOT_TIP);
 }
 

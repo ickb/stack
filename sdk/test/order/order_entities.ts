@@ -2,12 +2,13 @@ import { ccc } from "@ckb-ccc/core";
 import {
   byte32FromByte,
   capacityCell,
+  defined,
   FRESH_BLOCK,
   headerLike,
   script,
 } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { MasterCell, OrderCell, OrderGroup } from "../../src/order/cells.ts";
+import { anchors, OrderCell, OrderGroup } from "../../src/order/cells.ts";
 import { Info } from "../../src/order/info.ts";
 import { OrderData } from "../../src/order/order_data.ts";
 import { Ratio } from "../../src/order/ratio.ts";
@@ -18,7 +19,6 @@ import { makeOrderCell } from "./matching/support/order_order_helpers.ts";
 const ORDER_SCRIPT = script("11");
 const UDT_SCRIPT = script("22");
 const OWNER_LOCK = script("33");
-const ORDER_OUT_POINT_HEX = `${byte32FromByte("55")}00000000`;
 const MINT_ORDER_DATA_HEX =
   "0x09000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fbffffff020000000000000003000000000000000000000000000000000000000000000000";
 const MATCH_ORDER_DATA_HEX =
@@ -330,7 +330,7 @@ describe("order cells", () => {
       udtValue: 0n,
       info: Info.create(false, { ckbScale: 1n, udtScale: 1n }),
     });
-    const master = new MasterCell(masterCell());
+    const master = masterCell();
     const group = resolvedOrderGroup(order);
 
     expect(order.ckbValue).toBe(order.cell.cellOutput.capacity);
@@ -341,12 +341,12 @@ describe("order cells", () => {
       expect(fulfilled.isMatchable()).toBe(false);
     }
     expect(group.ckbValue).toBe(
-      order.cell.cellOutput.capacity + master.cell.cellOutput.capacity,
+      order.cell.cellOutput.capacity + master.cellOutput.capacity,
     );
     expect(group.udtValue).toBe(order.data.udtValue);
-    expect(group.isOwner(group.master.cell.cellOutput.lock)).toBe(true);
+    expect(group.isOwner(group.master.cellOutput.lock)).toBe(true);
     expect(group.isOwner(script("99"))).toBe(false);
-    expect(group.isOwner(script("99"), group.master.cell.cellOutput.lock)).toBe(true);
+    expect(group.isOwner(script("99"), group.master.cellOutput.lock)).toBe(true);
   });
 
   it("values each direction at its own ratio, a dual-ratio order as complete", () => {
@@ -373,17 +373,14 @@ describe("order cells", () => {
     ).toEqual([262n, 262n]);
   });
 
-  it("reports malformed order data with its outpoint and codec cause", () => {
+  it("parses malformed order data as no order", () => {
     const cell = orderCell({ ckbValue: 1000n, udtValue: 10n }).cell;
     cell.outputData = "0x";
 
-    const error = catchError(() => OrderCell.mustFrom(cell, FRESH_BLOCK));
-    expect(error.message).toBe(`Invalid order payload at ${ORDER_OUT_POINT_HEX}`);
-    expect(error.cause).toBeInstanceOf(Error);
     expect(OrderCell.tryFrom(cell, FRESH_BLOCK)).toBeUndefined();
   });
 
-  it("reports order validation failures with their outpoint and cause", () => {
+  it("parses order data that fails validation as no order", () => {
     const cell = orderCell({ ckbValue: 1000n, udtValue: 10n }).cell;
     cell.outputData = ccc.hexFrom(
       OrderData.from({
@@ -400,14 +397,7 @@ describe("order cells", () => {
       }).toBytes(),
     );
 
-    const error = catchError(() => OrderCell.mustFrom(cell, FRESH_BLOCK));
-    expect(error.message).toBe(`Invalid order payload at ${ORDER_OUT_POINT_HEX}`);
-    expect(error.cause).toBeInstanceOf(Error);
-    const { cause } = error;
-    if (!(cause instanceof Error)) {
-      throw new Error("Expected validation error cause");
-    }
-    expect(cause.message).toBe("ckbToUdt is Empty, but udtToCkb is not Populated");
+    expect(OrderCell.tryFrom(cell, FRESH_BLOCK)).toBeUndefined();
   });
 });
 
@@ -529,23 +519,19 @@ describe("order groups", () => {
       outPointIndex: 0n,
     });
 
-    const master = new MasterCell(masterCell());
+    const master = masterCell();
     expect(OrderGroup.tryFrom(master, origin, origin, headerLike())?.order).toBe(origin);
     expect(
       OrderGroup.tryFrom(
-        new MasterCell(masterCell({ type: script("99") })),
+        masterCell({ type: script("99") }),
         origin,
         origin,
         headerLike(),
       ),
     ).toBeUndefined();
-    expect(new MasterCell(masterCell({ type: script("99") })).anchors(origin)).toBe(
-      false,
-    );
-    expect(new MasterCell(masterCell({ index: 2n })).anchors(origin)).toBe(false);
-    expect(new MasterCell(capacityCell(61n, OWNER_LOCK, "66")).anchors(origin)).toBe(
-      false,
-    );
+    expect(anchors(masterCell({ type: script("99") }), origin)).toBe(false);
+    expect(anchors(masterCell({ index: 2n }), origin)).toBe(false);
+    expect(anchors(capacityCell(61n, OWNER_LOCK, "66"), origin)).toBe(false);
   });
 });
 
@@ -581,17 +567,19 @@ function orderCell(options: {
       info,
     }).toBytes(),
   });
-  return OrderCell.mustFrom(cell, FRESH_BLOCK);
+  return defined(OrderCell.tryFrom(cell, FRESH_BLOCK));
 }
 
 function withoutType({ cell }: OrderCell): OrderCell {
-  return OrderCell.mustFrom(
-    ccc.Cell.from({
-      outPoint: cell.outPoint,
-      cellOutput: { capacity: cell.cellOutput.capacity, lock: cell.cellOutput.lock },
-      outputData: cell.outputData,
-    }),
-    FRESH_BLOCK,
+  return defined(
+    OrderCell.tryFrom(
+      ccc.Cell.from({
+        outPoint: cell.outPoint,
+        cellOutput: { capacity: cell.cellOutput.capacity, lock: cell.cellOutput.lock },
+        outputData: cell.outputData,
+      }),
+      FRESH_BLOCK,
+    ),
   );
 }
 
@@ -601,16 +589,4 @@ function masterCell(options?: { index?: bigint; type?: ccc.Script }): ccc.Cell {
     cellOutput: { capacity: 61n, lock: OWNER_LOCK, type: options?.type ?? ORDER_SCRIPT },
     outputData: "0x",
   });
-}
-
-function catchError(callback: () => unknown): Error {
-  try {
-    callback();
-  } catch (error) {
-    if (error instanceof Error) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("Expected callback to throw");
 }

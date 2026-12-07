@@ -56,7 +56,7 @@ export function maturity(
         anchor,
         system,
         takenDeposits,
-        o.master.cell.outPoint,
+        o.master.outPoint,
       );
 }
 
@@ -96,7 +96,7 @@ function ickbToCkbOrderMaturity(
     fillsWhole(group, false, system.exchangeRatio, system.feeRate),
   );
   const sellersAhead = fillableSellers
-    .filter((group) => self === undefined || !group.master.cell.outPoint.eq(self))
+    .filter((group) => self === undefined || !group.master.outPoint.eq(self))
     .filter((group) => info.udtToCkb.compare(group.order.data.info.udtToCkb) <= 0)
     .reduce((udt, group) => udt + group.udtValue, 0n);
   // The CKB an order has already received belongs to its earlier fills; what it still

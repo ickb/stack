@@ -4,7 +4,7 @@ import { addMatch } from "../../../src/order/order.ts";
 import { headerLike, script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOT_LOCK_UP } from "../../../src/dao.ts";
-import { MasterCell, OrderGroup } from "../../../src/order/cells.ts";
+import { OrderGroup } from "../../../src/order/cells.ts";
 import type { CommitStep } from "../../../src/send/commit_transaction.ts";
 import { readRawState } from "../../../src/state.ts";
 import { BotEventEmitter } from "../../src/bot/events.ts";
@@ -529,13 +529,11 @@ async function testOrderGroup(byte: string, ckbValue: bigint): Promise<OrderGrou
   const order = (await testMatch(byte)).group.order;
   order.cell.cellOutput.capacity = ckbValue;
   return new OrderGroup(
-    new MasterCell(
-      ccc.Cell.from({
-        outPoint: { txHash: `0x${"45".repeat(32)}`, index: 0n },
-        cellOutput: { capacity: 0n, lock: script("45") },
-        outputData: "0x",
-      }),
-    ),
+    ccc.Cell.from({
+      outPoint: { txHash: `0x${"45".repeat(32)}`, index: 0n },
+      cellOutput: { capacity: 0n, lock: script("45") },
+      outputData: "0x",
+    }),
     order,
     order,
     headerLike(),

@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
-import { byte32FromByte, FRESH_BLOCK, headerLike } from "@ickb/testkit";
+import { byte32FromByte, defined, FRESH_BLOCK, headerLike } from "@ickb/testkit";
 import { ICKB_UDT, ORDER } from "../../../../src/constants.ts";
-import { MasterCell, OrderCell, OrderGroup } from "../../../../src/order/cells.ts";
+import { OrderCell, OrderGroup } from "../../../../src/order/cells.ts";
 import { Info } from "../../../../src/order/info.ts";
 import { OrderMatcher } from "../../../../src/order/matcher.ts";
 import { OrderData } from "../../../../src/order/order_data.ts";
@@ -59,37 +59,39 @@ export function makeUdtToCkbOrder(options?: {
   orderTxHashByte?: string;
   udtValue?: ccc.FixedPoint;
 }): OrderCell {
-  return OrderCell.mustFrom(
-    ccc.Cell.from({
-      outPoint: {
-        txHash: byte32FromByte(options?.orderTxHashByte ?? "44"),
-        index: 0n,
-      },
-      cellOutput: {
-        capacity: ccc.fixedPointFrom(200),
-        lock: ORDER,
-        type: ICKB_UDT,
-      },
-      outputData: OrderData.from({
-        udtValue: options?.udtValue ?? ccc.fixedPointFrom(100),
-        master: {
-          type: "absolute",
-          value: {
-            txHash: byte32FromByte(options?.txHashByte ?? "33"),
-            index: 1n,
-          },
+  return defined(
+    OrderCell.tryFrom(
+      ccc.Cell.from({
+        outPoint: {
+          txHash: byte32FromByte(options?.orderTxHashByte ?? "44"),
+          index: 0n,
         },
-        info: Info.from({
-          ckbToUdt: Ratio.empty(),
-          udtToCkb: Ratio.from({
-            ckbScale: 5n,
-            udtScale: 2n,
+        cellOutput: {
+          capacity: ccc.fixedPointFrom(200),
+          lock: ORDER,
+          type: ICKB_UDT,
+        },
+        outputData: OrderData.from({
+          udtValue: options?.udtValue ?? ccc.fixedPointFrom(100),
+          master: {
+            type: "absolute",
+            value: {
+              txHash: byte32FromByte(options?.txHashByte ?? "33"),
+              index: 1n,
+            },
+          },
+          info: Info.from({
+            ckbToUdt: Ratio.empty(),
+            udtToCkb: Ratio.from({
+              ckbScale: 5n,
+              udtScale: 2n,
+            }),
+            ckbMinMatchLog: 0,
           }),
-          ckbMinMatchLog: 0,
-        }),
-      }).toBytes(),
-    }),
-    FRESH_BLOCK,
+        }).toBytes(),
+      }),
+      FRESH_BLOCK,
+    ),
   );
 }
 export function resolvedOrderGroups(orders: OrderCell[]): OrderGroup[] {
@@ -112,20 +114,18 @@ export function resolvedOrderGroup(order: OrderCell): OrderGroup {
         },
         outPoint: { txHash: masterOutPoint.txHash, index: originIndex },
       });
-  const master = new MasterCell(
-    ccc.Cell.from({
-      outPoint: masterOutPoint,
-      cellOutput: {
-        capacity: 61n,
-        lock: ccc.Script.from({
-          codeHash: byte32FromByte("aa"),
-          hashType: "type",
-          args: "0x",
-        }),
-        type: order.cell.cellOutput.lock,
-      },
-      outputData: "0x",
-    }),
-  );
+  const master = ccc.Cell.from({
+    outPoint: masterOutPoint,
+    cellOutput: {
+      capacity: 61n,
+      lock: ccc.Script.from({
+        codeHash: byte32FromByte("aa"),
+        hashType: "type",
+        args: "0x",
+      }),
+      type: order.cell.cellOutput.lock,
+    },
+    outputData: "0x",
+  });
   return new OrderGroup(master, order, origin, headerLike());
 }

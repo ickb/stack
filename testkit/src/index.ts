@@ -55,6 +55,14 @@ export interface StubClientHandlers {
 export type StubTransactionRecord =
   ccc.ClientFindTransactionsGroupedResponse["transactions"][number];
 
+/** Narrows a fixture that must exist, so a missing one fails its test at once. */
+export function defined<T>(value: T | undefined): T {
+  if (value === undefined) {
+    throw new Error("Expected a defined value");
+  }
+  return value;
+}
+
 /**
  * Creates a 32-byte hex string by repeating one byte.
  *

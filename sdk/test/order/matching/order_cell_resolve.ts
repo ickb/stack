@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { byte32FromByte, FRESH_BLOCK, script } from "@ickb/testkit";
+import { byte32FromByte, defined, FRESH_BLOCK, script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
 import { ICKB_UDT, ORDER } from "../../../src/constants.ts";
 import { OrderCell } from "../../../src/order/cells.ts";
@@ -30,13 +30,15 @@ describe("mint", () => {
       throw new Error("Expected order output");
     }
     expect(
-      OrderCell.mustFrom(
-        ccc.Cell.from({
-          outPoint: { txHash: byte32FromByte("ef"), index: 0n },
-          cellOutput: output.cellOutput,
-          outputData: output.outputData,
-        }),
-        FRESH_BLOCK,
+      defined(
+        OrderCell.tryFrom(
+          ccc.Cell.from({
+            outPoint: { txHash: byte32FromByte("ef"), index: 0n },
+            cellOutput: output.cellOutput,
+            outputData: output.outputData,
+          }),
+          FRESH_BLOCK,
+        ),
       ).ckbUnoccupied,
     ).toBe(ccc.fixedPointFrom(123));
     expect(tx.outputs[0]?.capacity).toBeGreaterThan(ccc.fixedPointFrom(123));

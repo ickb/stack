@@ -129,7 +129,7 @@ export function projectState(
         [
           ...account.receipts.map(({ cell }) => cell),
           ...readyWithdrawals.map(({ owner }) => owner.cell),
-          ...availableOrders.flatMap(({ order, master }) => [order.cell, master.cell]),
+          ...availableOrders.flatMap(({ order, master }) => [order.cell, master]),
         ],
         cellSpaceOf,
       ),
@@ -250,7 +250,7 @@ function orderPart(group: OrderGroup, converting: Wait | undefined): Part {
   const { origin, order } = group;
   const isCkb2Udt = origin.data.info.isCkb2Udt();
   return {
-    txHash: group.master.cell.outPoint.txHash,
+    txHash: group.master.outPoint.txHash,
     direction: isCkb2Udt ? "ckb-to-ickb" : "ickb-to-ckb",
     amount: isCkb2Udt ? origin.ckbUnoccupied : origin.udtValue,
     progress: converting === undefined ? 1 : fraction(order.absProgress, order.absTotal),

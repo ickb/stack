@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/core";
 import { ICKB_UDT, ORDER } from "../constants.ts";
 import { findCells, headerByNumber, type ValueComponents } from "../utils/utils.ts";
 import { cacheFirstTransaction } from "../utils/verified_client.ts";
-import { MasterCell, OrderCell, OrderGroup } from "./cells.ts";
+import { OrderCell, OrderGroup } from "./cells.ts";
 import { Info, type InfoLike } from "./info.ts";
 import type { Match } from "./matcher.ts";
 import { OrderData } from "./order_data.ts";
@@ -96,7 +96,7 @@ export function melt(txLike: ccc.TransactionLike, groups: OrderGroup[]): ccc.Tra
   }
   for (const group of groups) {
     tx.addInput(group.order.cell);
-    tx.addInput(group.master.cell);
+    tx.addInput(group.master);
   }
   return tx;
 }
@@ -112,7 +112,7 @@ export async function findOrders(client: ccc.Client): Promise<OrderGroup[]> {
   ]);
   const rawGroups = new Map(
     masters.map(({ master, blockNumber }) => [
-      master.cell.outPoint.toHex(),
+      master.outPoint.toHex(),
       { master, blockNumber, orders: new Array<OrderCell>() },
     ]),
   );
@@ -153,7 +153,7 @@ async function findSimpleOrders(client: ccc.Client): Promise<OrderCell[]> {
  */
 async function findAllMasters(
   client: ccc.Client,
-): Promise<Array<{ master: MasterCell; blockNumber: ccc.Num }>> {
+): Promise<Array<{ master: ccc.Cell; blockNumber: ccc.Num }>> {
   // An exact type search returns master cells only, so nothing re-filters here.
   const cells = await findCells(client, {
     script: ORDER,
@@ -161,21 +161,18 @@ async function findAllMasters(
     scriptSearchMode: "exact",
     withData: true,
   });
-  return cells.map(({ cell, blockNumber }) => ({
-    master: new MasterCell(cell),
-    blockNumber,
-  }));
+  return cells.map(({ cell, blockNumber }) => ({ master: cell, blockNumber }));
 }
 
 /** Resolves one master and its descendant orders into a validated order group. */
 async function resolveOrderGroup(
   client: ccc.Client,
-  master: MasterCell,
+  master: ccc.Cell,
   blockNumber: ccc.Num,
   orders: OrderCell[],
 ): Promise<OrderGroup | undefined> {
   const [origin, header] = await Promise.all([
-    findOrigin(client, master.cell.outPoint, blockNumber),
+    findOrigin(client, master.outPoint, blockNumber),
     headerByNumber(client, blockNumber),
   ]);
   if (origin === undefined) {

@@ -2,6 +2,7 @@ import { ccc } from "@ckb-ccc/core";
 import {
   capacityCell,
   committedTransactionResponse,
+  defined,
   FRESH_BLOCK,
   headerLike,
   script,
@@ -14,7 +15,7 @@ import { projectState } from "../../../../src/conversion/projection.ts";
 import type { AccountState, SystemState } from "../../../../src/conversion/types.ts";
 import { WALLET_LOCK_UP } from "../../../../src/dao.ts";
 import { encodeReceiptData, type ReceiptCell } from "../../../../src/logic.ts";
-import { MasterCell, OrderCell, type OrderGroup } from "../../../../src/order/cells.ts";
+import { OrderCell, type OrderGroup } from "../../../../src/order/cells.ts";
 import { findOrders } from "../../../../src/order/order.ts";
 import { OrderData } from "../../../../src/order/order_data.ts";
 import { Ratio } from "../../../../src/order/ratio.ts";
@@ -117,13 +118,11 @@ export async function order(
 ): Promise<OrderGroup> {
   const txHash: ccc.Hex = `0x${txHashByte.repeat(32)}`;
   const ckbValue = isMatchable ? 100n * CKB : 0n;
-  const master = new MasterCell(
-    ccc.Cell.from({
-      outPoint: { txHash, index: 1n },
-      cellOutput: { lock: ORDER, type: ORDER },
-      outputData: "0x",
-    }),
-  );
+  const master = ccc.Cell.from({
+    outPoint: { txHash, index: 1n },
+    cellOutput: { lock: ORDER, type: ORDER },
+    outputData: "0x",
+  });
   const outputData = OrderData.from({
     udtValue: 0n,
     master: { type: "relative", value: { distance: 1n, padding: new Uint8Array(32) } },
@@ -138,27 +137,29 @@ export async function order(
     cellOutput: { lock: ORDER, type: ICKB_UDT },
     outputData,
   });
-  const orderCell = OrderCell.mustFrom(
-    ccc.Cell.from({
-      outPoint: { txHash, index: 0n },
-      cellOutput: {
-        capacity: minimalCell.cellOutput.capacity + ckbValue,
-        lock: ORDER,
-        type: ICKB_UDT,
-      },
-      outputData,
-    }),
-    FRESH_BLOCK,
+  const orderCell = defined(
+    OrderCell.tryFrom(
+      ccc.Cell.from({
+        outPoint: { txHash, index: 0n },
+        cellOutput: {
+          capacity: minimalCell.cellOutput.capacity + ckbValue,
+          lock: ORDER,
+          type: ICKB_UDT,
+        },
+        outputData,
+      }),
+      FRESH_BLOCK,
+    ),
   );
   const transaction = ccc.Transaction.default();
-  transaction.outputs.push(orderCell.cell.cellOutput, master.cell.cellOutput);
-  transaction.outputsData.push(orderCell.cell.outputData, master.cell.outputData);
+  transaction.outputs.push(orderCell.cell.cellOutput, master.cellOutput);
+  transaction.outputsData.push(orderCell.cell.outputData, master.outputData);
   const client = new StubClient({
     cache: new ccc.ClientCacheMemory(),
     cells: (query): readonly StubCell[] => [
       // The order and its master share the mint's block.
       {
-        cell: query.script_type === "lock" ? orderCell.cell : master.cell,
+        cell: query.script_type === "lock" ? orderCell.cell : master,
         blockNumber: blockNumber ?? FRESH_BLOCK,
       },
     ],

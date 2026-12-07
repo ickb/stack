@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { byte32FromByte, FRESH_BLOCK } from "@ickb/testkit";
+import { byte32FromByte, defined, FRESH_BLOCK } from "@ickb/testkit";
 import { ICKB_UDT, ORDER } from "../../../../src/constants.ts";
 import { OrderCell } from "../../../../src/order/cells.ts";
 import { Info } from "../../../../src/order/info.ts";
@@ -82,16 +82,18 @@ export function makeOrderCell(options: {
     outputData,
   });
 
-  return OrderCell.mustFrom(
-    ccc.Cell.from({
-      outPoint: options.outPoint,
-      cellOutput: {
-        capacity: minimalCell.cellOutput.capacity + options.ckbUnoccupied,
-        lock,
-        type: ICKB_UDT,
-      },
-      outputData,
-    }),
-    FRESH_BLOCK,
+  return defined(
+    OrderCell.tryFrom(
+      ccc.Cell.from({
+        outPoint: options.outPoint,
+        cellOutput: {
+          capacity: minimalCell.cellOutput.capacity + options.ckbUnoccupied,
+          lock,
+          type: ICKB_UDT,
+        },
+        outputData,
+      }),
+      FRESH_BLOCK,
+    ),
   );
 }

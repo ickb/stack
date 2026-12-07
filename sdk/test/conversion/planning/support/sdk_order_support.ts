@@ -1,13 +1,14 @@
 import { ccc } from "@ckb-ccc/core";
 import {
   committedTransactionResponse,
+  defined,
   FRESH_BLOCK,
   script,
   StubClient,
   type StubCell,
 } from "@ickb/testkit";
 import { ICKB_UDT, ORDER } from "../../../../src/constants.ts";
-import { MasterCell, OrderCell, OrderGroup } from "../../../../src/order/cells.ts";
+import { OrderCell, OrderGroup } from "../../../../src/order/cells.ts";
 import { Info } from "../../../../src/order/info.ts";
 import { findOrders } from "../../../../src/order/order.ts";
 import { OrderData } from "../../../../src/order/order_data.ts";
@@ -75,13 +76,11 @@ class ProjectionOrderGroup extends OrderGroup {
       blockNumber: projection.blockNumber ?? FRESH_BLOCK,
     });
     super(
-      new MasterCell(
-        ccc.Cell.from({
-          outPoint: { txHash: hash("77"), index: 1n },
-          cellOutput: { capacity: 0n, lock: script("11"), type: ORDER },
-          outputData: "0x",
-        }),
-      ),
+      ccc.Cell.from({
+        outPoint: { txHash: hash("77"), index: 1n },
+        cellOutput: { capacity: 0n, lock: script("11"), type: ORDER },
+        outputData: "0x",
+      }),
       order,
       order,
       projection.header ?? baseTip,
@@ -143,7 +142,7 @@ export function makeOrderGroup(options: {
     },
     outputData: "0x",
   });
-  const order = OrderCell.mustFrom(orderCell, FRESH_BLOCK);
+  const order = defined(OrderCell.tryFrom(orderCell, FRESH_BLOCK));
   const originCell = ccc.Cell.from({
     outPoint: { txHash: masterOutPoint.txHash, index: 0n },
     cellOutput: orderCell.cellOutput,
@@ -156,15 +155,10 @@ export function makeOrderGroup(options: {
       info: order.data.info,
     }).toBytes(),
   });
-  const origin = OrderCell.mustFrom(originCell, FRESH_BLOCK);
+  const origin = defined(OrderCell.tryFrom(originCell, FRESH_BLOCK));
 
   return {
-    group: new OrderGroup(
-      new MasterCell(masterCell),
-      order,
-      origin,
-      options.header ?? baseTip,
-    ),
+    group: new OrderGroup(masterCell, order, origin, options.header ?? baseTip),
     orderCell,
     masterCell,
     originCell,

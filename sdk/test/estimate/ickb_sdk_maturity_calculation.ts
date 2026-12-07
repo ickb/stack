@@ -148,7 +148,7 @@ describe("maturity of a seller", () => {
     const own = sittingSeller(1n, HALF_PRICE, CAP);
     const other = sittingSeller(1n, HALF_PRICE, CAP / 2n);
     // Fixture groups share one master; the other seller needs its own.
-    other.master.cell.outPoint = ccc.OutPoint.from({
+    other.master.outPoint = ccc.OutPoint.from({
       txHash: `0x${"78".repeat(32)}`,
       index: 0n,
     });

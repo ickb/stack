@@ -1,5 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import {
+  defined,
   genesisHeader,
   headerLike,
   script,
@@ -115,13 +116,15 @@ export function mintedOrders(
   return [...tx.outputCells]
     .filter((cell) => cell.cellOutput.lock.eq(ORDER))
     .map((cell) => {
-      const order = OrderCell.mustFrom(
-        ccc.Cell.from({
-          cellOutput: cell.cellOutput,
-          outputData: cell.outputData,
-          outPoint: { txHash: hash("ef"), index: 0n },
-        }),
-        0n,
+      const order = defined(
+        OrderCell.tryFrom(
+          ccc.Cell.from({
+            cellOutput: cell.cellOutput,
+            outputData: cell.outputData,
+            outPoint: { txHash: hash("ef"), index: 0n },
+          }),
+          0n,
+        ),
       );
       return {
         ckbValue: order.ckbUnoccupied,
