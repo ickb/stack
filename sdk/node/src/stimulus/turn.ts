@@ -33,8 +33,6 @@ type Action =
  * adds the `type` and `timestamp` envelope shared with the bot's events.
  */
 export interface StimulusLog {
-  type?: "stimulus.turn";
-  timestamp?: string;
   // The chain rides in the identity: the generator's line has no envelope that names it.
   identity?: ActorIdentity & { chain: "testnet" };
   balance?: {

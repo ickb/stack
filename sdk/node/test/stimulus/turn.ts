@@ -155,8 +155,11 @@ function completing(change: bigint): void {
   });
 }
 
+/** The turn's line: its log, inside the logger's envelope. */
+type LogLine = StimulusLog & { type?: string; timestamp?: string };
+
 /** One turn, its clock run past the step after the send. */
-async function turn(target: ccc.Signer, override: Override = {}): Promise<StimulusLog> {
+async function turn(target: ccc.Signer, override: Override = {}): Promise<LogLine> {
   const running = runStimulusTurn({
     signer: target,
     identity,
