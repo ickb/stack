@@ -14,7 +14,7 @@ Header 0 is the real testnet genesis, since the stub is a testnet client and com
 
 Stateful tests own their response maps. The kit doesn't simulate a chain, filter a second order book or keep another transaction lifecycle.
 
-`composedClient` wraps a client by composition, as the CCC connector does: an instance of `ccc.Client` but not of `ccc.ClientJsonRpc`. That's the client the interface really gets, not a convenience for tests. A test that needs real completion uses the real builders with stubbed chain responses, never builders that return their input unchanged ([why](../scripts/docs/coverage.md#where-the-line-sits)).
+`composedClient` wraps a client by composition, as the CCC connector does: an instance of `ccc.Client` but not of `ccc.ClientJsonRpc`. A test that needs real completion uses the real builders with stubbed chain responses, never builders that return their input unchanged ([why](../scripts/docs/coverage.md)).
 
 ## Contract oracle
 
