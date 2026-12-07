@@ -14,7 +14,7 @@ From the click to the last step of the commit, the app is busy and the draft sta
 
 - **sent or pending:** the message says it waits for confirmation. A cause on either step, what the first send got instead of a clear acceptance or a read or send that failed, is logged and the message says confirmation is retried.
 - **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction confirmed" with the hash stays as the last attempt's outcome.
-- **declined signature:** the preview is released and the draft returns as it was. Nothing was sent, so nothing shows or resets.
+- **declined signature:** the preview is released and the draft returns as it was. Nothing was sent, so nothing shows or resets. The cause is logged: a connector that failed to sign ends the same way.
 - **expired:** the conversion's deadline passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
 - **abandoned:** the conversion's deadline passed before the network took the transaction, so it won't be sent again. It may still confirm: check it on the explorer.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.

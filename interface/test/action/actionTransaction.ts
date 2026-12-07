@@ -194,16 +194,13 @@ describe("transact commit steps", () => {
   });
 
   it("releases the preview on a declined signature, showing no failure", async () => {
-    committing({
-      ok: false,
-      reason: "not-signed",
-      txHash,
-      cause: new Error("User rejected"),
-    });
+    const cause = new Error("User rejected");
+    committing({ ok: false, reason: "not-signed", txHash, cause });
     const calls = transactionCalls();
 
     await transact(calls);
 
+    expect(log).toHaveBeenCalledExactlyOnceWith(cause);
     // The draft returns as it was: a message set now would never render once released.
     expect(values(calls, "message")).toHaveLength(2);
     expect(values(calls, "failure").at(-1)).toBe("");

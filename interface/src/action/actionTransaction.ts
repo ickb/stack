@@ -92,7 +92,9 @@ export async function transact({
         // `sent`, the first of these, comes once the wallet has signed.
         update({ phase: "confirming", message: waitingMessage(step) });
       } else if (step.reason === "not-signed") {
-        // Declining is the user's choice, not a failure: the draft returns as it was.
+        // Declining is the user's choice, not a failure: the draft returns as it was. A
+        // connector that failed to sign ends here too, so its cause is logged.
+        console.error(step.cause);
         update({ frozenPreview: undefined });
       } else {
         // The preview is released and the next one rebuilds from a fresh state read.
