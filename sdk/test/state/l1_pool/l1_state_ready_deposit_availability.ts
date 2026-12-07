@@ -42,7 +42,7 @@ describe("readRawState", () => {
 
     const state = await readRawState(client, [], WALLET_LOCK_UP);
 
-    expect(vi.mocked(findDeposits).mock.calls[0]?.[1]).toBe(tip);
+    await expect(vi.mocked(findDeposits).mock.calls[0]?.[1]).resolves.toBe(tip);
     expect(state.system.poolDeposits).toEqual([readyDeposit]);
   });
 });

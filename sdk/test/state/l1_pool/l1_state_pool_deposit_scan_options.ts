@@ -27,7 +27,8 @@ describe("readRawState", () => {
     const { system } = await readRawState(client, [], BOT_LOCK_UP);
 
     // The scan reads through the SDK's own verified wrapper of the client.
-    expect(findDeposits).toHaveBeenCalledWith(expect.anything(), tip);
+    // It starts before the tip is read, so it gets the tip as a promise.
+    await expect(vi.mocked(findDeposits).mock.calls[0]?.[1]).resolves.toBe(tip);
     expect(system.lockUp).toBe(BOT_LOCK_UP);
   });
 });

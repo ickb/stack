@@ -221,12 +221,13 @@ export function withdraw(
  * The owner markers among `cells` paired with their owned withdrawal requests, which live
  * in the marker's own transaction at the encoded distance, so the marker's block is the
  * request's. Markers whose target is not an owned withdrawal request are skipped. Each
- * header is read once per batch.
+ * header is read once per batch. The tip is awaited only to judge each request ready, so a
+ * caller can start the reads before the tip is read.
  */
 export async function withdrawalGroupsFrom(
   client: ccc.Client,
   cells: readonly ScannedCell[],
-  tip: ccc.ClientBlockHeader,
+  tip: ccc.ClientBlockHeader | PromiseLike<ccc.ClientBlockHeader>,
 ): Promise<WithdrawalGroup[]> {
   const owners = cells
     .filter(({ cell }) => isOwner(cell))
@@ -244,6 +245,7 @@ export async function withdrawalGroupsFrom(
     client,
     pairs.flatMap((pair) => [pair.depositBlockNumber, pair.blockNumber]),
   );
+  const at = await tip;
   return pairs.map(
     ({ owner, owned, blockNumber, depositBlockNumber }) =>
       new WithdrawalGroup(
@@ -253,7 +255,7 @@ export async function withdrawalGroupsFrom(
           headers.get(depositBlockNumber)!,
           // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- both headers were read above.
           headers.get(blockNumber)!,
-          tip,
+          at,
         ),
         owner,
       ),

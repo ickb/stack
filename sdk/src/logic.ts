@@ -189,11 +189,12 @@ export async function receiptsFrom(
 
 /**
  * Every live iCKB deposit, valued at its deposit header, with its claim epoch at the tip;
- * each deposit block's header is read once.
+ * each deposit block's header is read once. The tip is awaited only to value them, so a
+ * caller can start the scan before the tip is read.
  */
 export async function findDeposits(
   client: ccc.Client,
-  tip: ccc.ClientBlockHeader,
+  tip: ccc.ClientBlockHeader | PromiseLike<ccc.ClientBlockHeader>,
 ): Promise<DepositCell[]> {
   const cells = (
     await findCells(client, {
@@ -212,9 +213,10 @@ export async function findDeposits(
     client,
     cells.map(({ blockNumber }) => blockNumber),
   );
+  const at = await tip;
   return cells.map(({ cell, blockNumber }) =>
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- every deposit's block was read above.
-    ickbDepositCell(cell, headers.get(blockNumber)!, tip),
+    ickbDepositCell(cell, headers.get(blockNumber)!, at),
   );
 }
 

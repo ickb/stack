@@ -61,28 +61,25 @@ export async function readRawState(
   account: AccountState;
 }> {
   const client = verifiedClient(plainClient);
-  const live = await client.getTipHeader();
-  // The live tip can still lose a one-block race, and a transaction naming it as a header
-  // dep is then refused after signing; every recorded fork was one block deep.
-  const tip = await client.getHeaderByNumber(live.number - 1n);
-  if (tip?.hash !== live.parentHash) {
-    throw new Error(
-      `Block ${String(live.number - 1n)} is not the parent of tip ${live.hash}`,
-    );
-  }
-  // The age bound is on the header the read is priced at: a fresh tip a node invented can
-  // name any old block as its parent.
-  assertFresh(tip, tipMaxAgeMs(lockUp));
-  const exchangeRatio = exchangeRatioAt(tip);
-  const [poolDeposits, orders, feeRate, accounts] = await Promise.all([
-    findDeposits(client, tip),
+  // The scans and the fee rate need no tip, so they start beside its two reads; only the
+  // valuations that take the tip wait for it. Both reads are awaited here as well, so a
+  // failed one is handled even while every scan is still running.
+  const liveRead = client.getTipHeader();
+  const tipRead = readTip(client, liveRead, lockUp);
+  const [live, tip, poolDeposits, orders, feeRate, accounts] = await Promise.all([
+    liveRead,
+    tipRead,
+    findDeposits(client, tipRead),
     findOrders(client),
     // CCC clamps the sampled median at the cap, the connector's chosen rate too. A given cap
     // replaces CCC's default ceiling, on purpose: the caller's cap is the ceiling; an absent
     // one leaves that default.
     client.getFeeRate(undefined, { maxFeeRate }),
-    Promise.all([...unique(locks)].map(async (lock) => readLockCells(client, lock, tip))),
+    Promise.all(
+      [...unique(locks)].map(async (lock) => readLockCells(client, lock, tipRead)),
+    ),
   ]);
+  const exchangeRatio = exchangeRatioAt(tip);
   return {
     system: {
       feeRate,
@@ -106,6 +103,27 @@ export async function readRawState(
   };
 }
 
+/** The live tip's parent, the header the read is priced at, checked as linked and fresh. */
+async function readTip(
+  client: ccc.Client,
+  liveRead: PromiseLike<ccc.ClientBlockHeader>,
+  lockUp: LockUpPolicy,
+): Promise<ccc.ClientBlockHeader> {
+  const live = await liveRead;
+  // The live tip can still lose a one-block race, and a transaction naming it as a header
+  // dep is then refused after signing; every recorded fork was one block deep.
+  const tip = await client.getHeaderByNumber(live.number - 1n);
+  if (tip?.hash !== live.parentHash) {
+    throw new Error(
+      `Block ${String(live.number - 1n)} is not the parent of tip ${live.hash}`,
+    );
+  }
+  // The age bound is on the header the read is priced at: a fresh tip a node invented can
+  // name any old block as its parent.
+  assertFresh(tip, tipMaxAgeMs(lockUp));
+  return tip;
+}
+
 /**
  * The nominal yearly DAO rate, in percent, not compounded, from the live tip and its parent:
  * the growth of the accumulated rate over that one block, times 6 × 365 epochs of the live
@@ -125,7 +143,7 @@ export function apyPercent(
 async function readLockCells(
   client: ccc.Client,
   lock: ccc.Script,
-  tip: ccc.ClientBlockHeader,
+  tip: PromiseLike<ccc.ClientBlockHeader>,
 ): Promise<AccountState> {
   const scanned = await findCells(client, {
     script: lock,

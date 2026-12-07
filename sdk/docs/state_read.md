@@ -6,11 +6,24 @@ What `readState` reads, under which timing rules, plus the pool figures it adds.
 
 `readState(signer)` is the one public read. It asks the signer for its locks on every call, the recommended one first, so the next read scans an address the wallet adds. It reads under `WALLET_LOCK_UP`, keeps the recommended lock with the internals, then projects the result ([the projection](projection.md)) and reads each position's transaction for its whole amount ([positions](projection.md#positions)).
 
-Underneath, the internal `readRawState(client, locks, lockUp, maxFeeRate?)` reads the account, the iCKB pool and the order book in one go. The bot calls it directly, with the locks of its own keys, `BOT_LOCK_UP` and its fee cap, then works from the internals alone:
+Underneath, the internal `readRawState(client, locks, lockUp, maxFeeRate?)` reads the account, the iCKB pool and the order book in one go ([the order of reads](#the-order-of-reads)). The bot calls it directly, with the locks of its own keys, `BOT_LOCK_UP` and its fee cap, then works from the internals alone:
 
 - **`maxFeeRate`:** caps the fee rate the node samples, through the CCC `getFeeRate`. Everything that reads the state then plans at one rate: completion, the planned fee, the collect rule, the estimates. The bot config refuses a cap under the CCC minimum fee rate, so the read takes it as given. CCC would read zero as no cap at all.
 - **`depositCapacity`:** the CKB a cap-sized deposit takes at the sampled exchange ratio. It's computed once here, for the planners, the estimates and the bot.
 - **`lockUp`:** the timing rules of the caller for withdrawal requests, carried with the internals. Deposits carry a sampled `claimEpoch`. Readers apply the policy of the caller to decide if one is ready.
+
+## The order of reads
+
+The read starts the cell scans and the fee rate beside the live tip and its parent, since neither needs a header. Only the steps that value at the tip wait for it: a deposit's interest and claim epoch, a withdrawal request's readiness. On testnet, warm, the tip and its parent took about 530 ms one after the other, and the scans after them another 400.
+
+So a scan may list a cell from a block after the parent the state is priced at, as it already could from the live tip's block. Each reader tolerates it:
+
+- **A deposit:** its claim epoch from the parent lands in its own epoch, inside the margin, so it rolls a cycle, or a cycle on when the parent's epoch is earlier. Its interest at the parent is a few blocks' worth negative, so the pool's CKB reads a shade low.
+- **A withdrawal request:** its claim lies after its own block, so after the parent: it isn't ready, and its progress clamps at zero.
+- **An order:** it isn't sitting, and its date counts from its own block.
+- **A receipt, a position's history:** both read their own block, never the parent.
+
+A scan that answers before the tip read may also predate a block the parent includes, as an indexer lagging its node already could. A cell spent there then reads as live: the same race as one spent between the read and the send. The node refuses the dead input, and the next read sees it gone.
 
 ## Public fields and internals
 
