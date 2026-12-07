@@ -264,7 +264,7 @@ function expectSplit({ account, orders }: Input, { i }: { i: StateInternals }): 
   expectTakenLargestFirst(account.receipts, offered(account.receipts, i.receipts), {
     share: MAX_OFFERED_RECEIPTS,
     isReady: always,
-    value: (r) => r.ckbValue,
+    value: (r) => r.ckbValue + ckbFromUdt(r.udtValue, system.exchangeRatio),
   });
   expectTakenLargestFirst(
     account.withdrawalGroups,

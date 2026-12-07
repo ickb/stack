@@ -84,10 +84,11 @@ export function projectState(
     ...largestFirst(account.capacityCells, capacityOf).slice(0, MAX_OFFERED_PLAIN_CELLS),
     ...ickbCells,
   ];
-  const receipts = largestFirst(account.receipts, (receipt) => receipt.ckbValue).slice(
-    0,
-    MAX_OFFERED_RECEIPTS,
-  );
+  // A receipt cell's capacity doesn't grow with its deposit: its value is the iCKB it redeems.
+  const receipts = largestFirst(
+    account.receipts,
+    (receipt) => receipt.ckbValue + ckbFromUdt(receipt.udtValue, system.exchangeRatio),
+  ).slice(0, MAX_OFFERED_RECEIPTS);
   // An iCKB cell's capacity is the owner's CKB too: completion spends it like a plain cell.
   const ckbNative =
     sumValues(account.capacityCells, capacityOf) +
