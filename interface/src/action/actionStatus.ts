@@ -1,7 +1,6 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { groupDigits } from "../shared/figures.ts";
 import type { SendableTx, TxInfo } from "../shared/utils.ts";
-import { noCollectionMessage, noRequestMessage } from "./transaction.ts";
 
 /** What the action section knows beside the preview itself. */
 export interface ActionFlags {
@@ -48,30 +47,25 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
     return "Refreshing iCKB data...";
   }
 
-  if (flags.isPreviewPreparing) {
+  // No preview is one coming: a build reports its refusals as data.
+  if (flags.isPreviewPreparing || preview === undefined) {
     return "Preparing preview...";
   }
 
-  return previewMessage(preview, amount, flags);
+  return previewMessage(preview, flags);
 }
 
 function previewMessage(
-  preview: TxInfo | undefined,
-  amount: bigint,
+  preview: TxInfo,
   {
     hasCollectable,
     hasConverting,
   }: Pick<ActionFlags, "hasCollectable" | "hasConverting">,
 ): string {
-  const unavailableMessage = amount > 0n ? noRequestMessage : noCollectionMessage;
-  if (preview === undefined) {
-    return unavailableMessage;
-  }
   if (!preview.ok) {
-    // The preview lags the typed amount by the settle delay, so nothing to collect is
-    // worded for the amount on screen, not the one the preview was built for.
+    // Nothing to collect is no failure: it shows without the warning sign.
     return preview.reason === "nothing-to-collect"
-      ? unavailableMessage
+      ? preview.error
       : failureMessage(preview.error);
   }
   return transactionIntentMessage(preview, hasCollectable, hasConverting);

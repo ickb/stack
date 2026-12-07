@@ -8,7 +8,7 @@ import {
   type ActionFlags,
   type Converting,
 } from "../../src/action/actionStatus.ts";
-import { noCollectionMessage, noRequestMessage } from "../../src/action/transaction.ts";
+import { noCollectionMessage } from "../../src/action/transaction.ts";
 import { activeTxInfo } from "./fixtures/transaction.ts";
 
 const walletRejected = "wallet rejected";
@@ -18,9 +18,6 @@ describe("action status", () => {
   it("shows the last attempt's failure as recorded", () => {
     expect(actionMessage(activeTxInfo(), { ...flags(), failure: walletRejected })).toBe(
       "⚠\u{FE0E} wallet rejected",
-    );
-    expect(actionMessage(activeTxInfo(), { ...flags(), failure: noRequestMessage })).toBe(
-      `⚠\u{FE0E} ${noRequestMessage}`,
     );
   });
 
@@ -52,20 +49,16 @@ describe("action status", () => {
     expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe(
       "⚠\u{FE0E} bad preview",
     );
-    // The preview lags the typed amount, so nothing to collect is worded for the screen.
+    // Nothing to collect is no failure; no preview is one coming.
     const nothingToCollect = {
       ok: false,
       error: noCollectionMessage,
       reason: "nothing-to-collect",
     } as const;
-    expect(actionMessage(nothingToCollect, flags())).toBe(noRequestMessage);
     expect(actionMessage(nothingToCollect, { ...flags(), amount: 0n })).toBe(
       noCollectionMessage,
     );
-    expect(actionMessage(undefined, flags())).toBe(noRequestMessage);
-    expect(actionMessage(undefined, { ...flags(), amount: 0n })).toBe(
-      noCollectionMessage,
-    );
+    expect(actionMessage(undefined, flags())).toBe("Preparing preview...");
     expect(
       actionMessage(
         {

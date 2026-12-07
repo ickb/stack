@@ -3,7 +3,6 @@ import { ickb } from "@ickb/sdk";
 import type { TxInfo, WalletConfig } from "../shared/utils.ts";
 
 export const noCollectionMessage = "Nothing to collect yet";
-export const noRequestMessage = "No conversion request available for this amount";
 const conversionFailureMessages: Record<
   Exclude<
     Extract<ickb.ConversionTransactionResult, { ok: false }>["reason"],
