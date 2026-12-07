@@ -245,17 +245,12 @@ export function readyDeposits(
   );
 }
 
-/** Decodes a receipt cell and values it at its deposit header. */
+/**
+ * Decodes a receipt cell and values it at its deposit header. Only cells `isReceipt`
+ * accepted reach it, whose data holds the whole fixed-size payload, so the decode cannot fail.
+ */
 export function receiptCell(cell: ccc.Cell, header: ccc.ClientBlockHeader): ReceiptCell {
-  let receipt: ReceiptData;
-  try {
-    receipt = decodeReceiptData(cell.outputData);
-  } catch (error) {
-    throw new Error(
-      `Invalid iCKB receipt payload at ${cell.outPoint.toHex()}: ${cell.outputData}`,
-      { cause: error },
-    );
-  }
+  const receipt = decodeReceiptData(cell.outputData);
   return {
     cell,
     header,

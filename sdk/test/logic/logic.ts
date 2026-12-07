@@ -18,15 +18,11 @@ import {
   findDeposits,
   isDeposit,
   isReceipt,
-  receiptCell,
   receiptPhase2Capacity,
   receiptsFrom,
   type ReceiptCell,
 } from "../../src/logic.ts";
 import { ickbValue, minimumXudtCellCapacity } from "../../src/udt.ts";
-
-// Typed unknown so the matcher's `any` stays out of the asserted object.
-const anyError: unknown = expect.any(Error);
 
 function receiptCellOf(
   txHashByte: string,
@@ -269,17 +265,6 @@ describe("receiptsFrom", () => {
 
     expect(receipts.map((receipt) => receipt.cell.outPoint.toHex())).toEqual(
       [first, second, twin].map((cell) => cell.outPoint.toHex()),
-    );
-  });
-
-  it("rejects a malformed receipt payload with out point context", () => {
-    const cell = receiptCellOf("11", "0x12");
-
-    expect(() => receiptCell(cell, header)).toThrow(
-      expect.objectContaining({
-        message: `Invalid iCKB receipt payload at ${cell.outPoint.toHex()}: 0x12`,
-        cause: anyError,
-      }),
     );
   });
 
