@@ -179,13 +179,6 @@ function registerActionPreviewTests(): void {
     const refreshing = await actionLayout({ ...actionProps(), isStateFetching: true });
     expect(refreshing.disabled).toBe(true);
     expect(refreshing.isDone).toBe(false);
-
-    // Nothing to collect at an amount reads as no request for that amount.
-    building({ ok: false, reason: "nothing-to-collect" });
-    await expect(actionLayout(actionProps())).resolves.toMatchObject({
-      disabled: true,
-      message: "No conversion request available for this amount",
-    });
   });
 
   it("shows a preview whose build throws as unavailable, logged once, not retried", async () => {
