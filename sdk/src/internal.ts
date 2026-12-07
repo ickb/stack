@@ -3,7 +3,10 @@ import type { BuildInternals, State, StateInternals } from "./conversion/types.t
 /**
  * The key of what the SDK keeps for itself on a state or a build result, created here and
  * never exported from the entry, so no app reads it or makes it up; a spread copies it
- * (sdk/docs/state_read.md).
+ * (sdk/docs/state_read.md). Rejected: a class with `#private` fields and a `WeakMap` keyed
+ * by the state, since a spread, as a React state update makes, loses both; `Symbol.for`,
+ * whose global registry hands the key to a hand-made state or another SDK copy; the key in
+ * the public type, which API Extractor would make export the internals' type.
  */
 const INTERNAL = Symbol("@ickb/sdk internal");
 

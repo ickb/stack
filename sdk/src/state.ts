@@ -63,7 +63,12 @@ export async function readRawState(
   const client = verifiedClient(plainClient);
   // The scans and the fee rate need no tip, so they start beside its two reads; only the
   // valuations that take the tip wait for it. Both reads are awaited here as well, so a
-  // failed one is handled even while every scan is still running.
+  // failed one is handled even while every scan is still running. A scan may then list a
+  // cell from a block past the parent, as it could from the live tip's block, and each
+  // reader tolerates it: a deposit's claim rolls a cycle and its interest reads a shade low,
+  // a request isn't ready yet, an order isn't sitting, and a receipt or a position's history
+  // reads its own block. A scan that answers first may miss a spend the parent includes, as
+  // a lagging indexer could: the node refuses that dead input, and the next read sees it.
   const liveRead = client.getTipHeader();
   const tipRead = readTip(client, liveRead, lockUp);
   const [live, tip, poolDeposits, orders, feeRate, accounts] = await Promise.all([
@@ -127,7 +132,11 @@ async function readTip(
 /**
  * The nominal yearly DAO rate, in percent, not compounded, from the live tip and its parent:
  * the growth of the accumulated rate over that one block, times 6 × 365 epochs of the live
- * header's length (sdk/docs/state_read.md#pool-and-apy).
+ * header's length (sdk/docs/state_read.md#pool-and-apy). The rate grows each block by its
+ * share of its epoch's secondary issuance (nervosnetwork/ckb util/dao), so one block of
+ * growth gives the rate without the noise of block timestamps. The live header's length
+ * counts, since its block is the one the growth was issued in: across an epoch boundary
+ * the parent's would be the previous epoch's.
  */
 export function apyPercent(
   live: ccc.ClientBlockHeader,

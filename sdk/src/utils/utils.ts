@@ -26,7 +26,11 @@ export interface ScannedCell {
 /**
  * Reads every committed cell matching the key with the block the node names for it, page
  * by page through the raw requestor (CCC's typed scan drops the block), bypassing CCC's
- * cell cache. A full page whose cursor does not advance throws. Why: sdk/docs/scans.md.
+ * cell cache. The block lets receipts, deposits and requests read their committing header
+ * by number, instead of asking first for the status of each creating transaction; either
+ * way the number is the node's claim. A full page whose cursor does not advance throws. A
+ * cursor is a key to continue from, not a snapshot, so one walk can return a cell then its
+ * successor: planning has to tolerate that.
  */
 export async function findCells(
   client: ccc.Client,
