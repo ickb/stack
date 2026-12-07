@@ -5,7 +5,6 @@ import { Ratio } from "./order/ratio.ts";
 import { CheckedUint128LE } from "./utils/codec.ts";
 import type { ExchangeRatio } from "./utils/utils.ts";
 
-const ickbXudtTypeOccupiedSize = 69;
 const udtDataSize = 16;
 const AR_0: ccc.Num = 10000000000000000n; // Base scale for CKB
 /** The capacity an iCKB deposit cell occupies: its whole capacity less the amount it deposits. */
@@ -21,7 +20,7 @@ export const ICKB_DEPOSIT_CAP = ccc.fixedPointFrom(100000); // 100,000 iCKB
  * Minimum capacity for an iCKB xUDT cell locked by the supplied lock script.
  */
 export function minimumXudtCellCapacity(lock: ccc.Script): ccc.FixedPoint {
-  return BigInt(8 + lock.occupiedSize + ickbXudtTypeOccupiedSize + udtDataSize) * ccc.One;
+  return BigInt(8 + lock.occupiedSize + ICKB_UDT.occupiedSize + udtDataSize) * ccc.One;
 }
 
 /**

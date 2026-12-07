@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { ICKB_LOGIC, ORDER, OWNED_OWNER } from "../constants.ts";
+import { ICKB_LOGIC, ICKB_UDT, ORDER, OWNED_OWNER } from "../constants.ts";
 import { DAO_HEADER_INDEX_LIMIT } from "../dao.ts";
 import { withInternal } from "../internal.ts";
 import { decodeReceiptData, depositedCkb, type ReceiptCell } from "../logic.ts";
@@ -152,11 +152,8 @@ export function projectState(
   );
 }
 
-// An order cell: capacity, the order lock (code hash and hash type, no args), the iCKB
-// xUDT type and the mint's order data. Both deployments size these scripts alike.
-const ORDER_CELL_SIZE = 8 + 33 + 69 + 89;
-// A master's type is the order script.
-const ORDER_SCRIPT_SIZE = 33;
+// An order cell: capacity, the order lock, the iCKB xUDT type and the mint's order data.
+const ORDER_CELL_SIZE = 8 + ORDER.occupiedSize + ICKB_UDT.occupiedSize + 89;
 // The largest witness a supported wallet signs with: JoyID's, under a thousand bytes.
 const LARGEST_WITNESS_SIZE = 1000;
 // The transaction's own fields and every cell dep the SDK or a signer adds, generously.
@@ -189,7 +186,8 @@ function convertibleCkb(
   const lockSize = changeLock.occupiedSize;
   const outputSizes = [
     ORDER_CELL_SIZE,
-    8 + lockSize + ORDER_SCRIPT_SIZE,
+    // A master's type is the order script.
+    8 + lockSize + ORDER.occupiedSize,
     8 + lockSize,
     Number(minimumXudtCellCapacity(changeLock) / ccc.One),
   ];
