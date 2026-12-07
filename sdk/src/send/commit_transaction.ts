@@ -1,4 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
+import { spendsPending } from "../build.ts";
 import { assertFresh, type BroadcastDeadline } from "../dao.ts";
 import { broadcastBeforeOf } from "../internal.ts";
 import { jsonRpcRequestor } from "../utils/utils.ts";
@@ -10,10 +11,13 @@ const STEP_INTERVAL_MS = 10_000;
 /**
  * One step of a commit. `committed` and every `ok: false` step are last.
  *
- * @remarks `txHash` is the signed transaction, or the prepared one on `not-signed`.
+ * @remarks `txHash` is the signed transaction, or the prepared one on `not-signed` and
+ * `inputs-pending`.
  * `sent`: the first step after signing, once; a `cause` says the first broadcast got no
  * clear answer or was refused. `pending`: neither committed nor rejected yet; a `cause` is
  * the read or broadcast that failed during this step. `committed`: at depth zero.
+ * `inputs-pending`: a send not yet settled spends an input; nothing was signed or sent,
+ * build again once it settles.
  * `not-signed`: the signer refused or failed to sign, its rejection the `cause`.
  * `expired`: the tip reached the broadcast deadline first; nothing was sent. `abandoned`:
  * no node answer ever acknowledged the transaction and the tip reached the deadline, so it
@@ -23,7 +27,10 @@ const STEP_INTERVAL_MS = 10_000;
  */
 export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
   | { ok: true; status: "sent" | "pending" | "committed" }
-  | { ok: false; reason: "not-signed" | "expired" | "abandoned" | "rejected" }
+  | {
+      ok: false;
+      reason: "inputs-pending" | "not-signed" | "expired" | "abandoned" | "rejected";
+    }
 );
 
 /**
@@ -35,13 +42,14 @@ export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
  * hand-built `{ tx, networkFee }`, throws "build result missing". The signer gets `built.tx`
  * itself and may change it in place, as with CCC's `signTransaction`; committing it again,
  * as after a declined signature, is fine: CCC's signers reset the witness they sign.
- * Before the broadcast, a refused signature is the `not-signed` step and a passed deadline
- * the `expired` step; anything else that fails throws, a defect: a client that is not
- * JSON-RPC, an input that differs from the output that created it, a signer that changed
- * the body, a fee above `networkFee`. After the broadcast nothing throws, since the
- * outcome exists on chain: a failed read is a `pending` step with its `cause`. Each step
- * after `sent` waits what is left of 10 seconds since the previous one; the generator
- * holds no timer between steps, so a caller's `break` stops it. Why each check and the
+ * Before the broadcast, an input the signer's client cache marks spent by a pending send
+ * is the `inputs-pending` step, before the wallet prompt; a refused signature is the
+ * `not-signed` step and a passed deadline the `expired` step; anything else that fails
+ * throws, a defect: a client that is not JSON-RPC, an input that differs from the output
+ * that created it, a signer that changed the body, a fee above `networkFee`. After the
+ * broadcast nothing throws, since the outcome exists on chain: a failed read is a `pending`
+ * step with its `cause`. Each step after `sent` waits what is left of 10 seconds since the
+ * previous one; the generator holds no timer between steps, so a caller's `break` stops it. Why each check and the
  * cache marks: sdk/docs/signing_and_broadcast.md; when a commit ends:
  * sdk/docs/confirmation.md.
  */
@@ -65,6 +73,13 @@ export async function* commitTransaction(
   // CCC's signTransaction is these two calls; split, so that only a refused signature is
   // an outcome.
   const prepared = await signer.prepareTransaction(tx);
+  // The build's check again, last before the prompt: a send through this client since the
+  // build, such as one made while the app sat on a preview, would get this one refused
+  // after the user signed it. With one prompt at a time, none can mark an input after it.
+  if (await spendsPending(signer.client, requested)) {
+    yield { ok: false, reason: "inputs-pending", txHash: prepared.hash() };
+    return;
+  }
   let signed: ccc.Transaction;
   try {
     signed = await signer.signOnlyTransaction(prepared);

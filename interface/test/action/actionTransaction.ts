@@ -211,6 +211,10 @@ describe("transact commit steps", () => {
 
   it.each([
     {
+      step: { ok: false, reason: "inputs-pending", txHash },
+      failure: "Another transaction is confirming",
+    },
+    {
       step: { ok: false, reason: "expired", txHash },
       failure:
         "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",

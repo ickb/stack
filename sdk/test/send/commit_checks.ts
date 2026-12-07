@@ -157,6 +157,31 @@ describe("commitTransaction input verification", () => {
   });
 });
 
+describe("commitTransaction pending inputs", () => {
+  it("ends inputs-pending before the wallet prompt on an input a pending send marked", async () => {
+    const requested = bodyTransaction();
+    const { signer, isUnusable, signOnlyTransaction, send } =
+      signerFixture(bodyTransaction());
+    // A send through the same client marked the input after the build checked it.
+    isUnusable.mockResolvedValue(true);
+
+    const steps = commitTransaction(
+      signer,
+      withInternal(
+        { tx: requested, networkFee: NETWORK_FEE },
+        { broadcastBefore: undefined },
+      ),
+    );
+    await expect(steps.next()).resolves.toEqual({
+      done: false,
+      value: { ok: false, reason: "inputs-pending", txHash: requested.hash() },
+    });
+    await expect(steps.next()).resolves.toEqual({ done: true, value: undefined });
+    expect(signOnlyTransaction).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe("commitTransaction economic body", () => {
   it("accepts signer-owned witness and dependency preparation", async () => {
     const requested = bodyTransaction();
@@ -514,6 +539,7 @@ function signerFixture(
   >;
   send: ReturnType<typeof vi.fn<(tx: ccc.TransactionLike) => Promise<ccc.Hex>>>;
   mark: ReturnType<typeof vi.fn<(tx: ccc.TransactionLike) => Promise<void>>>;
+  isUnusable: ReturnType<typeof vi.fn<(outPoint: ccc.OutPointLike) => Promise<boolean>>>;
   prepareTransaction: ReturnType<
     typeof vi.fn<(tx: ccc.TransactionLike) => Promise<ccc.Transaction>>
   >;
@@ -541,6 +567,11 @@ function signerFixture(
   });
   const mark = vi.fn(async () => {
     await Promise.resolve();
+  });
+  // No input marked by default; a test marks them all.
+  const isUnusable = vi.fn<(outPoint: ccc.OutPointLike) => Promise<boolean>>(async () => {
+    await Promise.resolve();
+    return false;
   });
   const getTipHeader = vi.fn(async () => {
     await Promise.resolve();
@@ -600,7 +631,7 @@ function signerFixture(
       return { codeHash: hash("90"), hashType: "type", cellDeps: [] };
     }),
     sendTransactionNoCache: send,
-    cache: { markTransactions: mark, getTransactionResponse },
+    cache: { markTransactions: mark, getTransactionResponse, isUnusable },
   };
   // Preparing changes nothing here; signing returns `signed`.
   const prepareTransaction = vi.fn(async (tx: ccc.TransactionLike) => {
@@ -620,6 +651,7 @@ function signerFixture(
     getTransactionResponse,
     send,
     mark,
+    isUnusable,
     prepareTransaction,
     signOnlyTransaction,
     getTipHeader,

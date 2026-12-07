@@ -3,6 +3,7 @@ import { ickb } from "@ickb/sdk";
 import type { TxInfo, WalletConfig } from "../shared/utils.ts";
 
 export const noCollectionMessage = "Nothing to collect yet";
+export const inputsPendingMessage = "Another transaction is confirming";
 const conversionFailureMessages: Record<
   Exclude<
     Extract<ickb.ConversionTransactionResult, { ok: false }>["reason"],
@@ -23,7 +24,7 @@ const conversionFailureMessages: Record<
   // A send not yet confirmed, this app's or another's through the same CCC client, spends
   // an input: the amount is not the problem, so the message names no amount. It asks for no
   // retry either: the state poll rebuilds the preview once that send settles.
-  "inputs-pending": "Another transaction is confirming",
+  "inputs-pending": inputsPendingMessage,
 };
 
 /**

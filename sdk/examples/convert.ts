@@ -38,6 +38,9 @@ export async function convertMax(signer: ccc.Signer): Promise<void> {
       case "committed":
         console.log("Committed:", txHash);
         break;
+      case "inputs-pending":
+        console.log("Another transaction is confirming; build again once it settles");
+        break;
       case "not-signed":
         console.log("Not signed:", cause?.message); // offer to sign again
         break;

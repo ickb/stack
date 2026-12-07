@@ -69,6 +69,7 @@ const warning = (text: string): string => `⚠\u{FE0E} ${text}`;
 const preparing = "Preparing preview...";
 const somethingWrong = "Something went wrong. Please try again later.";
 const commitFailures = {
+  "inputs-pending": "Another transaction is confirming",
   expired:
     "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",
   abandoned: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
@@ -803,6 +804,7 @@ function buildAnswers(m: Model, amount: bigint, readyIn: number): Array<Plan | E
 const walletAnswers: Answer[] = [
   { ok: true, status: "sent", txHash },
   { ok: true, status: "sent", txHash, cause: new Error("no answer") },
+  { ok: false, reason: "inputs-pending", txHash },
   { ok: false, reason: "not-signed", txHash, cause: new Error("declined") },
   { ok: false, reason: "expired", txHash },
   new Error("input changed"),

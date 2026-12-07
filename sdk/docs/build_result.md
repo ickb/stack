@@ -66,4 +66,4 @@ Each failure is a value with its `reason`:
 - `exceeds-buy-limit`: a CKB amount past what the next buy takes; Max, `ckbConvertible`, stops there and names the most that builds ([the buy limit](transaction_completion.md#the-buy-limit));
 - `amount-too-small`, with the `minimum` that works;
 - `insufficient-capacity`: not enough spare CKB for the cells and the fee, the CCC error as its `cause`;
-- `inputs-pending`: an input is spent by a send not yet committed; build again once it settles ([the client cache](signing_and_broadcast.md#the-client-cache)).
+- `inputs-pending`: an input is spent by a send not yet committed; build again once it settles. The commit checks again before the wallet prompt and can end the same way ([the client cache](signing_and_broadcast.md#the-client-cache)).

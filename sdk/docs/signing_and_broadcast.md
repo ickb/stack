@@ -6,7 +6,8 @@
 
 An app that integrates the SDK also sends through CCC. CCC marks a sent transaction in the client cache: its inputs unusable, its outputs offered. The state read lists only committed cells, so without those marks a conversion and an app send could pick the same cells in the seconds before one commits. The SDK uses the same marks both ways:
 
-- **The build:** `buildConversionTransaction` returns `inputs-pending` when the cache marks an input of the completed transaction unusable. Build again once that send commits. The state, the balances and Max stay as they are. The check runs at build only, so a send through the same client between build and commit, such as one made while a wallet popup is open, can spend the same cells: the two conflict at the node, and the conversion can end `rejected` with the node's reason. An app that shares the client serializes its sends. A second check at commit wouldn't close the gap, since it would still check before sending, and the bot commits over its own marked inputs on purpose: a rebuild over its pending send is its fee bump.
+- **The build:** `buildConversionTransaction` returns `inputs-pending` when the cache marks an input of the completed transaction unusable. Build again once that send commits. The state, the balances and Max stay as they are.
+- **Before signing:** `commitTransaction` checks the inputs again right before the wallet prompt, for every build, and ends `inputs-pending` there. So a send made through the same client while the app sat on a preview costs no signature the node would refuse. It assumes one wallet prompt at a time: a send signed while the conversion's prompt is open can still spend the same cells, and the conversion then ends `rejected` with the node's reason.
 - **The commit:** `commitTransaction` marks its transaction once a node answer holds it, as CCC `sendTransaction` does.
 - **A rejection:** a `rejected` end clears the whole cache, since CCC has no call that takes back the marks of one send ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378)). Otherwise its inputs would refuse every build until a reload.
 
@@ -53,7 +54,9 @@ Chaining a conversion on another still pending is out of scope: receipts and dep
 
 Pass the build result whole, or a spread copy: it carries the deadline of its withdrawal requests ([pass it back whole](state_read.md#pass-it-back-whole)). The status reads need a JSON-RPC client, so a client without one throws before the wallet asks.
 
-Before the send, a commit can end in one of two steps a caller has its own next step for:
+Before the send, a commit can end in one of three steps a caller has its own next step for:
+
+- **`inputs-pending`:** a send through the same client spent an input since the build ([the client cache](#the-client-cache)). It carries the hash of the prepared transaction; nothing was signed. Build again once that send settles.
 
 - **`not-signed`:** the wallet declined or failed to sign, its rejection the `cause`. It carries the hash of the prepared transaction, which only names it: nothing was sent.
 - **`expired`:** the tip has reached the send deadline of a withdrawal. CKB has no transaction expiry, and a request committed after its claim can lock the deposit for another cycle. Build again.
