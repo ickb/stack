@@ -35,13 +35,11 @@ Each knob pins one draw, leaving the rest random:
 
 A pinned amount is used as drawn, even past the budget: the refusal of the completer is then the evidence. `max` on a side with nothing to spend skips the draw as `nothing-to-spend`, as an unpinned amount does.
 
-Collection follows the [collect rule of the SDK](../../src/order/fill.ts), shared with the interface. A zero-fee sell becomes profitable only once DAO growth covers the fill cost of the bot, so most are collected unfilled at the next turn. A second profitability rule in the generator could disagree with the bot. Dust and low-fee draws stay, because seeing the bot skip them is part of the test.
+Collection follows the [collect rule of the SDK](../../docs/projection.md#when-an-order-is-collected), the one the bot and the interface use. Dust and low-fee draws stay, because seeing the bot skip them is part of the test.
 
 ## The cadence
 
-`RestartSec` sets the cadence: an hour in the unit. The longest normal gap of the bot is about twenty minutes, so every order gets a bot turn. A zero-fee sell gets an hour of DAO growth before the next turn collects it, if the bot still refuses it. On testnet, at about 33,000 shannons per kB with 2.1% a year, that fills a sell of about 450 CKB or more: 48% of the sell draws, against 42% at thirty minutes. The cost is at most 24 generator transactions a day. A one-minute cadence made 125 to 240 (2026-11-04 to 2026-11-08), when most turns skipped with their budget locked in live orders.
-
-Named scenario planners and transaction batches added machinery without being needed for the pile-up of orders. Pool maturity and inventory still need their own preconditions ([what the journals should show](monitoring.md#what-the-journals-should-show)).
+`RestartSec` sets the cadence: an hour in the unit. Every order then gets several bot turns. A zero-fee sell gets an hour of DAO growth, enough for the bot to fill the larger ones, before the next turn collects it. That's at most one generator transaction an hour. Pool maturity and inventory need their own preconditions ([what the journals should show](monitoring.md#what-the-journals-should-show)).
 
 ## Its log
 

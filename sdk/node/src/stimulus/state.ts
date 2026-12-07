@@ -27,6 +27,8 @@ export async function readStimulusState(signer: ccc.Signer): Promise<StimulusSta
     orders: {
       live: live.length,
       fulfilled: userOrders.length - live.length,
+      // The SDK's collect rule, the one the bot and the interface share: a second
+      // profitability rule here could disagree with the bot.
       refused: live.filter((group) => isCollectable(group, internals)).length,
     },
     budgets: {
