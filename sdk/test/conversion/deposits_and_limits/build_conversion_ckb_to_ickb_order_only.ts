@@ -59,7 +59,7 @@ describe("buildConversionTransaction", () => {
 
     await expect(
       buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, most + 1n),
-    ).resolves.toEqual({ ok: false, reason: "exceeds-buy-limit", maximum: most });
+    ).resolves.toEqual({ ok: false, reason: "exceeds-buy-limit" });
     await expect(
       buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, most),
     ).resolves.toMatchObject({

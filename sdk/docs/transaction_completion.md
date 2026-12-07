@@ -17,7 +17,7 @@ Accepted: a large buy waits for bot turns, about one deposit cap per turn beyond
 
 ### The buy limit
 
-A buy whose [estimated date](pool_maturity_estimates.md#a-buyer-ckb-to-ickb) lies more than 14 hours, 84 bot turns, past its request is refused as `exceeds-buy-limit`, with the `maximum` one buy takes. The CKB Max stops there too, so Max never offers an amount the build refuses. At today's deposit cap of about 121,000 CKB, the limit is about 10M CKB.
+A buy whose [estimated date](pool_maturity_estimates.md#a-buyer-ckb-to-ickb) lies more than 14 hours, 84 bot turns, past its request is refused as `exceeds-buy-limit`. The CKB Max stops there too, so Max never offers an amount the build refuses, and an app names Max as the most to enter. At today's deposit cap of about 121,000 CKB, the limit is about 10M CKB.
 
 The order's price is fixed when it's placed, at the exchange rate less the 0.01% order fee. iCKB gains on CKB at the DAO rate, 2.06% a year as mainnet measured over the 12.5 days to block 21,203,206, so after about 1.79 days the bot would lose filling the rest. The order then sits unfilled until the wallet collects it back. At 14 hours the bot still keeps about two thirds of the margin. A 10M CKB buy covers 99.45% of all mainnet NervosDAO deposit requests, and 98.45% of those in 2025 and 2026 (every DAO transaction to block 21,203,289). The largest iCKB buy so far was about 2.55M CKB.
 
@@ -30,6 +30,7 @@ Rejected:
 - **A limit by pool size:** the pool's size doesn't change how fast the bot fills a buy.
 - **1M CKB:** it covers only 88.5% of recent deposit requests.
 - **20M to 30M CKB:** it spends most of the margin for a handful of holders.
+- **A `maximum` in the refusal:** it repeats Max, and for a wallet holding just over the limit it names an amount that fails as `insufficient-capacity`, since Max also sets aside the cells and fee.
 
 Accepted: the limit assumes one bot and no other buyer or seller, so it errs tight when there's more liquidity. A sale has no such limit, since its order only gets better for the bot over time. The bot's own matching budget is the unlimited one-transaction amount: it fills orders and never buys.
 

@@ -499,7 +499,8 @@ function refusal(m: Model, result: Refusal): string {
     "insufficient-ckb": "More CKB than you have",
     "insufficient-ickb": "More iCKB than you have",
     "exceeds-one-transaction": "More than one transaction can convert",
-    "exceeds-buy-limit": "Enter at most 10000000 CKB",
+    // Max, the model's maxAmount, names the bound.
+    "exceeds-buy-limit": "Enter at most 2 CKB",
     "insufficient-capacity": "Not enough spare CKB for the cells and the network fee",
     "inputs-pending": "Another transaction is confirming",
     "nothing-to-collect": "Nothing to collect yet",
@@ -762,10 +763,7 @@ const noCapacity: Plan = { ok: false, reason: "insufficient-capacity", cause: un
 function buildAnswers(m: Model, amount: bigint, readyIn: number): Array<Plan | Error> {
   const failed = new Error("planner failed");
   const refused = (
-    reason: Exclude<
-      Refusal["reason"],
-      "amount-too-small" | "insufficient-capacity" | "exceeds-buy-limit"
-    >,
+    reason: Exclude<Refusal["reason"], "amount-too-small" | "insufficient-capacity">,
   ): Plan => ({ ok: false, reason });
   if (amount === 0n) {
     return [
@@ -780,11 +778,7 @@ function buildAnswers(m: Model, amount: bigint, readyIn: number): Array<Plan | E
   }
   if (amount > maxAmount) {
     return m.isCkb2Udt
-      ? [
-          noCapacity,
-          { ok: false, reason: "exceeds-buy-limit", maximum: 10_000_000n * CKB },
-          failed,
-        ]
+      ? [noCapacity, refused("exceeds-buy-limit"), failed]
       : [refused("exceeds-one-transaction"), failed];
   }
   const plan = (conversionKind: "order" | "direct-plus-order"): Plan => ({

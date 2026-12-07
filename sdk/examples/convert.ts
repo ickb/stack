@@ -75,7 +75,7 @@ function failureMessage(failure: Failure): string {
     case "exceeds-one-transaction":
       return "more than one transaction can convert; convert less";
     case "exceeds-buy-limit":
-      return `enter at most ${ccc.fixedPointToString(failure.maximum)} CKB`;
+      return "more CKB than one buy takes; Max is the most";
     case "insufficient-capacity":
       return "not enough spare CKB for the cells and the network fee";
     case "inputs-pending":

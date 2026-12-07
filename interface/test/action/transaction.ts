@@ -118,17 +118,6 @@ describe("buildTransactionPreview failure messages", () => {
       [false, atLeast(5n), "Enter at least 0.00000005 iCKB"],
       // A minimum already round stays as it is.
       [true, atLeast(1_200_000_000n), "Enter at least 12 CKB"],
-      // A buy's maximum rounds down instead.
-      [
-        true,
-        { ok: false, reason: "exceeds-buy-limit", maximum: 1_016_304_012_345_678n },
-        "Enter at most 10000000 CKB",
-      ],
-      [
-        true,
-        { ok: false, reason: "exceeds-buy-limit", maximum: 1_299_999_999n },
-        "Enter at most 12 CKB",
-      ],
     ] as const) {
       const config = walletConfigWith({
         buildConversionTransaction: buildConversionTransactionMock(failure),
@@ -136,6 +125,22 @@ describe("buildTransactionPreview failure messages", () => {
 
       await expect(
         buildTransactionPreview(state({ ckbNative: 1n }), isCkb2Udt, 1n, config),
+      ).resolves.toMatchObject({ error: message });
+    }
+    // A buy's bound is Max, rounded down instead.
+    for (const [ckbConvertible, message] of [
+      [1_016_304_012_345_678n, "Enter at most 10000000 CKB"],
+      [1_299_999_999n, "Enter at most 12 CKB"],
+    ] as const) {
+      const config = walletConfigWith({
+        buildConversionTransaction: buildConversionTransactionMock({
+          ok: false,
+          reason: "exceeds-buy-limit",
+        }),
+      });
+
+      await expect(
+        buildTransactionPreview(state({ ckbConvertible }), true, 1n, config),
       ).resolves.toMatchObject({ error: message });
     }
   });

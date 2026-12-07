@@ -47,7 +47,7 @@ export async function buildTransactionPreview(
   if (!result.ok) {
     return {
       ok: false,
-      error: conversionFailureMessage(result, isCkb2Udt),
+      error: conversionFailureMessage(result, isCkb2Udt, state.ckbConvertible),
       reason: result.reason,
     };
   }
@@ -59,12 +59,14 @@ export async function buildTransactionPreview(
 function conversionFailureMessage(
   failure: Extract<ickb.ConversionTransactionResult, { ok: false }>,
   isCkb2Udt: boolean,
+  ckbMax: bigint,
 ): string {
   if (failure.reason === "amount-too-small") {
     return `Enter at least ${ccc.fixedPointToString(roundToTwoDigits(failure.minimum, true))} ${isCkb2Udt ? "CKB" : "iCKB"}`;
   }
   if (failure.reason === "exceeds-buy-limit") {
-    return `Enter at most ${ccc.fixedPointToString(roundToTwoDigits(failure.maximum, false))} CKB`;
+    // Max stops at the buy limit and always builds, so it names the bound.
+    return `Enter at most ${ccc.fixedPointToString(roundToTwoDigits(ckbMax, false))} CKB`;
   }
 
   return conversionFailureMessages[failure.reason];

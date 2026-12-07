@@ -84,9 +84,8 @@ export async function buildConversionTransaction(
   if (!ckbToIckb && amount > internals.ickbConvertible) {
     return { ok: false, reason: "exceeds-one-transaction" };
   }
-  const maximum = maxBuyCkb(internals);
-  if (ckbToIckb && amount > maximum) {
-    return { ok: false, reason: "exceeds-buy-limit", maximum };
+  if (ckbToIckb && amount > maxBuyCkb(internals)) {
+    return { ok: false, reason: "exceeds-buy-limit" };
   }
   const result =
     amount === 0n

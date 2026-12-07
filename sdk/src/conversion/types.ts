@@ -97,11 +97,10 @@ export type ConversionTransactionResult =
       /**
        * A CKB-to-iCKB amount past what one buy takes: its date would lie over 14 hours out,
        * as DAO growth wears down the order fee that pays the bot to fill it
-       * (sdk/docs/transaction_completion.md#the-buy-limit).
+       * (sdk/docs/transaction_completion.md#the-buy-limit). `State.ckbConvertible` stops
+       * there, so it names the most this wallet can buy now.
        */
       reason: "exceeds-buy-limit";
-      /** The most CKB one buy takes, in shannons, so a caller can name it. */
-      maximum: bigint;
     }
   | {
       ok: false;
