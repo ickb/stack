@@ -8,7 +8,7 @@ The `break` threshold of 100 fails a run on any mutant that survives or that no 
 
 A full run takes far longer than the gate, so it runs outside `pnpm check`, when [the gate](../../AGENTS.md#the-gate) says. `--mutate <globs>` narrows it.
 
-`--incremental` retests only what changed. After an edit to the tests alone it can keep a stale survivor, such as a module-level constant the new test now pins. Final numbers come from a run without it or with `--force`.
+`--incremental` retests only what changed. After an edit to the tests alone it can keep a stale survivor, such as a module-level constant the new test now pins. Final numbers come from a run without it or with `--force`. So `--incremental` is for local iteration only: the run before a merge stays full.
 
 ## Diff-scoped run
 
