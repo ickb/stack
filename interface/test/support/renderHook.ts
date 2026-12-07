@@ -1,4 +1,5 @@
-import { act, createElement, StrictMode } from "react";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { act, createElement, StrictMode, type ReactElement } from "react";
 import { fakeDom } from "./dom.ts";
 
 /**
@@ -8,12 +9,13 @@ import { fakeDom } from "./dom.ts";
  * cleanups and the state writes those cause have committed, and `result.current` holds
  * what the hook returned in the last commit. A component called as the hook returns its
  * element unrendered, for the test to inspect. `strict` renders under StrictMode, which
- * runs every effect, its cleanup, then the effect again on mount.
+ * runs every effect, its cleanup, then the effect again on mount. `queryClient` provides
+ * the client the hook's queries run in.
  */
 export async function renderHook<P, R>(
   hook: (props: P) => R,
   props: NoInfer<P>,
-  { strict = false }: { strict?: boolean } = {},
+  { strict = false, queryClient }: { strict?: boolean; queryClient?: QueryClient } = {},
 ): Promise<{
   result: { readonly current: R };
   rerender: (props: P) => Promise<void>;
@@ -28,8 +30,11 @@ export async function renderHook<P, R>(
   }
   const rerender = async (next: P): Promise<void> => {
     await inAct(() => {
-      const probe = createElement(Probe, { props: next });
-      root.render(strict ? createElement(StrictMode, undefined, probe) : probe);
+      let element: ReactElement = createElement(Probe, { props: next });
+      if (queryClient !== undefined) {
+        element = createElement(QueryClientProvider, { client: queryClient }, element);
+      }
+      root.render(strict ? createElement(StrictMode, undefined, element) : element);
     });
   };
   await rerender(props);

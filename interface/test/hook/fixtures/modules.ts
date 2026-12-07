@@ -9,6 +9,8 @@ export type {
   WalletConfig,
 } from "../../../src/shared/utils.ts";
 
+// The SDK as the environment mocks it: a static import ahead of the mock would get the real one.
+export const { ickb } = await import("@ickb/sdk");
 const actionModule = await import("../../../src/action/Action.tsx");
 const appModule = await import("../../../src/app/App.tsx");
 const interfaceModule = await import("../../../src/app/Interface.tsx");

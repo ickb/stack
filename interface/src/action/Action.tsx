@@ -80,6 +80,9 @@ export default function Action({
         : async (): Promise<TxInfo> =>
             buildTransactionPreview(l1State, isCkb2Udt, settledAmount, walletConfig),
     enabled: !isFrozen,
+    // A build completes a real transaction, so a failed one is shown, not retried. The
+    // builder returns its failures rather than rejecting, so no test can see a retry.
+    // Stryker disable next-line BooleanLiteral: see above.
     retry: false,
   });
   if (l1State === undefined) {

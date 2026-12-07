@@ -1,16 +1,9 @@
 import type * as ConnectorModule from "@ckb-ccc/connector-react";
+import { ickb } from "@ickb/sdk";
 import { StubClient } from "@ickb/testkit";
-import type * as ReactQueryModule from "@tanstack/react-query";
-import { skipToken, type SkipToken } from "@tanstack/react-query";
+import { environmentManager, notifyManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, vi } from "vitest";
 import type { transact as transactType } from "../../../src/action/actionTransaction.ts";
-import type { QuoteState } from "../../../src/app/queries.ts";
-import type { TxInfo } from "../../../src/shared/utils.ts";
-
-interface QueryMock {
-  options: unknown;
-  result: unknown;
-}
 
 interface ConnectorMock {
   ccc: {
@@ -27,7 +20,6 @@ interface ConnectorMock {
 const mocks = vi.hoisted(
   (): {
     connectorMock: ConnectorMock;
-    queryMock: QueryMock;
     transactMock: {
       transact: ReturnType<typeof vi.fn<typeof transactType>>;
     };
@@ -43,10 +35,6 @@ const mocks = vi.hoisted(
       },
       signer: undefined,
     },
-    queryMock: {
-      options: undefined,
-      result: {},
-    },
     transactMock: {
       transact: vi.fn(async (params) => {
         params.setPhase("preparing");
@@ -57,29 +45,7 @@ const mocks = vi.hoisted(
 );
 
 export const connectorMock = mocks.connectorMock;
-export const queryMock = mocks.queryMock;
 export const transactMock = mocks.transactMock;
-
-vi.mock(
-  import("@tanstack/react-query"),
-  async (importActual: () => Promise<typeof ReactQueryModule>) => {
-    const actual = await importActual();
-    const React = await import("react");
-    const QueryClientProvider: typeof ReactQueryModule.QueryClientProvider = ({
-      children,
-    }) => React.createElement(React.Fragment, undefined, children);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, @typescript-eslint/promise-function-async, no-restricted-syntax -- Query mock returns captured test state through React Query's overloaded hook type.
-    const useQuery = ((options: unknown): unknown => {
-      queryMock.options = options;
-      return queryMock.result;
-    }) as typeof ReactQueryModule.useQuery;
-    return {
-      ...actual,
-      QueryClientProvider,
-      useQuery,
-    };
-  },
-);
 
 vi.mock(import("@ckb-ccc/connector-react"), async () => {
   const React = await import("react");
@@ -95,23 +61,23 @@ vi.mock(import("@ckb-ccc/connector-react"), async () => {
 
 vi.mock(import("../../../src/action/actionTransaction.ts"), () => transactMock);
 
-// Every preview the SDK builds has nothing to sign, as for an account with nothing to collect.
+// The SDK's read and build are its own tests'; each test here scripts what they return.
 vi.mock(import("@ickb/sdk"), async (importActual) => {
   const { ickb: actual } = await importActual();
   return {
-    ickb: {
-      ...actual,
-      buildConversionTransaction: vi.fn(async () => {
-        await Promise.resolve();
-        return { ok: false as const, reason: "nothing-to-collect" as const };
-      }),
-    },
+    ickb: { ...actual, readState: vi.fn(), buildConversionTransaction: vi.fn() },
   };
 });
 
+// Without a window TanStack Query takes Node for a server and schedules no polling.
+environmentManager.setIsServer(() => false);
+// TanStack Query batches its notifications in a setTimeout(0), which fake timers set during a
+// tick move a millisecond on, out of a zero advance's reach; a microtask lands them in act.
+notifyManager.setScheduler((callback) => {
+  queueMicrotask(callback);
+});
+
 beforeEach(() => {
-  queryMock.options = undefined;
-  queryMock.result = {};
   connectorMock.ccc.client = new StubClient({ addressPrefix: "ckb" });
   connectorMock.ccc.close.mockClear();
   connectorMock.ccc.open.mockClear();
@@ -120,47 +86,21 @@ beforeEach(() => {
   connectorMock.ccc.signerInfo = undefined;
   connectorMock.signer = undefined;
   transactMock.transact.mockClear();
+  vi.mocked(ickb.readState).mockReset();
+  // By default every preview has nothing to sign, as for an account with nothing to collect.
+  vi.mocked(ickb.buildConversionTransaction)
+    .mockReset()
+    .mockResolvedValue({ ok: false, reason: "nothing-to-collect" });
   vi.stubGlobal("localStorage", storage());
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // The app's one query client outlives a test; each starts on an empty cache.
+  const { queryClient } = await import("../../../src/app/interfaceConfig.ts");
+  queryClient.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
-export function quoteStateOptions(): {
-  queryKey: readonly unknown[];
-  queryFn: (() => Promise<QuoteState>) | SkipToken;
-} {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Query mock options are captured from the production hook call.
-  return queryMock.options as {
-    queryKey: readonly unknown[];
-    queryFn: (() => Promise<QuoteState>) | SkipToken;
-  };
-}
-
-export function txPreviewQueryOptions(): {
-  enabled: boolean;
-  queryKey: readonly unknown[];
-  queryFn: (() => Promise<TxInfo>) | SkipToken;
-} {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Query mock options are captured from the production hook call.
-  return queryMock.options as {
-    enabled: boolean;
-    queryKey: readonly unknown[];
-    queryFn: (() => Promise<TxInfo>) | SkipToken;
-  };
-}
-
-/** The captured query function, which the test expects not to be parked. */
-export function queryFnOf<T>(options: {
-  queryFn: (() => Promise<T>) | SkipToken;
-}): () => Promise<T> {
-  if (options.queryFn === skipToken) {
-    throw new Error("The query is parked");
-  }
-  return options.queryFn;
-}
 
 function storage(): Pick<Storage, "getItem" | "setItem"> {
   const values = new Map<string, string>();

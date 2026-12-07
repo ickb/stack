@@ -10,7 +10,6 @@ import {
   type Action,
   type QuoteState,
   type RootConfig,
-  type TxInfo,
   type WalletConfig,
   type WalletConfigGate,
 } from "./modules.ts";
@@ -39,12 +38,6 @@ export function actionProps(): Parameters<typeof Action>[0] {
     retryState: vi.fn<() => void>(),
   };
 }
-
-/** What the SDK's build returns by default: nothing to sign. */
-export const nothingToSign: TxInfo = Object.freeze({
-  ok: false,
-  error: "Nothing to collect yet",
-});
 
 export function l1State(): ickb.State {
   return state({

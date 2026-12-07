@@ -16,6 +16,7 @@ import {
   chainFromClient,
   clients,
   LandingPage,
+  queryClient,
   SwitchingWalletNetwork,
   WalletConfigGate,
   WalletGate,
@@ -28,7 +29,11 @@ type LandingProps = Parameters<typeof LandingPage>[0];
 describe("hook-based wallet gate", () => {
   it("selects wallet gate branches from connector and signer state", async () => {
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckt" });
-    const { result, rerender, unmount } = await renderHook(() => WalletGate(), undefined);
+    const { result, rerender, unmount } = await renderHook(
+      () => WalletGate(),
+      undefined,
+      { queryClient },
+    );
     const landing = result.current;
     expect(landing.type).toBe(LandingPage);
     // The draft starts empty, converting CKB to iCKB.
@@ -192,7 +197,7 @@ describe("hook-based wallet gate", () => {
         throw new Error("blocked");
       },
     });
-    const gate = await renderHook(() => WalletGate(), undefined);
+    const gate = await renderHook(() => WalletGate(), undefined, { queryClient });
     expect(gate.result.current.type).toBe(LandingPage);
     await gate.unmount();
 
