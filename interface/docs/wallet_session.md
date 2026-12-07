@@ -11,7 +11,7 @@ The tabs exist because CCC connector 2.4.1 shows its network list only after a w
 
 The app saves the chain of the client under `ickb-selected-chain` in `localStorage`, so a reload lands on the last network; a first visit lands on mainnet.
 
-The app creates one client per chain on the CCC public endpoints. On testnet, a faucet link shows beside CKB while there's none to convert.
+The app creates one client per chain on the CCC public endpoints. On testnet, a faucet link always shows under CKB, except where CKB Max takes its place ([Max](balances.md#max)).
 
 ## Node answers and the clock
 
