@@ -9,7 +9,7 @@ The details behind the [SDK README](../README.md), one topic per page:
 - [Limits of one transaction](transaction_limits.md): the script bounds, the input shares, outputs per conversion.
 - [Building a conversion](transaction_completion.md): direct first, always an order, every transaction tidies up.
 - [What a build returns](build_result.md): the result fields, who owns the outputs, amount zero.
-- [History](history.md): `readHistory`, one entry per conversion, one scan per lock, outputs-only amounts, known gaps.
+- [History](history.md): `readHistory`, listing only completed conversions, what it leaves out.
 - [Signing and broadcast](signing_and_broadcast.md): the client cache, the checks before a send, the transaction hash.
 - [Confirmation](confirmation.md): the steps after `sent` and when a commit ends.
 - [Pool maturity estimates](pool_maturity_estimates.md): how an order is dated, where the date shows up, what the model leaves out.

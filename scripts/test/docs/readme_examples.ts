@@ -12,6 +12,7 @@ for (const [readme, example] of [
   ["sdk/README.md", "client.ts"],
   ["sdk/README.md", "convert.ts"],
   ["sdk/README.md", "positions_and_history.ts"],
+  ["sdk/docs/history.md", "completed_history.ts"],
   ["sdk/docs/signing_and_broadcast.md", "pending_sends.ts"],
   ["sdk/docs/state_read.md", "pass_state.ts"],
 ] as const) {
