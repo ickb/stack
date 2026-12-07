@@ -382,6 +382,23 @@ describe("readHistory", () => {
     ]);
   });
 
+  it("counts no order for a mint naming an untyped cell at the account", async () => {
+    // The index pairs a plain cell with an order-locked mint naming it, in one body.
+    const phantom = conversion(USER, "e3", { receipt: false, order: false });
+    const mint = makeOrderCell({
+      ckbUnoccupied: ORDER_CKB,
+      udtValue: 0n,
+      info: directionalInfo(),
+      master: { type: "relative", value: Relative.create(1n) },
+      outPoint: { txHash: hash("00"), index: 0n },
+    });
+    phantom.addOutput(mint.cell.cellOutput, mint.cell.outputData);
+    phantom.addOutput({ capacity: ccc.fixedPointFrom(74), lock: USER });
+    const { signer } = history(new Map([[USER, [record(phantom, 5n, 0n)]]]), [phantom]);
+
+    await expect(all(signer)).resolves.toEqual([]);
+  });
+
   it("stops reading when the caller stops: one page per address for the first entry", async () => {
     const bodies = Array.from({ length: 11 }, (_, index) =>
       conversion(USER, (0xf0 + index).toString(16)),

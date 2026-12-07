@@ -154,7 +154,6 @@ async function findSimpleOrders(client: ccc.Client): Promise<OrderCell[]> {
 async function findAllMasters(
   client: ccc.Client,
 ): Promise<Array<{ master: ccc.Cell; blockNumber: ccc.Num }>> {
-  // An exact type search returns master cells only, so nothing re-filters here.
   const cells = await findCells(client, {
     script: ORDER,
     scriptType: "type",
@@ -207,8 +206,9 @@ async function findOrigin(
 
 /**
  * The mint order `transaction` created beside `master`, one of its outputs, dated by
- * `blockNumber`, the transaction's block; none when it holds no such order or, ambiguous,
- * two. The scan's origins and the history's orders both read it.
+ * `blockNumber`, the transaction's block; none when the master output isn't typed by the
+ * order script, or the transaction holds no such order or, ambiguous, two. The scan's
+ * origins and the history's orders both read it.
  */
 export function mintOrderOf(
   transaction: ccc.Transaction,
@@ -216,12 +216,15 @@ export function mintOrderOf(
   blockNumber: ccc.Num,
 ): OrderCell | undefined {
   const { txHash, index: masterIndex } = master;
+  // Checked in the body, which the caller has checked against its hash, not in a scan
+  // answer: a node could pair any cell with an order naming it.
+  if (transaction.outputs[Number(masterIndex)]?.type?.eq(ORDER) !== true) {
+    return undefined;
+  }
   let origin: OrderCell | undefined;
   for (const [i, output] of [...transaction.outputCells].entries()) {
+    // The master itself is never one: it is typed by the order script, not by iCKB.
     const index = BigInt(i);
-    if (index === masterIndex) {
-      continue;
-    }
     const cell = ccc.Cell.from({
       cellOutput: output.cellOutput,
       outputData: output.outputData,

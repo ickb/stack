@@ -231,8 +231,9 @@ function partsOf(
       ? [{ direction: "ickb-to-ckb", amount: 0n, request }]
       : [];
   }
-  // Only a master has a mint naming it, so any other cell finds none. The block only dates
-  // the order, never its amounts, and a cached body may lack it.
+  // mintOrderOf finds a mint only beside an output the body types as a master, so any other
+  // cell finds none. The block only dates the order, never its amounts, and a cached body
+  // may lack it.
   const mint = mintOrderOf(transaction, cell.outPoint, 0n);
   if (mint === undefined) {
     return [];
