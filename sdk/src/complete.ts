@@ -135,7 +135,7 @@ async function completeFee(
 }
 
 /**
- * Completes the first candidate that the real completer can fund.
+ * Builds and completes each candidate in turn, returning the first the real completer can fund.
  *
  * @remarks
  * Only completion knows what a transaction costs once markers, remainder orders, change, and
@@ -146,12 +146,11 @@ async function completeFee(
  */
 export async function completeFirstFundable<T>(
   candidates: Iterable<T>,
-  build: (candidate: T) => ccc.Transaction,
-  complete: (tx: ccc.Transaction) => Promise<CompleteTransactionResult>,
+  attempt: (candidate: T) => Promise<CompleteTransactionResult>,
 ): Promise<(CompletedTransaction & { ok: true; candidate: T }) | CompletionFailure> {
   let failure: CompletionFailure | undefined;
   for (const candidate of candidates) {
-    const done = await complete(build(candidate));
+    const done = await attempt(candidate);
     if (done.ok) {
       return { ...done, candidate };
     }

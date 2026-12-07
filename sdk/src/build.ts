@@ -144,21 +144,18 @@ async function buildConversion(
       minimum: minimumOrderAmount(ckbToIckb, state),
     };
   }
-  const done = await completeFirstFundable(
-    plans,
-    (candidate) => {
-      let partial = buildBaseTransaction(ccc.Transaction.default(), state, {
-        deposits: candidate.selectedDeposits,
-        lock,
-      });
-      // A receipt for no deposits is refused on chain, so the deposit step needs one.
-      if (candidate.depositCount > 0) {
-        partial = deposit(partial, candidate.depositCount, state.depositCapacity, lock);
-      }
-      return mint(partial, lock, candidate.order.estimate.info, candidate.order.amounts);
-    },
-    async (partial) => completeTransaction(partial, { signer, state }),
-  );
+  const done = await completeFirstFundable(plans, async (candidate) => {
+    let partial = buildBaseTransaction(ccc.Transaction.default(), state, {
+      deposits: candidate.selectedDeposits,
+      lock,
+    });
+    // A receipt for no deposits is refused on chain, so the deposit step needs one.
+    if (candidate.depositCount > 0) {
+      partial = deposit(partial, candidate.depositCount, state.depositCapacity, lock);
+    }
+    partial = mint(partial, lock, candidate.order.estimate.info, candidate.order.amounts);
+    return completeTransaction(partial, { signer, state });
+  });
   if (!done.ok) {
     return buildFailure(done);
   }

@@ -326,35 +326,29 @@ describe("completeFirstFundable", () => {
       return { ok: true, tx: candidate, networkFee: 0n };
     };
 
-    const funded = await completeFirstFundable(
-      [3, 2, 1],
-      (count) => {
-        attempts.push(count);
-        return transactionWithOutputs(count, script("11"));
-      },
-      complete,
-    );
+    const funded = await completeFirstFundable([3, 2, 1], async (count) => {
+      attempts.push(count);
+      return complete(transactionWithOutputs(count, script("11")));
+    });
 
     expect(attempts).toEqual([3, 2]);
     expect(funded).toMatchObject({ candidate: 2 });
     await expect(
-      completeFirstFundable([3], () => transactionWithOutputs(3, script("11")), complete),
+      completeFirstFundable([3], async () =>
+        complete(transactionWithOutputs(3, script("11"))),
+      ),
     ).resolves.toEqual({ ok: false, reason: "dao-output-limit" });
-    await expect(completeFirstFundable([], () => tx, complete)).rejects.toThrow(
+    await expect(completeFirstFundable([], async () => complete(tx))).rejects.toThrow(
       "No candidate could be completed",
     );
   });
 
   it("propagates what the completion throws", async () => {
     await expect(
-      completeFirstFundable(
-        [1],
-        () => tx,
-        async () => {
-          await Promise.resolve();
-          throw new TypeError("fetch failed");
-        },
-      ),
+      completeFirstFundable([1], async () => {
+        await Promise.resolve();
+        throw new TypeError("fetch failed");
+      }),
     ).rejects.toThrow("fetch failed");
   });
 });

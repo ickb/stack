@@ -84,14 +84,10 @@ export async function buildTransaction(
   }
 
   let attempts = 0;
-  const completion = await completeFirstFundable(
-    cores,
-    (core) => {
-      attempts += 1;
-      return buildCore(state, matched, core);
-    },
-    async (tx) => runtime.completeTransaction(tx, state),
-  );
+  const completion = await completeFirstFundable(cores, async (core) => {
+    attempts += 1;
+    return runtime.completeTransaction(buildCore(state, matched, core), state);
+  });
   if (!completion.ok) {
     return skipped("no_fundable_candidate", decision({ kind: "none" }, attempts));
   }
