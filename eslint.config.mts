@@ -138,7 +138,7 @@ const localPlugin: ESLint.Plugin = {
 };
 
 export default defineConfig(
-  { ignores: ["**/dist/**"] },
+  { ignores: ["**/dist/**", "**/coverage/**", "reports/**", ".stryker-tmp/**"] },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   eslint.configs.recommended,
   sonarjs.configs.recommended,
