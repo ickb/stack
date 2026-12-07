@@ -8,7 +8,7 @@ Only completion knows if a plan is affordable: markers, remainder orders, change
 
 Direct-first favors a known claim date with no order fee over a faster estimated fill by the bot. So a user may get a direct withdrawal days away even when an order could fill in minutes. The [estimate](pool_maturity_estimates.md) describes the chosen plan; it doesn't rank plans.
 
-Withdrawals pick ready deposits earliest claim first. They skip the [ring anchors](../node/docs/maturity_ring.md#the-segments) that keep the pool maturities spread out. So when every ready deposit is an anchor, only an order plan is left.
+Withdrawals pick ready deposits earliest claim first. They skip the [ring anchors](../node/docs/rebalancing.md#the-maturity-ring) that keep the pool maturities spread out. So when every ready deposit is an anchor, only an order plan is left.
 
 ## Always an order
 

@@ -4,8 +4,7 @@ The details behind the [node actors](../README.md), one topic per page:
 
 - [Bot policy](policy.md): what one turn does, in which order, why completion owns affordability, why the reserve isn't a final check.
 - [Matching](matching.md): how fills are picked, the partial cap, the refill coupling.
-- [Rebalancing](rebalancing.md): the iCKB band, the deposit and withdrawal rules, the stress line.
-- [The maturity ring](maturity_ring.md): how deposit maturities spread over a DAO cycle.
+- [Rebalancing](rebalancing.md): the iCKB band, the stress line, the maturity ring.
 - [Operating assumptions](operating_assumptions.md): the node, the funding, recovery.
 - [Runtime config](runtime_config.md): the environment variables, the RPC list, the key file and the fee cap.
 - [The loop](loop.md): the ten-minute cadence, the six-hour exit, the warm cache, withdrawal timing and the restart cost.

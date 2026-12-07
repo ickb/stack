@@ -74,6 +74,18 @@ export interface RebalancePlan {
  * Refill under 2,000 iCKB keeping the reserve; seed the ring keeping one deposit more, the
  * line stress restores, measured on total CKB. Withdraw ready surplus while over 120,000 iCKB, keeping 20,000;
  * anchors too under stress. Rationale in node/docs/rebalancing.md.
+ *
+ * The stress line counts the reserve: a matured cap anchor returns about a deposit's
+ * capacity, under its cost by the receipt and fees, so a line beyond the reserve was never
+ * restored by one anchor and a quiet bot settled near two deposits of CKB. Requests in
+ * flight count, or a second anchor goes to the same dip. A coverage deposit keeps the line,
+ * so it can't cause stress: keeping only the reserve let stress withdraw the next segment's
+ * anchor, which the matured CKB then seeded again. The refill keeps only the reserve: a bot
+ * with one deposit of CKB and no iCKB gets CKB only from buyers, who need its iCKB.
+ * Rejected: gating stress on the book, which an owner can cancel through any interface
+ * while a request can't be taken back; a fraction of a deposit as the line, since
+ * immediate service saturates at one deposit; more than one, which removes a seed from
+ * every levelling cycle for a tail partials already cover.
  */
 export function planRebalance(input: RebalanceInput): RebalancePlan {
   const { tip, lockUp, ickb, ckb, pendingCkb, depositCost, poolDeposits } = input;
