@@ -22,11 +22,6 @@ import type {
   Runtime,
 } from "./types.ts";
 
-interface MatchOutcome {
-  match: TurnMatch;
-  tx: ccc.Transaction;
-}
-
 function matchReason(match: TurnMatch, state: StateInternals): BotMatchReason {
   if (match.partials.length > 0) {
     return "matched";
@@ -50,8 +45,16 @@ export async function buildTransaction(
   runtime: Runtime,
   state: StateInternals,
 ): Promise<BuildTransactionResult> {
-  const matched = matchOutcome(state);
-  const { match } = matched;
+  const match = matchTurn({
+    orders: state.orderBook,
+    // What one transaction can spend, from the cells it is offered.
+    ckb: spendableCkb(state.ckbConvertible),
+    udt: state.ickbConvertible,
+    exchangeRatio: state.exchangeRatio,
+    feeRate: state.feeRate,
+    seed: seedOf(state.tip.hash),
+  });
+  const matchTx = addMatch(ccc.Transaction.default(), match);
   const plan = planRebalance({
     tip: state.tip,
     lockUp: state.lockUp,
@@ -77,7 +80,7 @@ export async function buildTransaction(
     core: Core,
     attempts: number,
     built?: { tx: ccc.Transaction; networkFee: bigint },
-  ): BotDecision => buildDecision({ state, matched, plan, core, attempts, built });
+  ): BotDecision => buildDecision({ state, match, plan, core, attempts, built });
 
   if (cores.length === 0) {
     return skipped("no_actions", decision({ kind: "none" }, 0));
@@ -86,7 +89,7 @@ export async function buildTransaction(
   let attempts = 0;
   const completion = await completeFirstFundable(cores, async (core) => {
     attempts += 1;
-    return runtime.completeTransaction(buildCore(state, matched, core), state);
+    return runtime.completeTransaction(buildCore(state, matchTx, core), state);
   });
   if (!completion.ok) {
     return skipped("no_fundable_candidate", decision({ kind: "none" }, attempts));
@@ -108,19 +111,6 @@ export async function buildTransaction(
     },
     { broadcastBefore },
   );
-}
-
-function matchOutcome(state: StateInternals): MatchOutcome {
-  const match = matchTurn({
-    orders: state.orderBook,
-    // What one transaction can spend, from the cells it is offered.
-    ckb: spendableCkb(state.ckbConvertible),
-    udt: state.ickbConvertible,
-    exchangeRatio: state.exchangeRatio,
-    feeRate: state.feeRate,
-    seed: seedOf(state.tip.hash),
-  });
-  return { match, tx: addMatch(ccc.Transaction.default(), match) };
 }
 
 /**
@@ -172,11 +162,11 @@ function withdrawalCores({
  */
 function buildCore(
   state: StateInternals,
-  matched: MatchOutcome,
+  matchTx: ccc.Transaction,
   core: Core,
 ): ccc.Transaction {
   let tx = buildBaseTransaction(
-    matched.tx.clone(),
+    matchTx.clone(),
     state,
     core.kind === "withdraw"
       ? { deposits: core.deposits, lock: state.changeLock }
@@ -190,20 +180,19 @@ function buildCore(
 
 function buildDecision({
   state,
-  matched,
+  match,
   plan,
   core,
   attempts,
   built,
 }: {
   state: StateInternals;
-  matched: MatchOutcome;
+  match: TurnMatch;
   plan: RebalancePlan;
   core: Core;
   attempts: number;
   built?: { tx: ccc.Transaction; networkFee: bigint };
 }): BotDecision {
-  const { match } = matched;
   const actions: BotActions = {
     matchedOrders: match.partials.length,
     deposits: core.kind === "deposit" ? 1 : 0,
