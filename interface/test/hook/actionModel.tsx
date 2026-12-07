@@ -24,7 +24,7 @@ import { expect, it, vi } from "vitest";
 import type * as ActionTransaction from "../../src/action/actionTransaction.ts";
 import { ORDER_CELLS, state, txWithInput } from "../action/fixtures/transaction.ts";
 import { elementProps } from "../support/react.ts";
-import { inAct, renderHook } from "../support/renderHook.ts";
+import { deferred, inAct, renderHook } from "../support/renderHook.ts";
 import { walletConfig } from "./fixtures/data.ts";
 import { transactMock } from "./fixtures/environment.ts";
 import {
@@ -44,7 +44,7 @@ type Plan = Sdk.ConversionTransactionResult;
 type SendablePlan = Extract<Plan, { ok: true }>;
 type Refusal = Extract<Plan, { ok: false }>;
 type Phase = "idle" | "preparing" | "signing" | "confirming";
-type Resolvers<T> = ReturnType<typeof Promise.withResolvers<T>>;
+type Resolvers<T> = ReturnType<typeof deferred<T>>;
 type Answer = Sdk.CommitStep | Error;
 
 // The environment mocks the attempt for the other hook tests; here it runs for real.
@@ -450,20 +450,20 @@ class Network {
       this.failing -= 1;
       throw new Error("read failed");
     }
-    const read = Promise.withResolvers<Sdk.State>();
+    const read = deferred<Sdk.State>();
     this.reads.push(read);
     return read.promise;
   }
 
   public async build(): Promise<Plan> {
-    const build = Promise.withResolvers<Plan>();
+    const build = deferred<Plan>();
     this.builds.push(build);
     return build.promise;
   }
 
   public async *commit(): AsyncGenerator<Sdk.CommitStep, void, undefined> {
     for (;;) {
-      this.wallet = Promise.withResolvers();
+      this.wallet = deferred<Answer>();
       const answer = await this.wallet.promise;
       if (answer instanceof Error) {
         throw answer;
