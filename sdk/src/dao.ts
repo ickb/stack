@@ -56,11 +56,13 @@ export function isDaoWithdrawalRequest(cell: ccc.CellAny): boolean {
  * Broadcast: the signed request is sent only while the tip is before the earliest selected
  * claim less `broadcastReserve`, else it is refused before broadcast.
  *
- * Every preset keeps `0 < broadcastReserve < minLockUp < maxLockUp`, with `minLockUp` under
- * one DAO cycle: a reserve of zero would send up to the claim itself, a reserve at or past
- * the margin leaves no fresh tip, a maximum at or below the margin selects nothing, and so
- * does a margin of a cycle, since every claim lies within one. Only the two presets below
- * reach the read, so their unit test pins it rather than a check on every read.
+ * Every preset keeps `0 < broadcastReserve < minLockUp < maxLockUp <= one DAO cycle`: a
+ * reserve of zero would send up to the claim itself, a reserve at or past the margin leaves
+ * no fresh tip, a maximum at or below the margin selects nothing, and so does a margin of a
+ * cycle, since every claim lies within one (CCC's calcDaoClaimEpoch). A maximum past a cycle
+ * would read a rolled claim as ready, though its deadline, the unrolled claim less the
+ * reserve, has passed. Only the two presets below reach the read, so their unit test pins
+ * it rather than a check on every read.
  */
 export interface LockUpPolicy {
   minLockUp: ccc.Epoch;
@@ -118,16 +120,11 @@ export function depositMaturity(
   tip: ccc.ClientBlockHeader,
   { minLockUp, maxLockUp }: LockUpPolicy,
 ): { maturity: ccc.Epoch; isReady: boolean } {
-  const cycle = ccc.Epoch.OneNervosDaoCycle;
   const maturity =
-    claim.compare(minLockUp.add(tip.epoch)) <= 0 ? claim.add(cycle) : claim;
-  // Every claim lies within a cycle of the tip (CCC's calcDaoClaimEpoch), so a window past
-  // one cycle adds nothing but a rolled claim, whose deadline, the unrolled claim less the
-  // reserve, has already passed: the send would refuse every plan that selected it.
-  // At exactly one cycle both branches are the cycle.
-  // Stryker disable next-line EqualityOperator: see above.
-  const max = maxLockUp.compare(cycle) > 0 ? cycle : maxLockUp;
-  return { maturity, isReady: max.add(tip.epoch).compare(maturity) > 0 };
+    claim.compare(minLockUp.add(tip.epoch)) <= 0
+      ? claim.add(ccc.Epoch.OneNervosDaoCycle)
+      : claim;
+  return { maturity, isReady: maxLockUp.add(tip.epoch).compare(maturity) > 0 };
 }
 
 /**

@@ -33,7 +33,7 @@ TanStack Query's structural sharing rebuilds a refetched plain object from its s
 
 [`src/dao.ts`](../src/dao.ts) defines two presets. A person can leave a wallet popup open, so `WALLET_LOCK_UP` has wider margins than `BOT_LOCK_UP`.
 
-Each preset can send a fresh, ready request: `0 < broadcastReserve < minLockUp < maxLockUp`, with `minLockUp` under one DAO cycle. Only those two policies reach the read, so a unit test on them pins the rule, rather than a check on every read. Every claim lies within a cycle of the tip, so a `maxLockUp` past one cycle is clamped to it rather than refused.
+Each preset can send a fresh, ready request: `0 < broadcastReserve < minLockUp < maxLockUp`, with `maxLockUp` at most one DAO cycle. Only those two policies reach the read, so a unit test on them pins the rule, rather than a check on every read.
 
 A policy option on `readState` was left out. Under `WALLET_LOCK_UP` a direct withdrawal may have to be sent as little as thirty minutes after its build. So a signer slower than that, such as a multisig collecting signatures over hours, can see a direct iCKB to CKB conversion end `expired`, again after each rebuild. Taking a policy would add the runtime check above to every read, for custodians nobody has asked for yet. Reopen when one does.
 
