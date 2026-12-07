@@ -41,7 +41,7 @@ Why the parent, not the tip: a tip can still lose a one-block race. A transactio
 
 ## Pool and APY
 
-`state.poolCkb` sums the pool deposits the node lists, each read from a verified body: a node can only leave deposits out. `state.apyPercent` reads the DAO rate of the live tip and its parent, both checked against their hashes and linked by the parent hash. A node can still invent a consistent pair, so the APY is for display: nothing plans or signs from it.
+`state.poolCkb` sums the pool deposits the node lists in its raw `get_cells` answer, which nothing verifies: a lying node can leave deposits out, inflate them or invent some, so the figure is for display. A forged deposit that reaches a build is still caught at the send, which reads every input from its creating transaction (`verifiedInputs`) and refuses one that differs or that no known transaction created. `state.apyPercent` reads the DAO rate of the live tip and its parent, both checked against their hashes and linked by the parent hash. A node can still invent a consistent pair, so the APY is for display: nothing plans or signs from it.
 
 ## The cache
 
