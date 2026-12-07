@@ -56,13 +56,8 @@ export function matchTurn({
 }): TurnMatch {
   const fee = partialOrderFee(orders, feeRate);
   const cost = fillCost(fee, exchangeRatio);
-  const pool = [
-    ...new Map(
-      orders.map((group) => [group.order.cell.outPoint.toHex(), group]),
-    ).values(),
-  ];
   const matchers = shuffled(
-    pool.flatMap((group) =>
+    orders.flatMap((group) =>
       [true, false].flatMap(
         (isCkb2Udt) => OrderMatcher.from(group, isCkb2Udt, fee) ?? [],
       ),
