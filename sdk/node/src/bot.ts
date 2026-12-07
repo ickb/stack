@@ -3,6 +3,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { completeTransaction } from "../../src/complete.ts";
 import { BOT_TURN_MS } from "../../src/conversion/maturity.ts";
 import { commitTransaction } from "../../src/send/commit_transaction.ts";
+import { CACHE_SIZES } from "../../src/utils/utils.ts";
+import { BotCache } from "./bot/cache.ts";
 import { readBotMaxFeeRate } from "./bot/config.ts";
 import { BotEventEmitter, createProcessId } from "./bot/events.ts";
 import { runBotTurn } from "./bot/turn.ts";
@@ -29,7 +31,7 @@ const events = new BotEventEmitter({ chain, processId: createProcessId() });
 events.emit({ type: "bot.turn.started" });
 let clientOwner: ccc.Owner<ccc.Client> | undefined;
 try {
-  clientOwner = createPublicClient(chain, rpcUrls);
+  clientOwner = createPublicClient(chain, rpcUrls, new BotCache(...CACHE_SIZES));
   const client = clientOwner.value;
   await verifyChainPreflight(client, chain);
   const { signer, address, primaryLock, accountLocks } = await keyAccount(
@@ -45,7 +47,8 @@ try {
     accountLocks,
     ...(maxFeeRate === undefined ? {} : { maxFeeRate }),
     // Completion, not buildConversionTransaction: a rebuild over the bot's own pending send
-    // is its fee bump, which that build would refuse as inputs-pending.
+    // is its fee bump, which that build would refuse as inputs-pending; the commit checks the
+    // same marks, which BotCache never keeps.
     completeTransaction: async (tx, state) => completeTransaction(tx, { signer, state }),
     commitTransaction: (built) => commitTransaction(signer, built),
   };

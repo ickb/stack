@@ -18,6 +18,8 @@ The process keeps the CCC cache across turns, so a turn rescans the cells but ta
 
 One case remains. A header one endpoint invented under its own hash passes the check, and the bot reads it again every turn. It can make the bot skip a ready withdrawal until the process ends. That's the price of a warm cache.
 
+The bot's cache keeps no pending marks ([`BotCache`](../src/bot/cache.ts)). Its next turn rebuilds over the inputs of a send still pending, its fee bump, and the commit refuses inputs the cache marks pending ([the client cache](../../docs/signing_and_broadcast.md#the-client-cache)). The accepted cost: CCC no longer skips the bot's own pending inputs. The bot reads its cells through the SDK's scans, and spending them again is the bump. Rejected: clearing the cache after an unresolved send or every turn, which drops the cached transaction bodies, so more node reads; marking the bump's own inputs usable before each commit, precise but a step to remember; replacing the method on the instance at runtime.
+
 ## Why six hours
 
 A process that never fails keeps whatever no failure clears: a fallback endpoint it stays on while that node lags, a cached invented header, or a node whose indexer stopped, which only hides new orders. Six hours bounds that with four cold turns a day.

@@ -85,13 +85,15 @@ export async function verifyChainPreflight(
  * Opens the public client for one chain, owned by the caller: the configured `rpcUrls` are
  * the only endpoints, tried in the order given. The SDK verifies what it reads through it. The
  * caller disposes the owner when it is done, so the sockets close and the process can exit.
+ * `cache` defaults to CCC's memory cache at the SDK's sizes.
  */
 export function createPublicClient(
   chain: SupportedChain,
   rpcUrls: readonly [string, ...string[]],
+  cache: ccc.ClientCache = new ccc.ClientCacheMemory(...CACHE_SIZES),
 ): ccc.Owner<ccc.Client> {
   return (chain === "mainnet" ? ccc.ClientPublicMainnet : ccc.ClientPublicTestnet).open({
-    cache: new ccc.ClientCacheMemory(...CACHE_SIZES),
+    cache,
     urls: rpcUrls,
     timeout: RPC_TIMEOUT_MS,
   });

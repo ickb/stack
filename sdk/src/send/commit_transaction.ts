@@ -76,6 +76,7 @@ export async function* commitTransaction(
   // The build's check again, last before the prompt: a send through this client since the
   // build, such as one made while the app sat on a preview, would get this one refused
   // after the user signed it. With one prompt at a time, none can mark an input after it.
+  // No exemption: the bot's cache keeps no marks (sdk/node/src/bot/cache.ts).
   if (await spendsPending(signer.client, requested)) {
     yield { ok: false, reason: "inputs-pending", txHash: prepared.hash() };
     return;
