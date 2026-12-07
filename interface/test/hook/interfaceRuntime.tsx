@@ -9,12 +9,11 @@ import { renderHook } from "../support/renderHook.ts";
 import { quoteStateQuery, rootConfig } from "./fixtures/data.ts";
 import { queryMock, quoteStateOptions } from "./fixtures/environment.ts";
 import {
+  clients,
   createRootConfig,
   Interface,
   liveQuoteStatus,
-  mainnetClient,
   queryClient,
-  testnetClient,
   useQuoteState,
   walletLabel,
   type RootConfig,
@@ -29,14 +28,14 @@ describe("hook-based interface runtime", () => {
     expect(
       elementProps<{ defaultClient: unknown; name: string }>(testnetProvider),
     ).toMatchObject({
-      defaultClient: testnetClient,
+      defaultClient: clients.testnet,
       name: "iCKB DApp",
     });
 
     globalThis.localStorage.setItem("ickb-selected-chain", "bad");
     const mainnetProvider = cccProviderElement(Interface());
     expect(elementProps<{ defaultClient: unknown }>(mainnetProvider).defaultClient).toBe(
-      mainnetClient,
+      clients.mainnet,
     );
     // The connector's look, pinned as the layout is (docs/layout.md).
     const { icon, connectorProps } = elementProps<{
@@ -52,11 +51,11 @@ describe("hook-based interface runtime", () => {
     expect(
       elementProps<{ clientOptions: unknown }>(mainnetProvider).clientOptions,
     ).toEqual<Array<{ name: string; client: ccc.Client }>>([
-      { name: "Mainnet", client: mainnetClient },
-      { name: "Testnet", client: testnetClient },
+      { name: "Mainnet", client: clients.mainnet },
+      { name: "Testnet", client: clients.testnet },
     ]);
     // Both clients hold the SDK's pool-sized cache, not CCC's smaller default.
-    for (const client of [mainnetClient, testnetClient]) {
+    for (const client of [clients.mainnet, clients.testnet]) {
       expect(client.cache).toEqual(new ccc.ClientCacheMemory(...ickb.CACHE_SIZES));
     }
   });

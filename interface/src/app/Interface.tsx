@@ -4,13 +4,7 @@ import { StrictMode, type JSX } from "react";
 import { chainName } from "../shared/utils.ts";
 import { savedSelectedChain } from "../wallet/cccConnection.ts";
 import { WalletGate } from "../wallet/WalletGate.tsx";
-import {
-  appName,
-  connectorStyle,
-  mainnetClient,
-  queryClient,
-  testnetClient,
-} from "./interfaceConfig.ts";
+import { appName, clients, connectorStyle, queryClient } from "./interfaceConfig.ts";
 import appIcon from "/favicon.png?url";
 
 export default function Interface(): JSX.Element {
@@ -20,12 +14,10 @@ export default function Interface(): JSX.Element {
         <CccProvider
           name={appName}
           icon={`https://ickb.org${appIcon}`}
-          defaultClient={
-            savedSelectedChain() === "mainnet" ? mainnetClient : testnetClient
-          }
+          defaultClient={clients[savedSelectedChain()]}
           clientOptions={[
-            { name: chainName.mainnet, client: mainnetClient },
-            { name: chainName.testnet, client: testnetClient },
+            { name: chainName.mainnet, client: clients.mainnet },
+            { name: chainName.testnet, client: clients.testnet },
           ]}
           connectorProps={{
             style: connectorStyle,

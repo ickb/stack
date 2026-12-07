@@ -32,7 +32,7 @@ export const queryClient = new QueryClient({
 // the app's lifetime, so its owner is never disposed: the connector's network list borrows
 // them, and a chain tab lends the chosen one through an Owner the Provider may dispose
 // without effect. The SDK verifies what it reads through them.
-const clients = {
+export const clients = {
   mainnet: ccc.ClientPublicMainnet.open({
     cache: new ccc.ClientCacheMemory(...ickb.CACHE_SIZES),
   }).value,
@@ -40,8 +40,6 @@ const clients = {
     cache: new ccc.ClientCacheMemory(...ickb.CACHE_SIZES),
   }).value,
 };
-export const mainnetClient = clients.mainnet;
-export const testnetClient = clients.testnet;
 export function lendClient(chain: RootConfig["chain"]): ccc.Owner<ccc.Client> {
   return new ccc.OwnerUnique(clients[chain], () => {
     // Borrowed: the app keeps the client for its lifetime.

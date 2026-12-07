@@ -15,10 +15,9 @@ import {
 import { connectorMock } from "./fixtures/environment.ts";
 import {
   chainFromClient,
+  clients,
   LandingPage,
-  mainnetClient,
   SwitchingWalletNetwork,
-  testnetClient,
   WalletConfigGate,
   WalletGate,
   type ActionLayout,
@@ -149,7 +148,7 @@ describe("hook-based wallet gate", () => {
     await inAct(() => {
       landingView(result.current).selectChain("mainnet");
     });
-    expect(lendsClient(props, mainnetClient)).toBe(true);
+    expect(lendsClient(props, clients.mainnet)).toBe(true);
     expect(landingView(result.current).action).toBe("Connect wallet");
     await inAct(() => {
       vi.runAllTimers();
@@ -203,7 +202,7 @@ describe("hook-based wallet gate", () => {
     await inAct(() => {
       landingView(result.current).selectChain("testnet");
     });
-    expect(lendsClient(props, testnetClient)).toBe(true);
+    expect(lendsClient(props, clients.testnet)).toBe(true);
     await unmount();
   });
 });

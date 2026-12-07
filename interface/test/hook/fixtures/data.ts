@@ -5,9 +5,8 @@ import { vi } from "vitest";
 import { state } from "../../action/fixtures/transaction.ts";
 import {
   CKB,
-  mainnetClient,
+  clients,
   queryClient,
-  testnetClient,
   type Action,
   type L1StateType,
   type QuoteState,
@@ -85,7 +84,7 @@ export function walletConfig(): WalletConfig {
 export function rootConfig(chain: RootConfig["chain"]): RootConfig {
   return {
     chain,
-    cccClient: chain === "mainnet" ? mainnetClient : testnetClient,
+    cccClient: clients[chain],
     queryClient,
   };
 }
