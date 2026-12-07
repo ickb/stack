@@ -377,7 +377,8 @@ describe("projectState account values", () => {
           withdrawalValue({ ckbValue: value, isReady: true, byte: "32" }),
         ],
       }),
-    ).toBe(base + value - 2n * (input + header));
+      // Its request's witness names its deposit header: 28 bytes past an empty one.
+    ).toBe(base + value - 2n * (input + header) - 28n);
     const order = projectionOrderGroup({
       ckbValue: value,
       udtValue: 0n,

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { projectState } from "../../../src/conversion/projection.ts";
 import type { AccountState } from "../../../src/conversion/types.ts";
+import { DAO_HEADER_INDEX_LIMIT } from "../../../src/dao.ts";
 import type { OrderGroup } from "../../../src/order/cells.ts";
 import { makeOrderGroup } from "../../conversion/planning/support/sdk_order_support.ts";
 import { headerLike, state } from "../../transaction/base/support/sdk_core_support.ts";
@@ -28,6 +29,8 @@ const JOYID_WITNESS = ccc.hexFrom(new Uint8Array(1000));
 interface Held {
   account: Partial<AccountState>;
   orders?: OrderGroup[];
+  /** A high fee rate by default, so the fee bound counts beyond its margin. */
+  feeRate?: bigint;
 }
 type Holding = (fixture: BaseTransactionFixture) => Held;
 
@@ -80,6 +83,32 @@ const holdings: Array<[string, Holding]> = [
       },
     }),
   ],
+  [
+    "a full batch of ready withdrawals",
+    ({ botLock }): Held => ({
+      // A few kilobytes short of the bound then cost more than its one-CKB margin.
+      feeRate: 100_000_000n,
+      account: {
+        // iCKB, so the iCKB change the bound sets aside is spent, not slack for the fee.
+        nativeUdtCells: [
+          nativeUdtCell(ccc.fixedPointFrom(100), {
+            lock: botLock,
+            capacity: ccc.fixedPointFrom(146),
+            byte: "e1",
+          }),
+        ],
+        // As many as one transaction collects, each at its own two headers.
+        withdrawalGroups: Array.from({ length: DAO_HEADER_INDEX_LIMIT }, (_, index) =>
+          readyWithdrawalGroup({
+            ownerLock: botLock,
+            depositHeader: headerLike(10n + BigInt(index)),
+            withdrawalHeader: headerLike(1000n + BigInt(index)),
+            txHash: ccc.hexFrom(ccc.numBeToBytes(index + 1, 32)),
+          }),
+        ),
+      },
+    }),
+  ],
 ];
 
 describe("ckbConvertible", () => {
@@ -88,7 +117,7 @@ describe("ckbConvertible", () => {
     async (_, holding) => {
       const fixture = baseTransactionFixture();
       const { botLock } = fixture;
-      const { account: held, orders = [] } = holding(fixture);
+      const { account: held, orders = [], feeRate = 1_000_000n } = holding(fixture);
       const account: AccountState = {
         capacityCells: [plainCapacityCell(ccc.fixedPointFrom(5000), botLock, "e0")],
         nativeUdtCells: [],
@@ -105,8 +134,7 @@ describe("ckbConvertible", () => {
         tx.witnesses[0] = JOYID_WITNESS;
         return tx;
       });
-      // A high fee rate, so the fee bound counts beyond its margin.
-      const sampled = state({ feeRate: 1_000_000n });
+      const sampled = state({ feeRate });
       const projected = projectState(sampled, account, orders, botLock);
 
       const result = await buildConversionTransaction(
@@ -119,6 +147,8 @@ describe("ckbConvertible", () => {
       expect(projected.ckbConvertible).toBeGreaterThan(0n);
       expect(result).toMatchObject({ ok: true });
     },
+    // The full batch builds and completes some 500 inputs.
+    30_000,
   );
 
   it("is never negative", () => {

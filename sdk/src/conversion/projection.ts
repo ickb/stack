@@ -156,6 +156,9 @@ export function projectState(
 const ORDER_CELL_SIZE = 8 + ORDER.occupiedSize + ICKB_UDT.occupiedSize + 89;
 // The largest witness a supported wallet signs with: JoyID's, under a thousand bytes.
 const LARGEST_WITNESS_SIZE = 1000;
+// A withdrawal's witness: WitnessArgs (a 16-byte header and the 12-byte input type, a
+// length and the 8-byte header index) in its 4-byte length, plus its 4-byte offset.
+const WITHDRAWAL_WITNESS_SIZE = 36;
 // The transaction's own fields and every cell dep the SDK or a signer adds, generously.
 const TRANSACTION_FIXED_SIZE = 1000;
 // What the size bound may still miss, at any fee rate a wallet plans at.
@@ -203,6 +206,9 @@ function convertibleCkb(
     TRANSACTION_FIXED_SIZE +
     LARGEST_WITNESS_SIZE +
     inputs * (CELL_INPUT_SERIALIZED_SIZE + EMPTY_WITNESS_SERIALIZATION_SIZE) +
+    // A withdrawal request's witness is no empty one: its input type names a header.
+    readyWithdrawals.length *
+      (WITHDRAWAL_WITNESS_SIZE - EMPTY_WITNESS_SERIALIZATION_SIZE) +
     occupied +
     outputSizes.length *
       (CELL_OUTPUT_SERIALIZATION_OVERHEAD + OUTPUT_DATA_SERIALIZATION_OVERHEAD) +

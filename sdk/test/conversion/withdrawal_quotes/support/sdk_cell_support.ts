@@ -162,9 +162,12 @@ export function readyWithdrawalGroup(options: {
   ownerLock: ccc.Script;
   depositHeader: ccc.ClientBlockHeader;
   withdrawalHeader: ccc.ClientBlockHeader;
+  /** The request's transaction, `hash("75")` by default. */
+  txHash?: ccc.Hex;
 }): WithdrawalGroup {
+  const txHash = options.txHash ?? hash("75");
   const ownedCell = ccc.Cell.from({
-    outPoint: { txHash: hash("75"), index: 0n },
+    outPoint: { txHash, index: 0n },
     cellOutput: {
       capacity: ccc.fixedPointFrom(100082),
       lock: OWNED_OWNER,
@@ -173,7 +176,7 @@ export function readyWithdrawalGroup(options: {
     outputData: ccc.mol.Uint64LE.encode(options.depositHeader.number),
   });
   const owner = ccc.Cell.from({
-    outPoint: { txHash: hash("75"), index: 1n },
+    outPoint: { txHash, index: 1n },
     cellOutput: {
       capacity: ccc.fixedPointFrom(61),
       lock: options.ownerLock,
