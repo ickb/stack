@@ -67,7 +67,6 @@ void test("native source imports do not load deprecated builtin punycode", async
     requireFromCore("@ckb-ccc/core");
     requireFromCccCore("@joyid/ckb");
     await importFromRoot("sdk/node/src/bot/turn.ts");
-    await importFromRoot("sdk/node/src/sampler/sampler.ts");
   } finally {
     Reflect.set(Module, "_load", originalLoad);
   }

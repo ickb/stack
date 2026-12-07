@@ -43,6 +43,6 @@ The TypeScript checker was tried and left out. On a sample it found the same sur
 
 The config names the vitest runner plugin. Stryker looks for plugins beside its own package, where the isolated layout of pnpm puts none.
 
-The bot and generator entrypoints are left out: their tests spawn a process the mutant switch doesn't reach. The sampler test imports its entrypoint, so the sampler is mutated.
+The bot and generator entrypoints are left out: their tests spawn a process the mutant switch doesn't reach.
 
 In the sandbox the workspace package links still lead to the checkout. A test importing `@ickb/sdk` or `@ickb/testkit` runs the unmutated package. So an SDK mutant meets only the tests that import the SDK by path (its own and those of the Node actors). A test kit mutant meets only its own tests. Such a survivor may still be caught elsewhere.

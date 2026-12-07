@@ -51,11 +51,11 @@
     },
     {
       "name": "node-actors-apart",
-      "comment": "The bot, the sampler, and the stimulus generator share only src/shared; they never import each other.",
+      "comment": "The bot and the stimulus generator share only src/shared; they never import each other.",
       "severity": "error",
-      "from": { "path": "^sdk/node/src/(bot|sampler|stimulus)/" },
+      "from": { "path": "^sdk/node/src/(bot|stimulus)/" },
       "to": {
-        "path": "^sdk/node/src/(?:bot|sampler|stimulus)/",
+        "path": "^sdk/node/src/(?:bot|stimulus)/",
         "pathNot": "^sdk/node/src/$1/",
       },
     },
@@ -64,7 +64,7 @@
       "comment": "src/shared serves every actor and depends on none of them.",
       "severity": "error",
       "from": { "path": "^sdk/node/src/shared/" },
-      "to": { "path": "^sdk/node/src/(?:bot|sampler|stimulus)" },
+      "to": { "path": "^sdk/node/src/(?:bot|stimulus)" },
     },
     {
       "name": "sdk-browser-safe",

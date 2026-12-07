@@ -2,7 +2,7 @@
 
 [`vitest.config.mts`](../../vitest.config.mts) requires 100% statements, branches, functions and lines on `sdk/src` and `sdk/node/src`. Nothing under `sdk/` can opt a branch out: ESLint rejects a coverage-ignore comment.
 
-The bot and generator entrypoints are left out of imported-module coverage. Their tests spawn them, which V8 coverage can't see. The sampler entrypoint is imported with its sampling mocked, so it's covered.
+The bot and generator entrypoints are left out of imported-module coverage. Their tests spawn them, which V8 coverage can't see.
 
 ## Where the line sits
 

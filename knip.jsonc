@@ -21,7 +21,7 @@
       "project": ["src/**/*.ts!", "test/**/*.ts"],
     },
     "sdk/node": {
-      "entry": ["src/{bot,sampler,stimulus}.ts!"],
+      "entry": ["src/{bot,stimulus}.ts!"],
       "project": ["src/**/*.ts!", "test/**/*.ts"],
     },
     "interface": {

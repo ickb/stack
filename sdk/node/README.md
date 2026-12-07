@@ -1,10 +1,9 @@
 # iCKB Node Actors
 
-The bot that keeps iCKB liquid, plus two helpers to watch it work!
+The bot that keeps iCKB liquid, plus a helper to watch it work!
 
 - **Bot:** `src/bot.ts` fills orders, collects ready funds and moves inventory between CKB and iCKB, one transaction per turn.
 - **Generator:** `src/stimulus.ts` makes random testnet activity from its own account, so the bot always has orders to face.
-- **Sampler:** `src/sampler.ts` samples mainnet headers to cross-check the rate chart of the interface.
 
 The bot and the generator share preflight, configuration and logging in `src/shared/`. No entrypoint imports another.
 
