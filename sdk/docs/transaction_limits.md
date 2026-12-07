@@ -18,7 +18,7 @@ Each kind of input gets a fixed share, which add up to the 2,048 inputs: plain c
 The balances still count everything the account owns. Only the two Maxes, `ckbConvertible` and `ickbConvertible`, count the shares alone. So for an account with thousands of cells a Max can be well below the balance, and each conversion compacts its share. Between the Max and the balance:
 
 - an iCKB amount is `exceeds-one-transaction`, since every plan spends the whole amount in iCKB;
-- a CKB amount fails at completion as `insufficient-capacity`, since the CKB Max also sets aside the cells and fee, or as `exceeds-buy-limit` past what one buy takes ([the buy limit](transaction_completion.md#the-buy-limit)).
+- a CKB amount fails at completion as `insufficient-capacity`, since the CKB Max also sets aside the cells and fee, or as `exceeds-buy-limit` past what the next buy takes ([the buy limit](transaction_completion.md#the-buy-limit)).
 
 ## Outputs per conversion
 

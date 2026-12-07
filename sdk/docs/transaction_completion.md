@@ -17,7 +17,9 @@ Accepted: a large buy waits for bot turns, about one deposit cap per turn beyond
 
 ### The buy limit
 
-A buy whose [estimated date](pool_maturity_estimates.md#a-buyer-ckb-to-ickb) lies more than 14 hours, 84 bot turns, past its request is refused as `exceeds-buy-limit`. The CKB Max stops there too, so Max never offers an amount the build refuses, and an app names Max as the most to enter. At today's deposit cap of about 121,000 CKB, the limit is about 10M CKB.
+A buy whose [estimated date](pool_maturity_estimates.md#a-buyer-ckb-to-ickb) lies more than 14 hours, 84 bot turns, past its request is refused as `exceeds-buy-limit`, counting first the CKB still unfilled in the wallet's own buys the bot would fill. The CKB Max stops there too, so Max never offers an amount the build refuses, and an app names Max as the most to enter. At today's deposit cap of about 121,000 CKB, the limit is about 10M CKB, less the wallet's own buys still filling.
+
+The wallet's own buys count because the bot fills the newer, better-priced buys first. Without them, Max offered about 10M CKB again right after a Max buy, and three such buys in a row left the oldest unfilled past its margin. Only a buy the bot would still fill counts: one it wouldn't is collected back and takes none of the limit.
 
 The order's price is fixed when it's placed, at the exchange rate less the 0.01% order fee. iCKB gains on CKB at the DAO rate, 2.06% a year as mainnet measured over the 12.5 days to block 21,203,206, so after about 1.79 days the bot would lose filling the rest. The order then sits unfilled until the wallet collects it back. At 14 hours the bot still keeps about two thirds of the margin. A 10M CKB buy covers 99.45% of all mainnet NervosDAO deposit requests, and 98.45% of those in 2025 and 2026 (every DAO transaction to block 21,203,289). The largest iCKB buy so far was about 2.55M CKB.
 
@@ -30,9 +32,11 @@ Rejected:
 - **A limit by pool size:** the pool's size doesn't change how fast the bot fills a buy.
 - **1M CKB:** it covers only 88.5% of recent deposit requests.
 - **20M to 30M CKB:** it spends most of the margin for a handful of holders.
+- **Every buy on the book:** it's closer to the bot's shared throughput, but anyone could lower every buyer's limit by keeping a large buy open: a 10M CKB buy blocks every SDK buy for about 14 hours, for about 1,700 CKB a day in order fees.
+- **A limit per buy only:** back-to-back buys from one wallet outlive the margin as one large buy would.
 - **A `maximum` in the refusal:** it repeats Max, and for a wallet holding just over the limit it names an amount that fails as `insufficient-capacity`, since Max also sets aside the cells and fee.
 
-Accepted: the limit assumes one bot and no other buyer or seller, so it errs tight when there's more liquidity. A sale has no such limit, since its order only gets better for the bot over time. The bot's own matching budget is the unlimited one-transaction amount: it fills orders and never buys.
+Accepted: the limit counts one bot and the wallet's own buys, no other buyer or seller. More liquidity makes it err tight, and other users' newer buys can still crowd out an older order, though the largest iCKB buy so far was about 2.55M CKB. A sale has no such limit, since its order only gets better for the bot over time. The bot's own matching budget is the unlimited one-transaction amount: it fills orders and never buys.
 
 ## Direct first
 

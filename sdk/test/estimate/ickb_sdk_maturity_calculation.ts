@@ -194,6 +194,15 @@ describe("maturity of a buyer", () => {
     expect(maturity(buyer(most + 1n), sampled)).toBe(100n + 85n * BOT_TURN_MS);
   });
 
+  it("leaves the next buy what the wallet's own buys the bot would still fill have not taken", () => {
+    const most = maxBuyCkb(state());
+    // One the bot fills, and one priced under the bot's cost, which is collected instead.
+    const own = [fillableBuyer(CAP), fillableBuyer(CAP, HALF_PRICE)];
+
+    expect(maxBuyCkb(state({ pendingOrders: own }))).toBe(most - CAP);
+    expect(maxBuyCkb(state({ pendingOrders: [fillableBuyer(most + 1n)] }))).toBe(0n);
+  });
+
   it("dates a book order from its request by what it asked, whatever the tip and the book", () => {
     // Asked a cap at block time 50, half filled since.
     const asked = fillableBuyer(CAP);

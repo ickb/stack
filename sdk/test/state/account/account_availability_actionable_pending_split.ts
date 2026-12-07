@@ -36,6 +36,7 @@ import {
   receiptValue,
   withdrawalValue,
 } from "../../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
+import { fillableBuyer } from "../../estimate/support/estimate_support.ts";
 import { baseTip, state } from "../../transaction/base/support/sdk_core_support.ts";
 
 afterEach(() => {
@@ -352,16 +353,18 @@ describe("projectState account values", () => {
     expect(max({}, [order])).toBe(base + value - 2n * input);
   });
 
-  it("stops the CKB Max at what one buy takes, the bot's matching budget beyond it", () => {
+  it("stops the CKB Max at what the next buy takes, the bot's matching budget beyond it", () => {
     const most = maxBuyCkb(state());
+    // An own buy the bot still fills takes its unfilled CKB off the limit.
+    const own = fillableBuyer();
     const projected = projectState(
       state(),
       { ...EMPTY_ACCOUNT, capacityCells: [plainCapacityCell(2n * most)] },
-      [],
+      [own],
       script("11"),
     );
 
-    expect(projected.ckbConvertible).toBe(most);
+    expect(projected.ckbConvertible).toBe(most - own.order.ckbUnoccupied);
     expect(internalsOf(projected).ckbConvertible).toBeGreaterThan(most);
   });
 

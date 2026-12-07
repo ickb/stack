@@ -95,8 +95,9 @@ export type ConversionTransactionResult =
   | {
       ok: false;
       /**
-       * A CKB-to-iCKB amount past what one buy takes: its date would lie over 14 hours out,
-       * as DAO growth wears down the order fee that pays the bot to fill it
+       * A CKB-to-iCKB amount past what the next buy takes: with the wallet's own buys still
+       * filling, it would keep the bot over 14 hours, as DAO growth wears down the order fee
+       * that pays the bot to fill it
        * (sdk/docs/transaction_completion.md#the-buy-limit). `State.ckbConvertible` stops
        * there, so it names the most this wallet can buy now.
        */
@@ -166,8 +167,8 @@ export interface State {
   /**
    * The most CKB a CKB-to-iCKB conversion can always take: the CKB the next transaction is
    * offered, its share of the wallet's cells and of what is collectable, less the cells and
-   * fee of an order-only conversion, and at most what one buy takes. A Max button's amount;
-   * never negative.
+   * fee of an order-only conversion, and at most what the next buy takes. A Max button's
+   * amount; never negative.
    */
   ckbConvertible: bigint;
   /**

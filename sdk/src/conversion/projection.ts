@@ -137,7 +137,7 @@ export function projectState(
       ),
       ckbConverting: sumCkb(pendingWithdrawals) + sumCkb(pendingOrders),
       ickbConverting: sumUdt(pendingOrders),
-      ckbConvertible: ccc.numMin(internals.ckbConvertible, maxBuyCkb(system)),
+      ckbConvertible: ccc.numMin(internals.ckbConvertible, maxBuyCkb(internals)),
       ickbConvertible: internals.ickbConvertible,
       hasCollectable: internals.hasCollectable,
       positions: positionsOf(system.tip.timestamp, [

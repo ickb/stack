@@ -131,6 +131,8 @@ describe("buildTransactionPreview failure messages", () => {
     for (const [ckbConvertible, message] of [
       [1_016_304_012_345_678n, "Enter at most 10000000 CKB"],
       [1_299_999_999n, "Enter at most 12 CKB"],
+      // The wallet's own buys still filling take the whole limit.
+      [0n, "Wait for a bot to fill your converting CKB"],
     ] as const) {
       const config = walletConfigWith({
         buildConversionTransaction: buildConversionTransactionMock({

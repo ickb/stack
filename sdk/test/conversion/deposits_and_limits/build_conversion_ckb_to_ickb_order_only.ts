@@ -6,6 +6,7 @@ import { completeTransaction } from "../../../src/complete.ts";
 import { ORDER } from "../../../src/constants.ts";
 import { maxBuyCkb } from "../../../src/conversion/maturity.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
+import { fillableBuyer } from "../../estimate/support/estimate_support.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
 import { mintedOrders, stubSigner } from "./support/sdk_fixture_support.ts";
 
@@ -53,10 +54,21 @@ describe("buildConversionTransaction", () => {
     );
   });
 
-  it("refuses a buy past what one buy takes, and builds the most, ready in 14 hours", async () => {
-    const read = state({ ckbAvailable: 100n * ICKB_DEPOSIT_CAP * 2n });
+  it("refuses a buy past what the next buy takes, and builds the most, ready in 14 hours", async () => {
+    const ckbAvailable = 100n * ICKB_DEPOSIT_CAP * 2n;
+    const read = state({ ckbAvailable });
     const most = maxBuyCkb(read);
+    // An own buy the bot still fills takes its unfilled CKB off the limit.
+    const own = fillableBuyer();
 
+    await expect(
+      buildConversionTransaction(
+        stubSigner,
+        state({ ckbAvailable, pendingOrders: [own] }),
+        CKB_TO_ICKB,
+        most - own.order.ckbUnoccupied + 1n,
+      ),
+    ).resolves.toEqual({ ok: false, reason: "exceeds-buy-limit" });
     await expect(
       buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, most + 1n),
     ).resolves.toEqual({ ok: false, reason: "exceeds-buy-limit" });

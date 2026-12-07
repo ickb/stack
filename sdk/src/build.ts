@@ -41,7 +41,7 @@ type CollectSteps = Pick<
  * order rather than failing. Failure results are
  * expected planning outcomes; when no plan can be funded the last shortfall is the result,
  * `insufficient-capacity`. An iCKB amount past what one transaction is offered is
- * `exceeds-one-transaction`, a CKB amount past what one buy takes `exceeds-buy-limit`,
+ * `exceeds-one-transaction`, a CKB amount past what the next buy takes `exceeds-buy-limit`,
  * both before any plan. A completed transaction with an input
  * the signer's client cache marks unusable, spent by a send still pending, is
  * `inputs-pending`: build again once it settles (sdk/docs/signing_and_broadcast.md).

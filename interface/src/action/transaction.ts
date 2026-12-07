@@ -65,8 +65,12 @@ function conversionFailureMessage(
     return `Enter at least ${ccc.fixedPointToString(roundToTwoDigits(failure.minimum, true))} ${isCkb2Udt ? "CKB" : "iCKB"}`;
   }
   if (failure.reason === "exceeds-buy-limit") {
-    // Max stops at the buy limit and always builds, so it names the bound.
-    return `Enter at most ${ccc.fixedPointToString(roundToTwoDigits(ckbMax, false))} CKB`;
+    // Max stops at the buy limit and always builds, so it names the bound. At zero, the
+    // wallet's own buys still filling take the whole limit, and only their fills free it.
+    const most = roundToTwoDigits(ckbMax, false);
+    return most > 0n
+      ? `Enter at most ${ccc.fixedPointToString(most)} CKB`
+      : "Wait for a bot to fill your converting CKB";
   }
 
   return conversionFailureMessages[failure.reason];

@@ -1,4 +1,4 @@
-import type { ccc } from "@ckb-ccc/core";
+import { ccc } from "@ckb-ccc/core";
 import { BOT_LOCK_UP, depositMaturity } from "../dao.ts";
 import type { DepositCell } from "../logic.ts";
 import type { OrderGroup } from "../order/cells.ts";
@@ -6,7 +6,7 @@ import { fillsWhole } from "../order/fill.ts";
 import type { Info } from "../order/info.ts";
 import { ckbFromUdt } from "../udt.ts";
 import { ceilDiv, compareBigInt, type ValueComponents } from "../utils/utils.ts";
-import type { SystemState } from "./types.ts";
+import type { StateInternals, SystemState } from "./types.ts";
 
 /**
  * Input accepted by maturity estimation, either an order on the book or raw order data plus
@@ -84,13 +84,26 @@ function ckbToIckbOrderMaturity(
 }
 
 /**
- * The most CKB one buy takes: the largest amount `ckbToIckbOrderMaturity` dates within
- * {@link BUY_DEADLINE_MS} of its request. It inverts that formula, so it changes with it.
+ * The most CKB the wallet's next buy takes: the largest amount `ckbToIckbOrderMaturity`
+ * dates within {@link BUY_DEADLINE_MS} of its request, less the CKB still unfilled in the
+ * wallet's own buys the bot would fill, never negative. It inverts that formula, so it
+ * changes with it. The bot fills the newer, better-priced buys first, so an own buy still waiting would be
+ * left past its margin by the next; a buy no bot fills is collected and takes none
+ * (sdk/docs/transaction_completion.md#the-buy-limit).
  */
 export function maxBuyCkb({
   depositCapacity,
-}: Pick<SystemState, "depositCapacity">): bigint {
-  return (BUY_DEADLINE_MS / BOT_TURN_MS) * depositCapacity - 1n;
+  pendingOrders,
+  exchangeRatio,
+  feeRate,
+}: Pick<
+  StateInternals,
+  "depositCapacity" | "pendingOrders" | "exchangeRatio" | "feeRate"
+>): bigint {
+  const waiting = pendingOrders
+    .filter((group) => fillsWhole(group, true, exchangeRatio, feeRate))
+    .reduce((ckb, group) => ckb + group.order.ckbUnoccupied, 0n);
+  return ccc.numMax((BUY_DEADLINE_MS / BOT_TURN_MS) * depositCapacity - 1n - waiting, 0n);
 }
 
 /**
