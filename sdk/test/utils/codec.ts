@@ -26,7 +26,7 @@ describe("CheckedInt32LE", () => {
   it("rejects non-finite and fractional values", () => {
     for (const value of [NaN, Infinity, -Infinity, 1.5]) {
       expect(() => CheckedInt32LE.encode(value)).toThrow(
-        "NumLike must be a finite integer",
+        "NumLike number must be a safe integer",
       );
     }
   });
@@ -59,9 +59,12 @@ describe.each(unsignedCodecs)("%s", (_name, codec, max) => {
   });
 
   it("rejects values that cannot be normalized as integers", () => {
-    for (const value of [1.5, NaN, "not-a-number"]) {
-      expect(() => codec.encode(value)).toThrow("NumLike must be a finite integer");
+    for (const value of [1.5, NaN]) {
+      expect(() => codec.encode(value)).toThrow("NumLike number must be a safe integer");
     }
+    expect(() => codec.encode("not-a-number")).toThrow(
+      "NumLike must be a finite integer",
+    );
   });
 });
 
