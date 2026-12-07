@@ -12,7 +12,6 @@ import {
   type QuoteState,
   type RootConfig,
   type TxInfo,
-  type useQuoteState,
   type WalletConfig,
   type WalletConfigGate,
 } from "./modules.ts";
@@ -131,11 +130,6 @@ export function walletSigner(isConnected: boolean): ccc.Signer & {
     connect: ReturnType<typeof vi.fn>;
     getRecommendedAddressObj: ReturnType<typeof vi.fn>;
   };
-}
-
-export function quoteStateQuery(value: unknown): ReturnType<typeof useQuoteState> {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Tests provide only the query fields read by the component branch under test.
-  return value as ReturnType<typeof useQuoteState>;
 }
 
 export function signerInfo(type: ccc.SignerType, addressPrefix: string): ccc.Signer {

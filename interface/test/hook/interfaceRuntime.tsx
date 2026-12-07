@@ -1,22 +1,15 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 import { offlineTestnetClient } from "@ickb/testkit";
-import { skipToken } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import { childElements, elementProps, firstElement } from "../support/react.ts";
-import { renderHook } from "../support/renderHook.ts";
-import { quoteStateQuery, rootConfig } from "./fixtures/data.ts";
-import { queryMock, quoteStateOptions } from "./fixtures/environment.ts";
 import {
   clients,
   createRootConfig,
   Interface,
-  liveQuoteStatus,
   queryClient,
-  useQuoteState,
   walletLabel,
-  type RootConfig,
 } from "./fixtures/modules.ts";
 
 describe("hook-based interface runtime", () => {
@@ -67,28 +60,6 @@ describe("hook-based interface runtime", () => {
     expect(root).toMatchObject({ chain: "testnet", cccClient: client, queryClient });
     expect(walletLabel("JoyID", "CKB")).toBe("JoyID CKB");
     expect(walletLabel(undefined, undefined)).toBe("Wallet");
-  });
-
-  it("loads quote state only for supported root configs", async () => {
-    queryMock.result = { isError: true };
-    const { result, rerender, unmount } = await renderHook(
-      (config: RootConfig | undefined) => useQuoteState(config),
-      undefined,
-    );
-    expect(result.current).toBe(queryMock.result);
-    expect(quoteStateOptions().queryFn).toBe(skipToken);
-    expect(liveQuoteStatus(quoteStateQuery(queryMock.result))).toBe(
-      "Unable to load exchange rate. Retrying...",
-    );
-
-    queryMock.result = { isError: false };
-    await rerender(rootConfig("testnet"));
-    expect(result.current).toBe(queryMock.result);
-    expect(quoteStateOptions().queryFn).not.toBe(skipToken);
-    expect(liveQuoteStatus(quoteStateQuery(queryMock.result))).toBe(
-      "Loading exchange rate...",
-    );
-    await unmount();
   });
 });
 

@@ -2,18 +2,15 @@ import { ccc } from "@ckb-ccc/ccc";
 import { ickb } from "@ickb/sdk";
 
 import { headerLike, offlineTestnetClient, StubClient } from "@ickb/testkit";
-import { skipToken } from "@tanstack/react-query";
+import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
   getL1State,
   l1StateOptions,
   l1StateQueryKey,
   quoteStateOptions,
-  rootConfigQueryKey,
 } from "../../src/app/queries.ts";
-import type { RootConfig } from "../../src/shared/utils.ts";
 import { state as sampledState } from "../action/fixtures/transaction.ts";
-import { rootConfig as testRootConfig } from "../hook/fixtures/data.ts";
 import { testSigner, walletConfigReading } from "./fixtures/query.ts";
 
 // The SDK's read and build are its own tests'; here each test serves the signer's state
@@ -28,6 +25,9 @@ vi.mock(import("@ickb/sdk"), async (importOriginal) => {
     },
   };
 });
+
+// Without a window TanStack Query takes Node for a server and schedules no polling.
+environmentManager.setIsServer(() => false);
 
 function itKeysL1StateByAccountLocks(): void {
   it("keys L1 state by the wallet config object, not its shape", () => {
@@ -66,40 +66,45 @@ function itRunsL1StateOptionsQuery(): void {
   });
 }
 
-function itLoadsQuoteStateFromTip(): void {
-  it("loads quote state from the tip without scanning protocol or account state", async () => {
-    let tipReads = 0;
-    const rootConfig: RootConfig = {
-      ...testRootConfig("testnet"),
-      cccClient: new StubClient({
+function itQuotesEachClientsTip(): void {
+  it("quotes each client's tip, read again every minute", async () => {
+    vi.useFakeTimers();
+    const tipReads: bigint[] = [];
+    const tipClient = (timestamp: bigint): ccc.Client =>
+      new StubClient({
         getTipHeader: async (): Promise<ccc.ClientBlockHeader> => {
           await Promise.resolve();
-          tipReads += 1;
+          tipReads.push(timestamp);
           return headerLike({
-            timestamp: 25n,
+            timestamp,
             dao: { ar: 10000000000000000n, c: 0n, s: 0n, u: 0n },
           });
         },
+      });
+    const queryClient = new QueryClient();
+    const observer = new QueryObserver(
+      queryClient,
+      quoteStateOptions({ chain: "testnet", cccClient: tipClient(25n) }),
+    );
+    const unsubscribe = observer.subscribe(vi.fn<() => void>());
+    await vi.advanceTimersByTimeAsync(0);
+
+    const state = observer.getCurrentResult().data;
+    expect(state?.exchangeRatio.ckbScale).toBe(10000000000000000n);
+    expect(state?.exchangeRatio.udtScale).toBe(10008200000000000n);
+    expect(state?.tipTimestamp).toBe(25n);
+    expect(tipReads).toEqual([25n]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tipReads).toEqual([25n, 25n]);
+    // Another client, as on a switched chain, reads its own tip rather than this quote.
+    await expect(
+      queryClient.query({
+        ...quoteStateOptions({ chain: "testnet", cccClient: tipClient(26n) }),
+        staleTime: "static",
       }),
-    };
-
-    const options = quoteStateOptions(rootConfig);
-    if (options.queryFn === skipToken) {
-      throw new Error("A configured chain has a quote query");
-    }
-    const state = await options.queryFn();
-
-    expect(state.exchangeRatio.ckbScale).toBe(10000000000000000n);
-    expect(state.tipTimestamp).toBe(25n);
-    expect(state.exchangeRatio.udtScale).toBe(10008200000000000n);
-    // Each chain and client quotes under its own key.
-    expect(options.queryKey).toEqual([...rootConfigQueryKey(rootConfig), "quoteState"]);
-    expect(options.refetchInterval).toBe(60_000);
-    expect(tipReads).toBe(1);
-    // An unsupported chain parks the query under a key that tolerates the missing config.
-    const parked = quoteStateOptions(undefined);
-    expect(parked.queryFn).toBe(skipToken);
-    expect(parked.queryKey).toEqual(["unsupported", "quoteState"]);
+    ).resolves.toMatchObject({ tipTimestamp: 26n });
+    unsubscribe();
+    queryClient.clear();
   });
 }
 
@@ -107,7 +112,7 @@ describe("getL1State", () => {
   itKeysL1StateByAccountLocks();
   itPollsLiveStateUnlessFrozen();
   itRunsL1StateOptionsQuery();
-  itLoadsQuoteStateFromTip();
+  itQuotesEachClientsTip();
 });
 
 it("serves the signer's read with the app's preview and converting flag", async () => {
@@ -146,19 +151,4 @@ it("gives every fetch its own stateId, so each poll rebuilds the preview", async
   const second = await getL1State(walletConfigReading(sampledState()));
 
   expect(first.stateId).not.toBe(second.stateId);
-});
-
-describe("rootConfigQueryKey", () => {
-  it("keys root-scoped client reads by chain and client identity", () => {
-    const config = testRootConfig("testnet");
-    const key = rootConfigQueryKey(config);
-
-    expect(key[0]).toBe("testnet");
-    expect(key.at(-1)).toBe("rootConfig");
-    expect(rootConfigQueryKey({ ...config })).toEqual(key);
-    expect(rootConfigQueryKey({ ...config, chain: "mainnet" })).not.toEqual(key);
-    expect(
-      rootConfigQueryKey({ ...config, cccClient: testRootConfig("mainnet").cccClient }),
-    ).not.toEqual(key);
-  });
 });
