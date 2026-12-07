@@ -51,8 +51,8 @@ describe("conversion commit", () => {
         amountPickArb,
         shortfallArb,
         async (feeRate, spec, direction, pick, shortfall) => {
-          const { chain, state, internals } = chainState(spec, feeRate);
-          const amount = pickAmount(pick, internals, direction);
+          const { chain, state } = chainState(spec, feeRate);
+          const amount = pickAmount(pick, state, direction);
           const sends: ccc.Hex[] = [];
           const signer = new KeepingSigner(chain.client({ sends }), LOCK);
           const result = await buildConversionTransaction(

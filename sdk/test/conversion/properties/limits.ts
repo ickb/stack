@@ -74,8 +74,8 @@ describe("conversion build limits", () => {
         fc.constantFrom(...DIRECTIONS),
         amountPickArb,
         async (feeRate, spec, direction, pick) => {
-          const { chain, state, internals } = chainState(spec, feeRate);
-          const amount = pickAmount(pick, internals, direction);
+          const { chain, state } = chainState(spec, feeRate);
+          const amount = pickAmount(pick, state, direction);
           vi.mocked(completeTransaction).mockClear();
           const result = await buildConversionTransaction(
             signerFor(chain.client()),

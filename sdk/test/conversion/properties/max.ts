@@ -36,7 +36,7 @@ describe("conversion Max", () => {
           const { chain, state, internals } = chainState(spec, feeRate);
           const signer = signerFor(chain.client());
           const toIckb = direction === "ckb-to-ickb";
-          const max = toIckb ? internals.ckbConvertible : internals.ickbConvertible;
+          const max = toIckb ? state.ckbConvertible : state.ickbConvertible;
           // A shannon past the iCKB Max, still within the balance.
           const past =
             !toIckb && max + 1n <= internals.ickbAvailable

@@ -58,7 +58,7 @@ describe("conversion balance", () => {
           expect(system.feeRate).toBe(ccc.numMin(median, ceiling));
 
           const { chain, state, internals } = chainState(spec, system.feeRate);
-          const amount = pickAmount(pick, internals, direction);
+          const amount = pickAmount(pick, state, direction);
           const result = await buildConversionTransaction(
             signerFor(chain.client()),
             state,

@@ -535,12 +535,14 @@ export const amountPickArb: fc.Arbitrary<AmountPick> = fc.oneof(
 /** The amount `pick` names against the Max of `direction`, within what is available. */
 export function pickAmount(
   pick: AmountPick,
-  internals: StateInternals,
+  state: State,
   direction: ConversionDirection,
 ): bigint {
   const toIckb = direction === "ckb-to-ickb";
-  const max = toIckb ? internals.ckbConvertible : internals.ickbConvertible;
-  const available = toIckb ? internals.ckbAvailable : internals.ickbAvailable;
+  const max = toIckb ? state.ckbConvertible : state.ickbConvertible;
+  const available = toIckb
+    ? state.ckbNative + state.ckbCollectable
+    : state.ickbNative + state.ickbCollectable;
   const amount = "near" in pick ? max + pick.near : (available * pick.per) / 1_000_000n;
   return ccc.numMin(ccc.numMax(amount, 0n), available);
 }
