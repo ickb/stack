@@ -5,10 +5,7 @@
  *
  * The model restates the documented rules (interface/docs/signing.md,
  * sdk/docs/terminology.md) from what the user and the network did, never from what the page
- * shows; after every command the page must show what the model says. One case the docs leave
- * open is accepted either way: while a typed amount settles beside the preview of the
- * previous one, the page shows that preview with its button live, while the status flag's
- * own comment counts a settling amount as preparing.
+ * shows; after every command the page must show what the model says.
  *
  * Replay a failure with `VITEST_FC_SEED=<seed>`, as fast-check prints it.
  */
@@ -194,13 +191,9 @@ class Model {
     return `${String(this.stateAt)}:${String(this.settled)}`;
   }
 
-  /** A typed amount still settling beside the preview of the previous one. */
+  /** The typed amount differs from the settled one, whose preview is the one shown. */
   public get isSettling(): boolean {
-    return (
-      this.typed !== undefined &&
-      this.settled !== undefined &&
-      this.typed !== this.settled
-    );
+    return this.typed !== this.settled;
   }
 
   public get liveRead(): number | undefined {
@@ -594,11 +587,11 @@ function missingStateView(m: Model): View {
       };
 }
 
-/** What the section must show; while an amount settles, either reading of the docs. */
-function expectedViews(m: Model): View[] {
+/** What the section must show. */
+function expectedView(m: Model): View {
   const loaded = m.state;
   if (loaded === undefined) {
-    return [missingStateView(m)];
+    return missingStateView(m);
   }
   const amount = m.typed;
   const shown = shownPreview(m);
@@ -611,31 +604,26 @@ function expectedViews(m: Model): View[] {
   const signable = shown?.ok === true ? shown : undefined;
   const fee = signable === undefined ? undefined : costOf(signable);
   const collects = amount === 0n && loaded.hasCollectable;
-  const common = {
+  return {
     action:
       commitLabels[m.phase] ??
       (collects ? "collect converted funds" : "request conversion"),
+    // A request needs a valid, settled preview and no attempt under way.
+    disabled:
+      m.isFrozen ||
+      amount === undefined ||
+      isFetching ||
+      m.isSettling ||
+      signable === undefined,
     isDone: !isFetching && !m.isFrozen,
+    message: statusLine(m, shown, {
+      isStateFetching,
+      // Until the typed amount settles, the preview shown is the previous amount's.
+      isPreparing: isPreviewFetching || m.isSettling,
+    }),
     fee: fee === undefined ? "..." : `${ccc.fixedPointToString(fee)} CKB`,
     maturity: readyLabel(m, shown, loaded),
   };
-  const view = (settlingPrepares: boolean): View => {
-    const isUnsettled = settlingPrepares && m.isSettling;
-    return {
-      ...common,
-      disabled:
-        m.isFrozen ||
-        amount === undefined ||
-        isFetching ||
-        signable === undefined ||
-        isUnsettled,
-      message: statusLine(m, shown, {
-        isStateFetching,
-        isPreparing: isPreviewFetching || isUnsettled,
-      }),
-    };
-  };
-  return m.isSettling ? [view(false), view(true)] : [view(false)];
 }
 
 function statusLine(
@@ -669,14 +657,10 @@ function statusLine(
   if (shown.reason === "unavailable") {
     return warning("Preview unavailable");
   }
-  if (shown.reason !== "nothing-to-collect") {
-    return warning(refusal(m, shown));
-  }
-  // The terminology has no words for this: a preview with nothing to collect, beside a
-  // typed amount to convert, shows only while that amount settles.
-  return amount > 0n
-    ? "No conversion request available for this amount"
-    : refusal(m, shown);
+  // Nothing to collect reads without the warning sign: it is no failure.
+  return shown.reason === "nothing-to-collect"
+    ? refusal(m, shown)
+    : warning(refusal(m, shown));
 }
 
 /** The flattened text of a status, its linked hash included. */
@@ -693,17 +677,6 @@ function textOf(node: ReactNode): string {
   return href === undefined
     ? parts.map((part) => textOf(part)).join("")
     : textOf(parts[0]);
-}
-
-function fieldsOf(view: View): string {
-  return JSON.stringify([
-    view.action,
-    view.disabled,
-    view.isDone,
-    view.message,
-    view.fee,
-    view.maturity,
-  ]);
 }
 
 async function flush(ms = 0): Promise<void> {
@@ -751,10 +724,7 @@ async function verify(m: Model, h: Harness): Promise<void> {
     fee: layout.fee,
     maturity: layout.maturity,
   };
-  const views = expectedViews(m);
-  // Diffed against the reading it matches, or the code's own when it matches none.
-  const expected = views.find((view) => fieldsOf(view) === fieldsOf(shown)) ?? views[0];
-  expect(shown).toStrictEqual(expected);
+  expect(shown).toStrictEqual(expectedView(m));
 }
 
 class Command implements fc.AsyncCommand<Model, Harness> {
@@ -1037,9 +1007,7 @@ const lateCommand = new Command(
 const clickCommand = new Command(
   "click",
   (m) => {
-    // Only where the docs settle whether the button is live.
-    const [view, ...others] = expectedViews(m);
-    return m.state !== undefined && others.length === 0 && view?.disabled === false;
+    return m.state !== undefined && !expectedView(m).disabled;
   },
   async (m, h) => {
     m.click();
