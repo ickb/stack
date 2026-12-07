@@ -228,7 +228,7 @@ describe("matchTurn", () => {
     expect(turn(orders, { ckb: CKB, udt: 100_000n * CKB }).partials).toHaveLength(58);
   });
 
-  it("matches a thousand-order book within a few hundred milliseconds", () => {
+  it("matches a thousand-order book within two seconds", () => {
     const orders = Array.from({ length: 1000 }, (_, index) =>
       marketOrder({
         byte: (index % 256).toString(16).padStart(2, "0"),
@@ -242,7 +242,9 @@ describe("matchTurn", () => {
 
     const match = turn(orders, { ckb: 100n * CKB, udt: 100n * CKB });
 
-    expect(performance.now() - started).toBeLessThan(500);
+    // About 170 ms normally and 520 ms under Stryker on a loaded machine: the limit leaves
+    // that headroom and still catches a matcher many times slower.
+    expect(performance.now() - started).toBeLessThan(2000);
     expect(match.partials).toHaveLength(58);
   });
 
