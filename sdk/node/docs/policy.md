@@ -12,7 +12,7 @@ What one bot turn does, in which order, with who owns each part. The next turn s
 1. Match profitable orders with the current inventory.
 2. On the balances left, try a deposit, then a withdrawal chain, then the match or the collections alone. A transaction never carries both a deposit and a withdrawal request.
 3. Collect receipts and matured withdrawals on every candidate. Complete iCKB, capacity and fees from the liquid cells the projection offers, spending every one.
-4. Send only when a match, deposit, withdrawal request, collection or liquid cell away from the primary lock remains, such as [one at another key](changing_the_key.md). Compacting cells already at the primary lock never sends.
+4. Send only when a match, deposit, withdrawal request, collection or liquid cell away from the primary lock remains, such as [one at another key](runtime_config.md#changing-the-key). Compacting cells already at the primary lock never sends.
 
 A skip, a commit or a failure ends the turn. The next one, in the same process or after the [restart](loop.md), reads the chain again.
 

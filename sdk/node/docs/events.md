@@ -48,7 +48,7 @@ The cell count and the receipt count are the share offered to this transaction, 
 - **`core`:** the completed choice (`none`, `deposit` or `withdraw`) with its candidate attempts.
 - **`actions`:** counts, the withdrawal requests among them. With `networkFee` and `transactionShape`, it describes the result.
 
-The `reason` of the event explains a skip: `no_actions` (no match, collection, fundable rebalance or liquid cell away from the primary lock) or `no_fundable_candidate` (every candidate failed to complete). A skip ends the turn. The next turn reads the chain again. A built transaction whose `actions` are all zero moves liquid cells to the primary lock, such as [those of another key](changing_the_key.md). The [reserve is a sizing line](policy.md#why-the-reserve-is-not-a-final-check), not a check on the completed transaction.
+The `reason` of the event explains a skip: `no_actions` (no match, collection, fundable rebalance or liquid cell away from the primary lock) or `no_fundable_candidate` (every candidate failed to complete). A skip ends the turn. The next turn reads the chain again. A built transaction whose `actions` are all zero moves liquid cells to the primary lock, such as [those of another key](runtime_config.md#changing-the-key). The [reserve is a sizing line](policy.md#why-the-reserve-is-not-a-final-check), not a check on the completed transaction.
 
 ## Sends and commits
 
