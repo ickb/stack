@@ -50,7 +50,11 @@ type CollectSteps = Pick<
  * and names the chain through its client; the send signs with it. The cells the
  * transaction is funded from and the change lock that owns its outputs come from `state`.
  * @param state - The state the conversion is planned from, as `readState` returned it or
- * a spread copy.
+ * a spread copy. The build takes no cells or outputs from the caller: caller inputs would
+ * need room in the input shares, which already fill the 2,048 the iCKB xUDT script allows,
+ * and a contended input of another protocol would get the conversion rejected; caller
+ * outputs would stop Max from holding, and a rejected conversion would cancel the app's
+ * action with it.
  * @param amount - The input amount in the source asset; zero builds the collection alone,
  * which does not use `direction` beyond checking it is one of the two.
  */
