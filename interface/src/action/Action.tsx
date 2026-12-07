@@ -14,7 +14,6 @@ import {
   actionMessage,
   failureMessage,
   readyLabel,
-  unavailableConversionMessage,
   type Converting,
 } from "./actionStatus.ts";
 import type { AttemptState } from "./actionTransaction.ts";
@@ -96,7 +95,6 @@ export default function Action({
   const hasConverting = l1State.ckbConverting > 0n;
   const maturity = maturityLabel(preview, l1State, hasConverting);
   const actionText = commitLabel ?? actionLabel(amount, hasCollectable);
-  const unavailableMessage = unavailableConversionMessage(amount ?? 0n);
   const messageText = actionMessage(preview, {
     amount,
     amountError,
@@ -110,7 +108,6 @@ export default function Action({
     isPreviewPreparing:
       txPreviewQuery.isFetching || (preview === undefined && settledAmount !== amount),
     message,
-    unavailableMessage,
   });
   // A request needs a valid, settled preview and no attempt under way.
   const isActionDisabled = isFrozen || amount === undefined || isFetching || !isValid;

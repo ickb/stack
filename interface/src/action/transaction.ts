@@ -47,19 +47,19 @@ export async function buildTransactionPreview(
       amount,
     );
     if (!result.ok) {
-      return txInfoWithError(conversionFailureMessage(result, isCkb2Udt));
+      return Object.freeze({
+        ok: false,
+        error: conversionFailureMessage(result, isCkb2Udt),
+        reason: result.reason,
+      });
     }
 
     // The SDK returns the transaction completed and funded; only signing remains.
     return Object.freeze(result);
   } catch (error) {
     console.error(error);
-    return txInfoWithError("Preview unavailable");
+    return Object.freeze({ ok: false, error: "Preview unavailable" });
   }
-}
-
-function txInfoWithError(error: string): TxInfo {
-  return Object.freeze({ ok: false, error });
 }
 
 function conversionFailureMessage(

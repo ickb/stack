@@ -42,10 +42,17 @@ export type SendableTx = Readonly<
 >;
 
 /**
- * A transaction preview, or why there is none. A failure has no date of its own: what is
- * already converting is dated by the state it was built from.
+ * A transaction preview, or why there is none: the message to show, with the SDK's reason
+ * when the SDK refused the build. A failure has no date of its own: what is already
+ * converting is dated by the state it was built from.
  */
-export type TxInfo = SendableTx | Readonly<{ ok: false; error: string }>;
+export type TxInfo =
+  | SendableTx
+  | Readonly<{
+      ok: false;
+      error: string;
+      reason?: Extract<ickb.ConversionTransactionResult, { ok: false }>["reason"];
+    }>;
 
 /**
  * The main button's look, shared by every button that reads as an action. Small text below

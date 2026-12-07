@@ -5,7 +5,6 @@ import {
   actionMessage,
   conversionIntentText,
   readyLabel,
-  unavailableConversionMessage,
   type ActionFlags,
   type Converting,
 } from "../../src/action/actionStatus.ts";
@@ -53,18 +52,20 @@ describe("action status", () => {
     expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe(
       "⚠\u{FE0E} bad preview",
     );
-    // The preview lags the typed amount, so an availability error is worded for the screen.
-    expect(actionMessage(failedTxInfo(noCollectionMessage), flags())).toBe(
-      noRequestMessage,
+    // The preview lags the typed amount, so nothing to collect is worded for the screen.
+    const nothingToCollect = {
+      ok: false,
+      error: noCollectionMessage,
+      reason: "nothing-to-collect",
+    } as const;
+    expect(actionMessage(nothingToCollect, flags())).toBe(noRequestMessage);
+    expect(actionMessage(nothingToCollect, { ...flags(), amount: 0n })).toBe(
+      noCollectionMessage,
     );
     expect(actionMessage(undefined, flags())).toBe(noRequestMessage);
-    expect(
-      actionMessage(failedTxInfo(noRequestMessage), {
-        ...flags(),
-        amount: 0n,
-        unavailableMessage: noCollectionMessage,
-      }),
-    ).toBe(noCollectionMessage);
+    expect(actionMessage(undefined, { ...flags(), amount: 0n })).toBe(
+      noCollectionMessage,
+    );
     expect(
       actionMessage(
         {
@@ -127,8 +128,6 @@ describe("action status", () => {
     expect(actionLabel(0n, true)).toBe("collect converted funds");
     expect(actionLabel(0n, false)).toBe("request conversion");
     expect(actionLabel(1n, true)).toBe(requestConversion);
-    expect(unavailableConversionMessage(1n)).toBe(noRequestMessage);
-    expect(unavailableConversionMessage(0n)).toBe(noCollectionMessage);
   });
 });
 
@@ -177,7 +176,6 @@ function flags(): ActionFlags {
     isStateFetching: false,
     isPreviewPreparing: false,
     message: "",
-    unavailableMessage: noRequestMessage,
   };
 }
 

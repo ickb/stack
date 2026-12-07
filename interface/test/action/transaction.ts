@@ -115,7 +115,7 @@ describe("buildTransactionPreview failure messages", () => {
           1n,
           config,
         ),
-      ).resolves.toEqual({ ok: false, error: message });
+      ).resolves.toEqual({ ok: false, error: message, reason });
     }
   });
 
@@ -190,7 +190,7 @@ describe("buildTransactionPreview thrown failures", () => {
     const log = vi.spyOn(console, "error").mockReturnValue();
     await expect(
       buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, plannerFailure),
-    ).resolves.toMatchObject({ error: "Preview unavailable" });
+    ).resolves.toEqual({ ok: false, error: "Preview unavailable" });
     expect(log).toHaveBeenCalledExactlyOnceWith(failure);
     log.mockRestore();
   });
@@ -214,6 +214,7 @@ describe("buildTransactionPreview thrown failures", () => {
     ).resolves.toEqual({
       ok: false,
       error: "Not enough spare CKB for the cells and the network fee",
+      reason: "insufficient-capacity",
     });
   });
 });
