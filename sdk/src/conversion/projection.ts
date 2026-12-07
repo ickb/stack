@@ -128,7 +128,7 @@ export function projectState(
       cellSpaceCollectable: sumValues(
         [
           ...account.receipts.map(({ cell }) => cell),
-          ...readyWithdrawals.map(({ owner }) => owner.cell),
+          ...readyWithdrawals.map(({ owner }) => owner),
           ...availableOrders.flatMap(({ order, master }) => [order.cell, master]),
         ],
         cellSpaceOf,
@@ -289,7 +289,7 @@ function withdrawalPart(
   // The scan may see a request committed after the read's tip: not started yet.
   const waited = ccc.numMin(ccc.numMax(system.tip.timestamp - createdAt, 0n), wait);
   return {
-    txHash: group.owner.cell.outPoint.txHash,
+    txHash: group.owner.outPoint.txHash,
     direction: "ickb-to-ckb",
     amount: group.udtValue,
     progress: fraction(waited, wait),

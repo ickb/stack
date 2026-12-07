@@ -8,8 +8,7 @@ import {
   type ReceiptCell,
 } from "../../../../src/logic.ts";
 import {
-  encodeOwnerData,
-  OwnerCell,
+  OwnerDataCodec,
   WithdrawalGroup,
   type DaoWithdrawalRequestCell,
 } from "../../../../src/owned_owner.ts";
@@ -173,17 +172,15 @@ export function readyWithdrawalGroup(options: {
     },
     outputData: ccc.mol.Uint64LE.encode(options.depositHeader.number),
   });
-  const owner = new OwnerCell(
-    ccc.Cell.from({
-      outPoint: { txHash: hash("75"), index: 1n },
-      cellOutput: {
-        capacity: ccc.fixedPointFrom(61),
-        lock: options.ownerLock,
-        type: OWNED_OWNER,
-      },
-      outputData: encodeOwnerData({ ownedDistance: -1n }),
-    }),
-  );
+  const owner = ccc.Cell.from({
+    outPoint: { txHash: hash("75"), index: 1n },
+    cellOutput: {
+      capacity: ccc.fixedPointFrom(61),
+      lock: options.ownerLock,
+      type: OWNED_OWNER,
+    },
+    outputData: OwnerDataCodec.encode({ ownedDistance: -1n }),
+  });
   return new WithdrawalGroup(
     {
       cell: ownedCell,
@@ -219,13 +216,11 @@ class ProjectionWithdrawalGroup extends WithdrawalGroup {
     } satisfies DaoWithdrawalRequestCell;
     super(
       owned,
-      new OwnerCell(
-        ccc.Cell.from({
-          outPoint: { txHash: hash(options.byte ?? "30"), index: 1n },
-          cellOutput: { capacity: 0n, lock: script("11"), type: OWNED_OWNER },
-          outputData: encodeOwnerData({ ownedDistance: -1n }),
-        }),
-      ),
+      ccc.Cell.from({
+        outPoint: { txHash: hash(options.byte ?? "30"), index: 1n },
+        cellOutput: { capacity: 0n, lock: script("11"), type: OWNED_OWNER },
+        outputData: OwnerDataCodec.encode({ ownedDistance: -1n }),
+      }),
     );
     this.projection = {
       ckbValue: options.ckbValue,

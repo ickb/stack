@@ -14,7 +14,7 @@ import { encodeReceiptData } from "../../src/logic.ts";
 import { Info } from "../../src/order/info.ts";
 import { Ratio } from "../../src/order/ratio.ts";
 import { Relative } from "../../src/order/relative.ts";
-import { encodeOwnerData } from "../../src/owned_owner.ts";
+import { OwnerDataCodec } from "../../src/owned_owner.ts";
 import { DEPOSIT_USED_CAPACITY, ICKB_DEPOSIT_CAP } from "../../src/udt.ts";
 import {
   directionalInfo,
@@ -71,7 +71,7 @@ function conversion(
     );
     add(
       { capacity: ccc.fixedPointFrom(100), lock, type: OWNED_OWNER },
-      encodeOwnerData({ ownedDistance: -1n }),
+      OwnerDataCodec.encode({ ownedDistance: -1n }),
     );
   }
   const order = parts.order ?? "ckb-to-ickb";
@@ -366,11 +366,11 @@ describe("readHistory", () => {
     odd.addOutput({ capacity: ccc.fixedPointFrom(100), lock: FOREIGN });
     odd.addOutput(
       { capacity: ccc.fixedPointFrom(100), lock: USER, type: OWNED_OWNER },
-      encodeOwnerData({ ownedDistance: -1n }),
+      OwnerDataCodec.encode({ ownedDistance: -1n }),
     );
     odd.addOutput(
       { capacity: ccc.fixedPointFrom(100), lock: USER, type: OWNED_OWNER },
-      encodeOwnerData({ ownedDistance: 9n }),
+      OwnerDataCodec.encode({ ownedDistance: 9n }),
     );
     odd.addOutput({ capacity: ccc.fixedPointFrom(74), lock: USER, type: ORDER });
     const { signer } = history(new Map([[USER, [record(odd, 5n, 0n)]]]), [odd]);

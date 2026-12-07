@@ -156,7 +156,7 @@ describe("projectState account values", () => {
     // The receipt, the owner cell and the master whole; the order cell its occupied part.
     const cellSpace =
       receipt.cell.cellOutput.capacity +
-      withdrawal.owner.cell.cellOutput.capacity +
+      withdrawal.owner.cellOutput.capacity +
       ccc.fixedPointFrom(orderCell.occupiedSize) +
       masterCell.cellOutput.capacity;
     expect(projection.cellSpaceCollectable).toBe(cellSpace);

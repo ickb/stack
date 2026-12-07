@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildBaseTransaction } from "../../../src/build.ts";
 import { OWNED_OWNER } from "../../../src/constants.ts";
 import type { DepositCell, ReceiptCell } from "../../../src/logic.ts";
-import { encodeOwnerData, type WithdrawalGroup } from "../../../src/owned_owner.ts";
+import { OwnerDataCodec, type WithdrawalGroup } from "../../../src/owned_owner.ts";
 import { baseTransactionFixture } from "../../conversion/deposits_and_limits/support/sdk_fixture_support.ts";
 import {
   makeOrderGroup,
@@ -43,7 +43,7 @@ function expectRealBaseTransactionEffects(
     options.masterCell.outPoint.toHex(),
     options.receipt.cell.outPoint.toHex(),
     options.withdrawalGroup.owned.cell.outPoint.toHex(),
-    options.withdrawalGroup.owner.cell.outPoint.toHex(),
+    options.withdrawalGroup.owner.outPoint.toHex(),
   ]);
   expect(tx.outputs).toHaveLength(2);
   expect(tx.outputs[0]?.capacity).toBe(options.requestedDeposit.cell.cellOutput.capacity);
@@ -53,7 +53,7 @@ function expectRealBaseTransactionEffects(
   expect(tx.outputs[1]?.type?.eq(OWNED_OWNER)).toBe(true);
   expect(tx.outputsData).toEqual([
     ccc.hexFrom(ccc.mol.Uint64LE.encode(options.depositHeader.number)),
-    ccc.hexFrom(encodeOwnerData({ ownedDistance: -1n })),
+    ccc.hexFrom(OwnerDataCodec.encode({ ownedDistance: -1n })),
   ]);
   expect(tx.headerDeps).toEqual([
     options.depositHeader.hash,

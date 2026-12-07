@@ -159,7 +159,7 @@ describe("buildConversionTransaction", () => {
     // The collection spends the ready withdrawal request and its owner marker.
     expect(spentOutPoints(result.tx)).toEqual([
       placeholderWithdrawal.owned.cell.outPoint.toHex(),
-      placeholderWithdrawal.owner.cell.outPoint.toHex(),
+      placeholderWithdrawal.owner.outPoint.toHex(),
     ]);
   });
 
@@ -180,7 +180,7 @@ describe("buildConversionTransaction", () => {
     ).resolves.toMatchObject({ ok: true });
 
     // The second of the two inputs, so every input is checked, not only the first.
-    await cache.markUnusable(placeholderWithdrawal.owner.cell.outPoint);
+    await cache.markUnusable(placeholderWithdrawal.owner.outPoint);
     await expect(
       buildConversionTransaction(signer, collectable, CKB_TO_ICKB, 0n),
     ).resolves.toEqual({ ok: false, reason: "inputs-pending" });

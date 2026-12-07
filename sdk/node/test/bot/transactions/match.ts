@@ -256,7 +256,7 @@ describe("buildTransaction matching", () => {
     expect(result.tx.inputs.map(({ previousOutput }) => previousOutput.toHex())).toEqual([
       state.receipts[0]?.cell.outPoint.toHex(),
       withdrawal?.owned.cell.outPoint.toHex(),
-      withdrawal?.owner.cell.outPoint.toHex(),
+      withdrawal?.owner.outPoint.toHex(),
     ]);
     expect(result).toMatchObject({
       kind: "built",

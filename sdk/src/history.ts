@@ -3,7 +3,7 @@ import { ORDER } from "./constants.ts";
 import type { ConversionDirection, Position } from "./conversion/types.ts";
 import { decodeReceiptData, depositedCkb, isReceipt } from "./logic.ts";
 import { mintOrderOf } from "./order/order.ts";
-import { depositBlockNumberOf, isOwned, isOwner, OwnerCell } from "./owned_owner.ts";
+import { depositBlockNumberOf, isOwned, isOwner, ownedOutPoint } from "./owned_owner.ts";
 import { ickbValue } from "./udt.ts";
 import { signerAccountLocks } from "./utils/signer.ts";
 import { headerByNumber, headersByNumber } from "./utils/utils.ts";
@@ -226,7 +226,7 @@ function partsOf(
     ];
   }
   if (isOwner(cell)) {
-    const request = outputs[Number(new OwnerCell(cell).getOwned().index)];
+    const request = outputs[Number(ownedOutPoint(cell).index)];
     return request !== undefined && isOwned(request)
       ? [{ direction: "ickb-to-ckb", amount: 0n, request }]
       : [];

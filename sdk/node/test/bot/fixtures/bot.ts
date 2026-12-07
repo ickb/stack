@@ -20,11 +20,7 @@ import type { Match } from "../../../../src/order/matcher.ts";
 import { findOrders } from "../../../../src/order/order.ts";
 import { OrderData } from "../../../../src/order/order_data.ts";
 import { Ratio } from "../../../../src/order/ratio.ts";
-import {
-  encodeOwnerData,
-  OwnerCell,
-  WithdrawalGroup,
-} from "../../../../src/owned_owner.ts";
+import { OwnerDataCodec, WithdrawalGroup } from "../../../../src/owned_owner.ts";
 import type { CommitStep } from "../../../../src/send/commit_transaction.ts";
 import type { readRawState } from "../../../../src/state.ts";
 import { ckbFromUdt, ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
@@ -215,17 +211,15 @@ export function testWithdrawal(
     isReady,
     ckbValue: cell.cellOutput.capacity,
   };
-  const owner = new OwnerCell(
-    ccc.Cell.from({
-      outPoint: { txHash, index: 1n },
-      cellOutput: {
-        capacity: ccc.fixedPointFrom(100),
-        lock: script("11"),
-        type: OWNED_OWNER,
-      },
-      outputData: encodeOwnerData({ ownedDistance: -1n }),
-    }),
-  );
+  const owner = ccc.Cell.from({
+    outPoint: { txHash, index: 1n },
+    cellOutput: {
+      capacity: ccc.fixedPointFrom(100),
+      lock: script("11"),
+      type: OWNED_OWNER,
+    },
+    outputData: OwnerDataCodec.encode({ ownedDistance: -1n }),
+  });
   return new WithdrawalGroup(owned, owner);
 }
 

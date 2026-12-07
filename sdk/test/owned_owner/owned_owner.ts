@@ -5,11 +5,10 @@ import { DAO, ICKB_LOGIC, OWNED_OWNER } from "../../src/constants.ts";
 import { DAO_DEPOSIT_DATA, DAO_HEADER_INDEX_LIMIT } from "../../src/dao.ts";
 import type { DepositCell } from "../../src/logic.ts";
 import {
-  decodeOwnerData,
-  encodeOwnerData,
   isOwned,
   isOwner,
-  OwnerCell,
+  ownedOutPoint,
+  OwnerDataCodec,
   requestWithdrawal,
   withdraw,
   WithdrawalGroup,
@@ -76,61 +75,61 @@ function cellWith(
   });
 }
 
-function ownerOf(owned: DaoWithdrawalRequestCell, ownedDistance = -1n): OwnerCell {
-  return new OwnerCell(
-    ccc.Cell.from({
-      outPoint: {
-        txHash: owned.cell.outPoint.txHash,
-        index: owned.cell.outPoint.index - ownedDistance,
-      },
-      cellOutput: { capacity: 61n, lock: userLock, type: OWNED_OWNER },
-      outputData: encodeOwnerData({ ownedDistance }),
-    }),
-  );
+function ownerOf(owned: DaoWithdrawalRequestCell, ownedDistance = -1n): ccc.Cell {
+  return ccc.Cell.from({
+    outPoint: {
+      txHash: owned.cell.outPoint.txHash,
+      index: owned.cell.outPoint.index - ownedDistance,
+    },
+    cellOutput: { capacity: 61n, lock: userLock, type: OWNED_OWNER },
+    outputData: OwnerDataCodec.encode({ ownedDistance }),
+  });
 }
 
 describe("owner data", () => {
   it("matches the deployed owner data wire format", () => {
-    const encoded = encodeOwnerData({ ownedDistance: -5n });
+    const encoded = OwnerDataCodec.encode({ ownedDistance: -5n });
 
     expect(encoded).toHaveLength(4);
     expect(ccc.hexFrom(encoded)).toBe("0xfbffffff");
-    expect(decodeOwnerData("0xfbffffffaabbcc").ownedDistance).toBe(-5n);
+    // Bytes past the 4-byte prefix belong to other protocol data.
+    const owner = ccc.Cell.from({
+      outPoint: { txHash: byte32FromByte("12"), index: 5n },
+      cellOutput: { capacity: 61n, lock: userLock, type: OWNED_OWNER },
+      outputData: "0xfbffffffaabbcc",
+    });
+    expect(ownedOutPoint(owner).index).toBe(0n);
   });
 
   it("resolves the owned out point from the marker's own transaction", () => {
     const owned = requestOf(headerLike({ number: 1n }), headerLike({ number: 2n }));
     const owner = ownerOf(owned, -1n);
 
-    expect(owner.getOwned().eq(owned.cell.outPoint)).toBe(true);
+    expect(ownedOutPoint(owner).eq(owned.cell.outPoint)).toBe(true);
   });
 
   it("rejects owner markers that point before output zero", () => {
-    const owner = new OwnerCell(
-      ccc.Cell.from({
-        outPoint: { txHash: byte32FromByte("12"), index: 0n },
-        cellOutput: { capacity: 61n, lock: userLock, type: OWNED_OWNER },
-        outputData: "0xffffffff",
-      }),
-    );
+    const owner = ccc.Cell.from({
+      outPoint: { txHash: byte32FromByte("12"), index: 0n },
+      cellOutput: { capacity: 61n, lock: userLock, type: OWNED_OWNER },
+      outputData: "0xffffffff",
+    });
 
-    expect(() => owner.getOwned()).toThrow(
-      `Owner marker ${owner.cell.outPoint.toHex()} points before output 0`,
+    expect(() => ownedOutPoint(owner)).toThrow(
+      `Owner marker ${owner.outPoint.toHex()} points before output 0`,
     );
   });
 
   it("rejects malformed owner marker payloads with out point context", () => {
-    const owner = new OwnerCell(
-      ccc.Cell.from({
-        outPoint: { txHash: byte32FromByte("12"), index: 0n },
-        cellOutput: { capacity: 61n, lock: userLock, type: OWNED_OWNER },
-        outputData: "0x12",
-      }),
-    );
+    const owner = ccc.Cell.from({
+      outPoint: { txHash: byte32FromByte("12"), index: 0n },
+      cellOutput: { capacity: 61n, lock: userLock, type: OWNED_OWNER },
+      outputData: "0x12",
+    });
 
-    expect(() => owner.getOwned()).toThrow(
+    expect(() => ownedOutPoint(owner)).toThrow(
       expect.objectContaining({
-        message: `Invalid owner marker payload at ${owner.cell.outPoint.toHex()}: 0x12`,
+        message: `Invalid owner marker payload at ${owner.outPoint.toHex()}: 0x12`,
         cause: anyError,
       }),
     );
@@ -145,7 +144,7 @@ describe("owner data", () => {
     const owner = ownerOf(owned);
     const group = new WithdrawalGroup(owned, owner);
 
-    expect(group.ckbValue).toBe(owned.ckbValue + owner.cell.cellOutput.capacity);
+    expect(group.ckbValue).toBe(owned.ckbValue + owner.cellOutput.capacity);
     expect(group.udtValue).toBe(ickbValue(owned.cell.capacityFree, depositHeader));
   });
 });
@@ -166,7 +165,7 @@ describe("owned owner cell shapes", () => {
     });
     const foreignLock = cellWith(owned.cell, { lock: userLock });
 
-    expect(isOwner(owner.cell)).toBe(true);
+    expect(isOwner(owner)).toBe(true);
     expect(isOwner(undecodable)).toBe(false);
     expect(isOwner(short)).toBe(false);
     expect(isOwner(owned.cell)).toBe(false);
@@ -203,8 +202,8 @@ describe("requestWithdrawal", () => {
     expect(tx.outputsData[1]).toBe(ccc.hexFrom(ccc.mol.Uint64LE.encode(2n)));
     expect(tx.outputs[2]?.lock.eq(userLock)).toBe(true);
     expect(tx.outputs[2]?.type?.eq(OWNED_OWNER)).toBe(true);
-    expect(decodeOwnerData(tx.outputsData[2] ?? "0x").ownedDistance).toBe(-2n);
-    expect(decodeOwnerData(tx.outputsData[3] ?? "0x").ownedDistance).toBe(-2n);
+    expect(OwnerDataCodec.decode(tx.outputsData[2] ?? "0x").ownedDistance).toBe(-2);
+    expect(OwnerDataCodec.decode(tx.outputsData[3] ?? "0x").ownedDistance).toBe(-2);
   });
 
   it("does not duplicate an existing deposit header dep", () => {
@@ -260,7 +259,7 @@ describe("withdraw", () => {
     expect(tx.headerDeps).toEqual([depositHeader.hash, requestHeader.hash]);
     expect(tx.inputs.map((input) => input.previousOutput.toHex())).toEqual([
       owned.cell.outPoint.toHex(),
-      owner.cell.outPoint.toHex(),
+      owner.outPoint.toHex(),
     ]);
     const since = tx.inputs[0]?.since;
     if (since === undefined) {
@@ -460,8 +459,8 @@ describe("withdrawalGroupsFrom", () => {
   }
 
   /** An owner marker as the account scan returns it, in its request's block. */
-  function scanned(owner: { cell: ccc.Cell }): { cell: ccc.Cell; blockNumber: ccc.Num } {
-    return { cell: owner.cell, blockNumber: requestHeader.number };
+  function scanned(owner: ccc.Cell): { cell: ccc.Cell; blockNumber: ccc.Num } {
+    return { cell: owner, blockNumber: requestHeader.number };
   }
 
   it("pairs each owner marker with its owned request and its two headers", async () => {
@@ -479,8 +478,8 @@ describe("withdrawalGroupsFrom", () => {
 
     // Each group asks for both; the verified client the state read passes shares a block's.
     expect(calls).toEqual(["deposit", "request", "deposit", "request"]);
-    expect(groups.map((group) => group.owner.cell.outPoint.toHex())).toEqual(
-      owners.map((owner) => owner.cell.outPoint.toHex()),
+    expect(groups.map((group) => group.owner.outPoint.toHex())).toEqual(
+      owners.map((owner) => owner.outPoint.toHex()),
     );
     expect(groups[0]?.owned).toMatchObject({ isReady: true });
     expect(groups[0]?.owned.requestHeader).toBe(requestHeader);

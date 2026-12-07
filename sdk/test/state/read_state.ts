@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { DAO, OWNED_OWNER } from "../../src/constants.ts";
 import { WALLET_LOCK_UP } from "../../src/dao.ts";
 import { internalsOf } from "../../src/internal.ts";
-import { encodeOwnerData } from "../../src/owned_owner.ts";
+import { OwnerDataCodec } from "../../src/owned_owner.ts";
 import { readState } from "../../src/state.ts";
 import { signerAccountLocks } from "../../src/utils/signer.ts";
 import { hash, headerLike } from "../transaction/base/support/sdk_core_support.ts";
@@ -91,7 +91,7 @@ describe("readState, a withdrawal request held", () => {
     const lock = script("11");
     // The request, from a deposit in block 3, and its owner marker, outputs of one body.
     const marker = { capacity: ccc.fixedPointFrom(61), lock, type: OWNED_OWNER };
-    const markerData = encodeOwnerData({ ownedDistance: -1n });
+    const markerData = OwnerDataCodec.encode({ ownedDistance: -1n });
     const tx = ccc.Transaction.from({
       outputs: [
         { capacity: ccc.fixedPointFrom(100082), lock: OWNED_OWNER, type: DAO },

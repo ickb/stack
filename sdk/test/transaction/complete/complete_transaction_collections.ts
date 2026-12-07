@@ -40,7 +40,7 @@ describe("completeTransaction with collections", () => {
     expect(completed.inputs).toHaveLength(2);
     expect(completed.outputs).toHaveLength(1);
     const collected =
-      group.owned.cell.cellOutput.capacity + group.owner.cell.cellOutput.capacity;
+      group.owned.cell.cellOutput.capacity + group.owner.cellOutput.capacity;
     const change = completed.outputs[0]?.capacity ?? 0n;
     expect(networkFee).toBe(completed.estimateFee(feeRate));
     expect(collected - change).toBe(networkFee);

@@ -40,7 +40,7 @@ describe("buildBaseTransaction", () => {
       placeholderOrder.master.outPoint.toHex(),
       placeholderReceipt.cell.outPoint.toHex(),
       placeholderWithdrawal.owned.cell.outPoint.toHex(),
-      placeholderWithdrawal.owner.cell.outPoint.toHex(),
+      placeholderWithdrawal.owner.outPoint.toHex(),
     ]);
     // Only the request adds outputs: the request at the deposit's index, then its marker.
     expect(tx.outputs.map(({ lock }) => lock)).toEqual([OWNED_OWNER, botLock]);

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { DAO, ICKB_LOGIC, ICKB_UDT, OWNED_OWNER } from "../../../src/constants.ts";
 import { WALLET_LOCK_UP } from "../../../src/dao.ts";
 import { encodeReceiptData } from "../../../src/logic.ts";
-import { encodeOwnerData } from "../../../src/owned_owner.ts";
+import { OwnerDataCodec } from "../../../src/owned_owner.ts";
 import { readRawState } from "../../../src/state.ts";
 import { hash, headerLike } from "../../transaction/base/support/sdk_core_support.ts";
 import { anchoredAt, FeeRateStubClient } from "./support/sdk_l1_support.ts";
@@ -135,7 +135,7 @@ describe("readRawState", () => {
     expect(account.capacityCells).toEqual([plain]);
     expect(account.nativeUdtCells).toEqual([nativeUdt]);
     expect(account.receipts.map((found) => found.cell)).toEqual([receipt]);
-    expect(account.withdrawalGroups.map((group) => group.owner.cell)).toEqual([
+    expect(account.withdrawalGroups.map((group) => group.owner)).toEqual([
       ownerCell,
       pendingOwnerCell,
     ]);
@@ -175,7 +175,7 @@ function ownerMarkerCell(
   return ccc.Cell.from({
     outPoint: { txHash: hash(txHashByte), index },
     cellOutput: { capacity: 61n, lock: ownerLock, type: ownedOwnerScript },
-    outputData: encodeOwnerData({ ownedDistance: -1n }),
+    outputData: OwnerDataCodec.encode({ ownedDistance: -1n }),
   });
 }
 

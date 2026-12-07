@@ -28,74 +28,41 @@ export interface DaoWithdrawalRequestCell {
   ckbValue: ccc.FixedPoint;
 }
 
-/** The owner marker payload: where its owned cell sits in their shared transaction. */
-export interface OwnerData {
-  /** Signed output-index distance from the owner marker to the owned cell. */
-  ownedDistance: ccc.Num;
-}
-
-const OwnerDataCodec = mol.struct({
+/** The owner marker payload: the signed output-index distance to its owned cell. */
+export const OwnerDataCodec = mol.struct({
   ownedDistance: CheckedInt32LE,
 });
 // An owner marker's fixed prefix: a signed 32-bit distance.
 const ownerDataBytes = 4;
 
-/** Encodes an owner marker payload. */
-export function encodeOwnerData(data: OwnerData): ccc.Bytes {
-  return OwnerDataCodec.encode(data);
-}
-
 /**
- * Decodes the fixed owner-data prefix and ignores trailing cell payload bytes.
+ * The owned withdrawal request out point an owner marker cell references.
  *
  * @remarks The owner data prefix is 4 bytes after the `0x` marker: a signed little-endian
- * relative output-index distance to the owned cell. Later bytes belong to other protocol
- * data and are intentionally tolerated here.
+ * relative output-index distance to the owned cell, resolved on the marker's own
+ * transaction hash. Later bytes belong to other protocol data and are intentionally
+ * tolerated here.
  */
-export function decodeOwnerData(outputData: ccc.Hex): OwnerData {
-  const { ownedDistance } = OwnerDataCodec.decode(
-    outputData.slice(0, 2 + 2 * ownerDataBytes),
-  );
-  return { ownedDistance: ccc.numFrom(ownedDistance) };
-}
-
-/**
- * Wraps an owner marker cell that references an owned withdrawal request.
- */
-export class OwnerCell {
-  /** The live owner marker cell whose output data points to the owned request. */
-  public cell: ccc.Cell;
-
-  /** Creates an owner marker wrapper for a live cell. */
-  constructor(cell: ccc.Cell) {
-    this.cell = cell;
+export function ownedOutPoint(cell: ccc.Cell): ccc.OutPoint {
+  const { txHash, index } = cell.outPoint;
+  let ownedDistance: number;
+  try {
+    ({ ownedDistance } = OwnerDataCodec.decode(
+      cell.outputData.slice(0, 2 + 2 * ownerDataBytes),
+    ));
+  } catch (error) {
+    throw new Error(
+      `Invalid owner marker payload at ${cell.outPoint.toHex()}: ${cell.outputData}`,
+      { cause: error },
+    );
   }
-
-  /**
-   * Returns the owned withdrawal request out point referenced by this owner marker.
-   *
-   * @remarks Owner data stores a signed output-index distance. The owned cell is resolved
-   * on the same transaction hash as the owner marker cell.
-   */
-  public getOwned(): ccc.OutPoint {
-    const { txHash, index } = this.cell.outPoint;
-    let ownedDistance: ccc.Num;
-    try {
-      ({ ownedDistance } = decodeOwnerData(this.cell.outputData));
-    } catch (error) {
-      throw new Error(
-        `Invalid owner marker payload at ${this.cell.outPoint.toHex()}: ${this.cell.outputData}`,
-        { cause: error },
-      );
-    }
-    const ownedIndex = index + ownedDistance;
-    if (ownedIndex < 0n) {
-      throw new Error(
-        `Owner marker ${this.cell.outPoint.toHex()} points before output 0 with distance ${String(ownedDistance)}`,
-      );
-    }
-    return new ccc.OutPoint(txHash, ownedIndex);
+  const ownedIndex = index + BigInt(ownedDistance);
+  if (ownedIndex < 0n) {
+    throw new Error(
+      `Owner marker ${cell.outPoint.toHex()} points before output 0 with distance ${String(ownedDistance)}`,
+    );
   }
+  return new ccc.OutPoint(txHash, ownedIndex);
 }
 
 /**
@@ -106,17 +73,17 @@ export class WithdrawalGroup implements ValueComponents {
   public owned: DaoWithdrawalRequestCell;
 
   /** The owner marker cell that references the owned withdrawal request. */
-  public owner: OwnerCell;
+  public owner: ccc.Cell;
 
   /** Creates a withdrawal group from a decoded request and its owner marker. */
-  constructor(owned: DaoWithdrawalRequestCell, owner: OwnerCell) {
+  constructor(owned: DaoWithdrawalRequestCell, owner: ccc.Cell) {
     this.owned = owned;
     this.owner = owner;
   }
 
   /** Returns the total CKB capacity in the owned withdrawal and owner marker cells. */
   public get ckbValue(): ccc.FixedPoint {
-    return this.owned.ckbValue + this.owner.cell.cellOutput.capacity;
+    return this.owned.ckbValue + this.owner.cellOutput.capacity;
   }
 
   /** Returns the iCKB amount represented by the owned withdrawal request. */
@@ -127,12 +94,12 @@ export class WithdrawalGroup implements ValueComponents {
 
 /** Whether the cell is an owner marker: typed by Owned Owner, with a readable payload. */
 export function isOwner(cell: ccc.Cell): boolean {
-  // getOwned refuses data too short for an owner payload.
+  // ownedOutPoint refuses data too short for an owner payload.
   if (cell.cellOutput.type?.eq(OWNED_OWNER) !== true) {
     return false;
   }
   try {
-    new OwnerCell(cell).getOwned();
+    ownedOutPoint(cell);
     return true;
   } catch {
     return false;
@@ -180,7 +147,7 @@ export function requestWithdrawal(
     tx.addOutput(
       { lock, type: OWNED_OWNER },
       // Negative: owner markers are appended after their withdrawal outputs.
-      encodeOwnerData({
+      OwnerDataCodec.encode({
         ownedDistance: BigInt(requestStart + index - tx.outputs.length),
       }),
     );
@@ -202,11 +169,11 @@ export function withdraw(
 ): ccc.Transaction {
   const tx = ccc.Transaction.from(txLike);
   for (const group of withdrawalGroups) {
-    const ownedOutPoint = group.owned.cell.outPoint;
-    const linkedOutPoint = group.owner.getOwned();
-    if (!linkedOutPoint.eq(ownedOutPoint)) {
+    const requestOutPoint = group.owned.cell.outPoint;
+    const linkedOutPoint = ownedOutPoint(group.owner);
+    if (!linkedOutPoint.eq(requestOutPoint)) {
       throw new Error(
-        `Withdrawal owner ${group.owner.cell.outPoint.toHex()} points to ${linkedOutPoint.toHex()} but group owned cell is ${ownedOutPoint.toHex()}`,
+        `Withdrawal owner ${group.owner.outPoint.toHex()} points to ${linkedOutPoint.toHex()} but group owned cell is ${requestOutPoint.toHex()}`,
       );
     }
   }
@@ -245,7 +212,7 @@ export function withdraw(
     tx.setWitnessArgs(inputIndex, witness);
   }
   for (const { owner } of withdrawalGroups) {
-    tx.addInput(owner.cell);
+    tx.addInput(owner);
   }
   return tx;
 }
@@ -263,9 +230,9 @@ export async function withdrawalGroupsFrom(
 ): Promise<WithdrawalGroup[]> {
   const owners = cells
     .filter(({ cell }) => isOwner(cell))
-    .map(({ cell, blockNumber }) => ({ owner: new OwnerCell(cell), blockNumber }));
+    .map(({ cell, blockNumber }) => ({ owner: cell, blockNumber }));
   const ownedCells = await Promise.all(
-    owners.map(async ({ owner }) => client.getCell(owner.getOwned())),
+    owners.map(async ({ owner }) => client.getCell(ownedOutPoint(owner))),
   );
   const pairs = owners.flatMap(({ owner, blockNumber }, index) => {
     const owned = ownedCells[index];
