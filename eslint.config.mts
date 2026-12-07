@@ -138,7 +138,7 @@ const localPlugin: ESLint.Plugin = {
 };
 
 export default defineConfig(
-  { ignores: ["**/dist/**"] },
+  { ignores: ["**/dist/**", "**/coverage/**", "reports/**", ".stryker-tmp/**"] },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   eslint.configs.recommended,
   sonarjs.configs.recommended,
@@ -163,8 +163,6 @@ export default defineConfig(
       "no-else-return": "error",
       "no-console": ["error", { allow: ["error"] }],
       "no-lonely-if": "error",
-      "no-shadow": "off",
-      "no-use-before-define": "off",
       "no-param-reassign": ["error", { props: true }],
       "no-promise-executor-return": "error",
       "object-shorthand": "error",
@@ -215,7 +213,6 @@ export default defineConfig(
       "unicorn/no-return-array-push": "error",
       "unicorn/no-negated-condition": "off",
       "unicorn/no-unreadable-array-destructuring": "off",
-      "unicorn/number-literal-case": "off",
       "unicorn/numeric-separators-style": "off",
       // Unicorn 76 broadened this rule to a guard clause before the final return, which
       // would turn a chain of guard clauses into an if followed by a ternary.
@@ -328,6 +325,9 @@ export default defineConfig(
     },
   },
   {
+    // Each interface here types the prototype methods of the class exported under its
+    // name. Method syntax keeps unbound-method flagging a detached call, and lets a
+    // subclass override one with a method, which a function property forbids (TS2425).
     files: [
       "sdk/src/order/info.ts",
       "sdk/src/order/order_data.ts",
@@ -392,15 +392,7 @@ export default defineConfig(
       "vitest/expect-expect": [
         "error",
         {
-          assertFunctionNames: [
-            "expect",
-            "expectDefaultPageSizeScan",
-            "expectDirectPlusOrder",
-            "expectIckbToCkbDirectPlusOrder",
-            "expectRealBaseTransactionEffects",
-            "expectSharedPageSizeForCapacityAndWithdrawalScans",
-            "expectCustomPageSizeThroughL1StateLoading",
-          ],
+          assertFunctionNames: ["expect*"],
         },
       ],
     },

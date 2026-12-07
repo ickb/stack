@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/ccc";
+import type { ickb } from "@ickb/sdk";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type JSX, type ReactNode } from "react";
-import type { L1StateType } from "../app/queries.ts";
 import {
   explorerUrl,
   type SendableTx,
@@ -14,12 +14,14 @@ import {
   actionMessage,
   failureMessage,
   readyLabel,
-  unavailableConversionMessage,
   type Converting,
 } from "./actionStatus.ts";
 import type { AttemptState } from "./actionTransaction.ts";
+import { buildTransactionPreview } from "./transaction.ts";
 
+// A preview completes a real transaction, so it waits for a pause in editing.
 const PREVIEW_SETTLE_MS = 300;
+const previewUnavailable: TxInfo = { ok: false, error: "Preview unavailable" };
 
 type ActionProps = Readonly<{
   isCkb2Udt: boolean;
@@ -30,7 +32,9 @@ type ActionProps = Readonly<{
   attempt: AttemptState;
   /** Starts an attempt in the wallet session. */
   onAction: () => void;
-  l1State: L1StateType | undefined;
+  l1State: ickb.State | undefined;
+  /** When the account query last read `l1State`: each read gets its own preview. */
+  stateUpdatedAt: number;
   isStateFetching: boolean;
   stateError: Error | null;
   retryState: () => void;
@@ -44,6 +48,7 @@ export default function Action({
   attempt,
   onAction,
   l1State,
+  stateUpdatedAt,
   isStateFetching,
   stateError,
   retryState,
@@ -65,26 +70,33 @@ export default function Action({
       // Any name apart from the other queries' keys works.
       // Stryker disable next-line StringLiteral: see above.
       "txInfo",
-      l1State?.stateId,
+      stateUpdatedAt,
       isCkb2Udt,
       // The query's key hashing has no bigint.
       String(settledAmount),
     ],
-    queryFn: previewBuilder(l1State, isCkb2Udt, settledAmount) ?? skipToken,
+    queryFn:
+      l1State === undefined || settledAmount === undefined
+        ? skipToken
+        : async (): Promise<TxInfo> =>
+            buildTransactionPreview(l1State, isCkb2Udt, settledAmount, walletConfig),
     enabled: !isFrozen,
+    // A build completes a real transaction, so a failed one is shown, not retried.
     retry: false,
   });
   if (l1State === undefined) {
     return missingStateActionLayout(stateError, isStateFetching, retryState);
   }
 
-  const preview = frozenPreview ?? txPreviewQuery.data;
+  // A build that threw shows as unavailable; the query cache has logged its error.
+  const preview =
+    frozenPreview ?? (txPreviewQuery.isError ? previewUnavailable : txPreviewQuery.data);
   const isFetching = isStateFetching || txPreviewQuery.isFetching;
   const isValid = preview?.ok === true;
-  const { hasCollectable, hasConverting } = l1State;
-  const maturity = maturityLabel(preview, l1State);
+  const { hasCollectable } = l1State;
+  const hasConverting = l1State.ckbConverting > 0n;
+  const maturity = maturityLabel(preview, l1State, hasConverting);
   const actionText = commitLabel ?? actionLabel(amount, hasCollectable);
-  const unavailableMessage = unavailableConversionMessage(amount ?? 0n);
   const messageText = actionMessage(preview, {
     amount,
     amountError,
@@ -94,11 +106,10 @@ export default function Action({
     hasConverting,
     isFrozen,
     isStateFetching,
-    // Before the typed amount settles no preview is asked for: one is coming, not refused.
-    isPreviewPreparing:
-      txPreviewQuery.isFetching || (preview === undefined && settledAmount !== amount),
+    // No preview is one coming, not one refused: before the typed amount settles none is
+    // asked for, and a build reports refusals as data.
+    isPreviewPreparing: txPreviewQuery.isFetching || preview === undefined,
     message,
-    unavailableMessage,
   });
   // A request needs a valid, settled preview and no attempt under way.
   const isActionDisabled = isFrozen || amount === undefined || isFetching || !isValid;
@@ -124,8 +135,12 @@ export default function Action({
  * positions date what is converting when the preview has nothing to sign, so it shows
  * whenever something is. Counted from the clock: the SDK keeps the chain's time to itself.
  */
-function maturityLabel(preview: TxInfo | undefined, state: L1StateType): string {
-  if (preview === undefined || (!preview.ok && !state.hasConverting)) {
+function maturityLabel(
+  preview: TxInfo | undefined,
+  state: ickb.State,
+  hasConverting: boolean,
+): string {
+  if (preview === undefined || (!preview.ok && !hasConverting)) {
     return "...";
   }
   const converting: Converting[] = state.positions.flatMap((position) =>
@@ -142,18 +157,6 @@ function costOf(preview: SendableTx): bigint {
   return preview.conversionKind === "collect-only"
     ? preview.networkFee
     : preview.conversionFee + preview.networkFee;
-}
-
-/** The preview builder for the settled draft; the query parks while any part is missing. */
-function previewBuilder(
-  l1State: L1StateType | undefined,
-  isCkb2Udt: boolean,
-  amount: bigint | undefined,
-): (() => Promise<TxInfo>) | undefined {
-  if (l1State === undefined || amount === undefined) {
-    return undefined;
-  }
-  return async () => l1State.txBuilder(isCkb2Udt, amount);
 }
 
 /**

@@ -1,9 +1,14 @@
 import { ccc } from "@ckb-ccc/ccc";
 import type { ickb } from "@ickb/sdk";
-import type { QueryClient } from "@tanstack/react-query";
 
 /** The network the connector's client is on, as the app labels it. */
 export type Chain = "mainnet" | "testnet";
+
+/** Each chain's name as the app shows it. */
+export const chainName: Record<Chain, string> = {
+  mainnet: "Mainnet",
+  testnet: "Testnet",
+};
 
 /** The explorer page at `path`, such as `address/ckb1...`, on `chain`'s explorer. */
 export function explorerUrl(chain: Chain, path: string): string {
@@ -15,15 +20,15 @@ export interface RootConfig {
   /** The network of the connector's client. */
   chain: Chain;
 
-  /** CCC client used for reads and transaction submission. */
+  /** The connector's client, which reads the quote's tip. */
   cccClient: ccc.Client;
-
-  /** Shared React Query client. */
-  queryClient: QueryClient;
 }
 
 /** Wallet-bound resources required to preview and submit conversion transactions. */
-export interface WalletConfig extends RootConfig {
+export interface WalletConfig {
+  /** The network of the signer's client. */
+  chain: Chain;
+
   /** Connected CCC signer. */
   signer: ccc.Signer;
 
@@ -37,10 +42,17 @@ export type SendableTx = Readonly<
 >;
 
 /**
- * A transaction preview, or why there is none. A failure has no date of its own: what is
- * already converting is dated by the state it was built from.
+ * A transaction preview, or why there is none: the message to show, with the SDK's reason
+ * when the SDK refused the build. A failure has no date of its own: what is already
+ * converting is dated by the state it was built from.
  */
-export type TxInfo = SendableTx | Readonly<{ ok: false; error: string }>;
+export type TxInfo =
+  | SendableTx
+  | Readonly<{
+      ok: false;
+      error: string;
+      reason?: Extract<ickb.ConversionTransactionResult, { ok: false }>["reason"];
+    }>;
 
 /**
  * The main button's look, shared by every button that reads as an action. Small text below

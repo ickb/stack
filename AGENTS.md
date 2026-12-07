@@ -6,8 +6,8 @@ The package READMEs and their focused documents describe behavior and its ration
 
 - Put each material decision at the narrowest owner that covers its consumers. Keep the choice, decisive reason, useful rejected alternatives and accepted tradeoff together. Link from other readers rather than maintaining another account of the same decision.
 - Do not require a README entry, a central record and a code comment for every decision. Add the local explanation where someone changing the implementation would otherwise miss it.
+- A change to a word users see updates the shared [words to show users](sdk/docs/terminology.md); where the apps that integrate iCKB differ, the clearer word wins and the other app adopts it.
 - Keep current rules in the tree. Git history preserves superseded plans and experiments; retain a rejected alternative only while it explains a choice that still matters.
-- Keep `CLAUDE.md` a relative symlink to this file.
 
 ## Correctness and change
 
@@ -30,7 +30,7 @@ For a material revision:
 
 ## The gate
 
-Run the [whole gate](scripts/README.md#what-the-gate-enforces), `CI=true pnpm check`, and check its exit code. A pull request's head must pass it: a green result on that tree, with the full mutation run below, makes the change mergeable. Gating each commit on its own tree is recommended, so that a revert or `git bisect` lands on a working tree, but not required: a rebase that rewrites many commits needs only its head gated. Pull requests also run `pnpm fresh`, whose result depends on the date, and `pnpm mutate:changed`, which fails on any mutant lying within the added lines that no test kills ([mutation testing](scripts/docs/mutation_testing.md)); run both before opening or updating one. Once the owner says to merge, run the full `pnpm mutate` on the head being merged, as the last check before the merge, and check its exit code ([mutation testing](scripts/docs/mutation_testing.md)).
+Run the [whole gate](scripts/README.md#what-the-gate-enforces), `CI=true pnpm check`. Judge it, and every run below, by its exit code. A pull request's head must pass it: a green result on that tree, with the full mutation run below, makes the change mergeable. Gating each commit on its own tree is recommended, so that a revert or `git bisect` lands on a working tree, but not required: a rebase that rewrites many commits needs only its head gated. Before opening or updating a pull request, also run `pnpm fresh` and `pnpm mutate:changed`, as CI does. Once the owner says to merge, run the full `pnpm mutate` on the head being merged, as the last check before the merge ([mutation testing](scripts/docs/mutation_testing.md)).
 
 Keep each commit small and scoped to one concern. Its message explains the concern and what it prevents. Changes share a commit only when they share that reason to change.
 
@@ -38,7 +38,7 @@ Every package keeps the same version. A release sets every workspace package's `
 
 ## Running units
 
-The testnet units may run from the working checkout. Before changing a checkout file a unit loads (its code, configuration or dependencies), stop and disable every unit that runs from that checkout (`systemctl --user disable --now`), since an enabled unit starts again at the next boot even while stopped. Enable and start them again only when those files are clean at a gated commit; a turn must never run a half-edited tree. Those units follow whatever branch the working checkout is on, while a deployment moves only to a reviewed revision ([deployment](sdk/node/docs/deployment.md#operate)).
+The testnet units may run from the working checkout. Before changing a checkout file a unit loads (its code, configuration or dependencies), stop and disable every unit that runs from that checkout (`systemctl --user disable --now`), since an enabled unit starts again at the next boot even while stopped. Enable and start them again only when those files are clean at a gated commit; a turn must never run a half-edited tree.
 
 ## Keys and secrets
 

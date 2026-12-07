@@ -1,10 +1,12 @@
 # Signing and confirmation
 
+The preview is a real transaction. A click freezes it. From then the app stays busy until the chain decides: once signed, the outcome already exists on chain.
+
 ## Preview
 
-React Query owns chain reads and transaction previews. A preview completes a real transaction, so it follows the amount only after 300 ms without another edit.
+A preview completes a real transaction, so it follows the amount only after a short pause in editing.
 
-Clicking the action freezes the draft, refreshes the wallet state, then rebuilds before asking for a signature. Withdrawal timing uses [`WALLET_LOCK_UP`](../../sdk/src/dao.ts), whose wider margins allow for a wallet popup left open. The SDK checks a fresh epoch deadline after signing.
+Clicking the action freezes the draft, refreshes the wallet state, then rebuilds before asking for a signature. A state read or preview build still under way at the click is cancelled, so its result never lands under the attempt. Withdrawal timing uses [`WALLET_LOCK_UP`](../../sdk/src/dao.ts), whose wider margins allow for a wallet popup left open. The SDK checks a fresh epoch deadline after signing.
 
 ## After the send
 
@@ -14,14 +16,14 @@ From the click to the last step of the commit, the app is busy and the draft sta
 - **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction confirmed" with the hash stays as the last attempt's outcome.
 - **declined signature:** the preview is released and the draft returns as it was. Nothing was sent, so nothing shows or resets.
 - **expired:** the conversion's deadline passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
-- **abandoned:** the conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer.
+- **abandoned:** the conversion's deadline passed before the network took the transaction, so it won't be sent again. It may still confirm: check it on the explorer.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
 
 The hash shows only on a final outcome, at the end of its message, linked to the explorer of the wallet's network. Only that trailing hash links: a node's rejection reason can name other hashes, such as an out point's.
 
 ## Outcome messages
 
-The last attempt's outcome, a failure or a confirmation, stays visible until another attempt starts or the draft changes; a confirmation belongs to the draft the reset leaves, so it stays until the next edit. A confirmation shows without the warning sign. Tying it to the identity of the sampled state made a rejection disappear at the next poll. The status uses one reserved line, not a second failure row that would move the form.
+The last attempt's outcome, a failure or a confirmation, stays visible until another attempt starts or the draft changes; a confirmation belongs to the draft the reset leaves, so it stays until the next edit. A confirmation shows without the warning sign. The status uses one reserved line, not a second failure row that would move the form.
 
 ## Unverified
 

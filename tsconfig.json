@@ -22,13 +22,7 @@
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
     "noEmit": true,
-    "noEmitOnError": true,
-    "removeComments": true,
-    "stripInternal": true,
-    "skipLibCheck": true,
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true
+    "skipLibCheck": true
   },
   "include": [
     "sdk/src/**/*.ts",

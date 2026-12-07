@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Dashboard } from "../../src/view/Dashboard.tsx";
 
-describe("shortenAddress", () => {
+describe("the dashboard's address link", () => {
   it("keeps both ends visible with the ellipsis in the middle", () => {
     expect(
       renderDashboardAddress("ckt1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhxqd5v3my"),

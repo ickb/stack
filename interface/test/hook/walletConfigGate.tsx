@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { focusManager, onlineManager } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { elementProps } from "../support/react.ts";
 import { inAct, renderHook, settle } from "../support/renderHook.ts";
 import { walletConfigGateProps, walletSigner } from "./fixtures/data.ts";
 import {
   App,
+  queryClient,
   QuotePage,
   WalletConfigGate,
   type ActionLayout,
@@ -11,6 +13,12 @@ import {
 
 type GateProps = Parameters<typeof WalletConfigGate>[0];
 type GateElement = ReturnType<typeof WalletConfigGate>;
+
+afterEach(() => {
+  // eslint-disable-next-line sonarjs/no-undefined-argument -- Undefined returns focus to the browser's own signal.
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
+});
 
 describe("hook-based wallet config gate", () => {
   it("shows the connect step until the read lands, then renders the app once", async () => {
@@ -48,7 +56,6 @@ describe("hook-based wallet config gate", () => {
     });
     const { walletConfig } = elementProps<Parameters<typeof App>[0]>(result.current);
     expect(walletConfig.address).toBe("ckt1recommended");
-    expect(walletConfig.cccClient).toBe(signer.client);
 
     // The same signer and config read nothing again, however often the gate renders.
     await rerender({ ...props, text: "2" });
@@ -61,10 +68,22 @@ describe("hook-based wallet config gate", () => {
     expect(elementProps<Parameters<typeof App>[0]>(result.current).walletConfig).toBe(
       walletConfig,
     );
+    // Nor does the window regaining focus or the network coming back.
+    await inAct(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await settle();
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() spy typed through ccc.Signer; the reference captures no `this`.
+    expect(signer.getRecommendedAddressObj).toHaveBeenCalledTimes(1);
     await unmount();
   });
 
   it("shows the read's error with a retry that reads again, and skips connect when connected", async () => {
+    // The query cache logs each failed read.
+    const log = vi.spyOn(console, "error").mockReturnValue();
     const signer = walletSigner(true);
     signer.getRecommendedAddressObj.mockRejectedValueOnce(new Error("denied"));
     const { result, unmount } = await renderGate(walletConfigGateProps(signer));
@@ -99,53 +118,44 @@ describe("hook-based wallet config gate", () => {
     expect(signer.getRecommendedAddressObj).toHaveBeenCalledTimes(3);
     // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() spy typed through ccc.Signer; the reference captures no `this`.
     expect(signer.connect).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
     await unmount();
   });
 
-  it("shows the connect step, not the last account, while a new signer or config is read", async () => {
-    const first = walletSigner(true);
-    const second = walletSigner(true);
-    const props = walletConfigGateProps(first);
-    const { result, rerender, unmount } = await renderGate(props);
-    await settle();
-    expect(result.current.type).toBe(App);
-
-    for (const next of [
-      { ...props, signer: second },
-      { ...props, signer: second, rootConfig: { ...props.rootConfig } },
-    ]) {
-      const read = Promise.withResolvers<unknown>();
-      second.getRecommendedAddressObj.mockReturnValueOnce(read.promise);
-      await rerender(next);
-      expect(pendingAction(result.current).action).toBe("Connect wallet");
-      read.resolve(await first.getRecommendedAddressObj());
-      await settle();
-      expect(result.current.type).toBe(App);
-    }
-    await unmount();
-  });
-
-  it("drops a read that lands after the signer changed", async () => {
+  it("shows a new signer's account, never the old one, even when the old read lands last", async () => {
     const first = walletSigner(true);
     const second = walletSigner(true);
     const firstAddress = Promise.withResolvers<unknown>();
     first.getRecommendedAddressObj.mockReturnValueOnce(firstAddress.promise);
+    second.getRecommendedAddressObj.mockResolvedValueOnce({
+      toString: (): string => "ckt1second",
+    });
     const props = walletConfigGateProps(first);
     const { result, rerender, unmount } = await renderGate(props);
 
     await rerender({ ...props, signer: second });
     await settle();
-    expect(
-      elementProps<Parameters<typeof App>[0]>(result.current).walletConfig.signer,
-    ).toBe(second);
+    const shown = (): Parameters<typeof App>[0]["walletConfig"] =>
+      elementProps<Parameters<typeof App>[0]>(result.current).walletConfig;
+    expect(shown()).toMatchObject({ signer: second, address: "ckt1second" });
 
     // The first signer's read lands last; taking it would show the wrong account.
-    firstAddress.resolve(await second.getRecommendedAddressObj());
+    firstAddress.resolve({ toString: (): string => "ckt1first" });
     await settle();
-    expect(result.current.type).toBe(App);
-    expect(
-      elementProps<Parameters<typeof App>[0]>(result.current).walletConfig.signer,
-    ).toBe(second);
+    expect(shown()).toMatchObject({ signer: second, address: "ckt1second" });
+    // The landed read, shown nowhere, leaves the cache in a timer of its own.
+    await settle();
+
+    // Back on the first signer, its read is not the one that landed unseen: it reads again,
+    // showing the connect step meanwhile.
+    const again = Promise.withResolvers<unknown>();
+    first.getRecommendedAddressObj.mockReturnValueOnce(again.promise);
+    await rerender(props);
+    expect(pendingAction(result.current).action).toBe("Connect wallet");
+    again.resolve({ toString: (): string => "ckt1first" });
+    await settle();
+    expect(shown()).toMatchObject({ signer: first, address: "ckt1first" });
     await unmount();
   });
 });
@@ -160,5 +170,7 @@ function pendingAction(element: GateElement): Parameters<typeof ActionLayout>[0]
 async function renderGate(
   props: GateProps,
 ): ReturnType<typeof renderHook<GateProps, GateElement>> {
-  return renderHook((current: GateProps) => WalletConfigGate(current), props);
+  return renderHook((current: GateProps) => WalletConfigGate(current), props, {
+    queryClient,
+  });
 }

@@ -1,11 +1,7 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
 import type { createRoot as reactCreateRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import {
-  mainnetClient,
-  queryClient,
-  testnetClient,
-} from "../../src/app/interfaceConfig.ts";
+import { clients, queryClient } from "../../src/app/interfaceConfig.ts";
 import { element, renderedElement } from "./fixtures/mount.ts";
 
 const walletAppId = "wallet-app";
@@ -31,8 +27,8 @@ vi.mock(import("../../src/app/Interface.tsx"), () => ({ default: MockInterface }
 
 describe("main entrypoint", () => {
   it("opens the mainnet and testnet clients on their own chains", () => {
-    expect(mainnetClient.addressPrefix).toBe("ckb");
-    expect(testnetClient.addressPrefix).toBe("ckt");
+    expect(clients.mainnet.addressPrefix).toBe("ckb");
+    expect(clients.testnet.addressPrefix).toBe("ckt");
   });
 
   it("logs a failed query's error, which the screen shows only in fixed words", async () => {

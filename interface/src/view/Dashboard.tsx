@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import {
   buttonClass,
+  chainName,
   explorerUrl,
   type RootConfig,
   type WalletConfig,
@@ -101,7 +102,7 @@ function WalletButton({
   openWallet: () => unknown;
   disabled?: boolean;
 }>): JSX.Element {
-  const label = `${walletName} on ${networkName(chain)}`;
+  const label = `${walletName} on ${chainName[chain]}`;
   return (
     <span className="flex w-full max-w-full min-w-0 items-center justify-center gap-x-2 text-center">
       <button
@@ -142,7 +143,7 @@ function NetworkTabs({
           selectChain("mainnet");
         }}
       >
-        Mainnet
+        {chainName.mainnet}
       </button>
       <button
         className={networkButtonClass(chain === "testnet")}
@@ -151,7 +152,7 @@ function NetworkTabs({
           selectChain("testnet");
         }}
       >
-        Testnet
+        {chainName.testnet}
       </button>
     </div>
   );
@@ -162,8 +163,4 @@ function networkButtonClass(isSelected: boolean): string {
   return isSelected
     ? `${baseClass} bg-ickb-action/15 hover:bg-ickb-action/20 active:bg-ickb-action/25`
     : `${baseClass} border-ickb-border text-ickb-muted opacity-80 hover:border-ickb-action hover:bg-transparent hover:text-ickb-action`;
-}
-
-function networkName(chain: RootConfig["chain"]): string {
-  return chain === "mainnet" ? "Mainnet" : "Testnet";
 }

@@ -1,7 +1,7 @@
 import "./environment.ts";
 
 export type { ActionLayout } from "../../../src/action/ActionLayout.tsx";
-export type { L1StateType, QuoteState } from "../../../src/app/queries.ts";
+export type { QuoteState } from "../../../src/app/queries.ts";
 export type {
   RootConfig,
   SendableTx,
@@ -9,16 +9,16 @@ export type {
   WalletConfig,
 } from "../../../src/shared/utils.ts";
 
+// The SDK as the environment mocks it: a static import ahead of the mock would get the real one.
+export const { ickb } = await import("@ickb/sdk");
 const actionModule = await import("../../../src/action/Action.tsx");
 const appModule = await import("../../../src/app/App.tsx");
 const interfaceModule = await import("../../../src/app/Interface.tsx");
 const interfaceConfigModule = await import("../../../src/app/interfaceConfig.ts");
-const queriesModule = await import("../../../src/app/queries.ts");
 const sharedUtilsModule = await import("../../../src/shared/utils.ts");
 const formModule = await import("../../../src/view/Form.tsx");
 const dashboardModule = await import("../../../src/view/Dashboard.tsx");
 const quotePageModule = await import("../../../src/view/QuotePage.tsx");
-const walletAppViewModule = await import("../../../src/view/WalletAppView.tsx");
 const landingPageModule = await import("../../../src/wallet/LandingPage.tsx");
 const walletConfigGateModule = await import("../../../src/wallet/WalletConfigGate.tsx");
 const walletGateModule = await import("../../../src/wallet/WalletGate.tsx");
@@ -29,17 +29,12 @@ export const Interface = interfaceModule.default;
 export const Form = formModule.default;
 export const Dashboard = dashboardModule.Dashboard;
 export const QuotePage = quotePageModule.QuotePage;
-export const WalletAppView = walletAppViewModule.WalletAppView;
 export const LandingPage = landingPageModule.LandingPage;
 export const WalletConfigGate = walletConfigGateModule.default;
 export const WalletGate = walletGateModule.WalletGate;
 export const appName = interfaceConfigModule.appName;
-export const createRootConfig = interfaceConfigModule.createRootConfig;
-export const mainnetClient = interfaceConfigModule.mainnetClient;
+export const clients = interfaceConfigModule.clients;
 export const queryClient = interfaceConfigModule.queryClient;
-export const testnetClient = interfaceConfigModule.testnetClient;
-export const liveQuoteStatus = queriesModule.liveQuoteStatus;
-export const useQuoteState = queriesModule.useQuoteState;
 export const CKB = sharedUtilsModule.CKB;
 export const chainFromClient = sharedUtilsModule.chainFromClient;
 export const walletLabel = sharedUtilsModule.walletLabel;

@@ -1,19 +1,15 @@
 import { ccc } from "@ckb-ccc/ccc";
+import type { ickb } from "@ickb/sdk";
 
 import { script, StubClient } from "@ickb/testkit";
 import { vi } from "vitest";
 import { state } from "../../action/fixtures/transaction.ts";
 import {
   CKB,
-  mainnetClient,
-  queryClient,
-  testnetClient,
+  clients,
   type Action,
-  type L1StateType,
   type QuoteState,
   type RootConfig,
-  type TxInfo,
-  type useQuoteState,
   type WalletConfig,
   type WalletConfigGate,
 } from "./modules.ts";
@@ -36,35 +32,21 @@ export function actionProps(): Parameters<typeof Action>[0] {
     },
     onAction: vi.fn<() => void>(),
     l1State: l1State(),
+    stateUpdatedAt: 1,
     isStateFetching: false,
     stateError: null,
     retryState: vi.fn<() => void>(),
   };
 }
 
-/** What the state fixture's builder returns: nothing to sign. */
-export const nothingToSign: TxInfo = Object.freeze({
-  ok: false,
-  error: "Nothing to collect yet",
-});
-
-export function l1State(): L1StateType {
-  return {
-    ...state({
-      ckbNative: 3n * CKB,
-      ickbNative: 2n * CKB,
-      ckbConverting: 1n * CKB,
-      ickbConverting: 1n * CKB,
-      ckbConvertible: 2n * CKB,
-      exchangeRatio: quoteState().exchangeRatio,
-    }),
-    stateId: "state-id",
-    txBuilder: vi.fn(async () => {
-      await Promise.resolve();
-      return nothingToSign;
-    }),
-    hasConverting: false,
-  };
+export function l1State(): ickb.State {
+  return state({
+    ckbNative: 3n * CKB,
+    ickbNative: 2n * CKB,
+    ickbConverting: 1n * CKB,
+    ckbConvertible: 2n * CKB,
+    exchangeRatio: quoteState().exchangeRatio,
+  });
 }
 
 export function quoteState(): QuoteState {
@@ -85,8 +67,7 @@ export function walletConfig(): WalletConfig {
 export function rootConfig(chain: RootConfig["chain"]): RootConfig {
   return {
     chain,
-    cccClient: chain === "mainnet" ? mainnetClient : testnetClient,
-    queryClient,
+    cccClient: clients[chain],
   };
 }
 
@@ -132,11 +113,6 @@ export function walletSigner(isConnected: boolean): ccc.Signer & {
     connect: ReturnType<typeof vi.fn>;
     getRecommendedAddressObj: ReturnType<typeof vi.fn>;
   };
-}
-
-export function quoteStateQuery(value: unknown): ReturnType<typeof useQuoteState> {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Tests provide only the query fields read by the component branch under test.
-  return value as ReturnType<typeof useQuoteState>;
 }
 
 export function signerInfo(type: ccc.SignerType, addressPrefix: string): ccc.Signer {

@@ -118,8 +118,8 @@ export default function Form({
           balances' centres, so the outer tracks are a third of the form's width less those
           5px, and each rate figure ends where the balance figure above it ends. */}
       <button
-        // The main button's look (ActionLayout's buttonClass) written out, since its own utilities would
-        // win over a smaller height, no side padding, and the asset names' case.
+        // The main button's look (buttonClass in shared/utils.ts) written out, since its own
+        // utilities would win over a smaller height, no side padding, and the asset names' case.
         className="col-span-3 grid h-11 w-[calc(100%-0.5rem)] cursor-pointer grid-cols-[calc((100%+0.5rem+2px)/3-0.5rem-2px)_1fr_calc((100%+0.5rem+2px)/3-0.5rem-2px)] items-center justify-items-center rounded border border-ickb-border/70 text-sm leading-relaxed font-bold tracking-normal text-ickb-action normal-case transition-colors duration-150 hover:bg-ickb-action/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action active:bg-ickb-action/15 disabled:cursor-default disabled:opacity-50 sm:tracking-wider"
         disabled={isFrozen}
         onClick={() => {
@@ -209,7 +209,7 @@ function faucetLink(chain: RootConfig["chain"]): JSX.Element | undefined {
 function maxButton(
   asset: AssetDisplay,
   setText: (value: string) => void,
-  isLocked: boolean,
+  isFrozen: boolean,
 ): JSX.Element | undefined {
   // A zero bound would only set "0", so neither asset shows Max then.
   const max = asset.max ?? 0n;
@@ -220,7 +220,7 @@ function maxButton(
   return (
     <button
       className={`${underNameClass} disabled:cursor-default disabled:opacity-50`}
-      disabled={isLocked}
+      disabled={isFrozen}
       onClick={() => {
         setText(ccc.fixedPointToString(max));
       }}

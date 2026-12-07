@@ -1,7 +1,7 @@
 import { useCcc, useSigner } from "@ckb-ccc/connector-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type JSX } from "react";
-import { createRootConfig } from "../app/interfaceConfig.ts";
-import { useQuoteState } from "../app/queries.ts";
+import { quoteStateOptions } from "../app/queries.ts";
 import { buttonClass, chainFromClient, walletLabel } from "../shared/utils.ts";
 import { saveSelectedChain } from "./cccConnection.ts";
 import { LandingPage } from "./LandingPage.tsx";
@@ -19,8 +19,8 @@ export function WalletGate(): JSX.Element {
   const [isCkb2Udt, setIsCkb2Udt] = useState(true);
   const [text, setText] = useState("");
   const draft = { isCkb2Udt, setIsCkb2Udt, text, setText };
-  const rootConfig = useMemo(() => createRootConfig(chain, client), [client, chain]);
-  const quoteStateQuery = useQuoteState(rootConfig);
+  const rootConfig = useMemo(() => ({ chain, cccClient: client }), [client, chain]);
+  const quoteStateQuery = useQuery(quoteStateOptions(rootConfig));
 
   useEffect(() => {
     saveSelectedChain(chain);

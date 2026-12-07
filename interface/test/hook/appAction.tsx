@@ -1,40 +1,36 @@
+import type { ickb as Sdk } from "@ickb/sdk";
 import { byte32FromByte } from "@ickb/testkit";
-import { skipToken } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activeTxInfo } from "../action/fixtures/transaction.ts";
-import { elementProps, findElements, firstElement } from "../support/react.ts";
-import { inAct, renderHook, settle } from "../support/renderHook.ts";
-import {
-  actionProps,
-  l1State,
-  nothingToSign,
-  quoteState,
-  walletConfig,
-} from "./fixtures/data.ts";
-import {
-  queryFnOf,
-  queryMock,
-  transactMock,
-  txPreviewQueryOptions,
-} from "./fixtures/environment.ts";
+import { elementProps } from "../support/react.ts";
+import { inAct, renderHook } from "../support/renderHook.ts";
+import { actionProps, l1State, quoteState, walletConfig } from "./fixtures/data.ts";
+import { transactMock } from "./fixtures/environment.ts";
 import {
   Action,
   App,
   CKB,
-  Dashboard,
-  Form,
-  WalletAppView,
+  ickb,
+  queryClient,
   type ActionLayout,
+  type Dashboard,
+  type Form,
 } from "./fixtures/modules.ts";
 
 type ActionProps = Parameters<typeof Action>[0];
 type AppProps = Parameters<typeof App>[0];
 type LayoutProps = Parameters<typeof ActionLayout>[0];
-type ViewProps = Parameters<typeof WalletAppView>[0];
+type FormProps = Parameters<typeof Form>[0];
+type DashboardProps = Parameters<typeof Dashboard>[0];
 
 const requestConversion = "request conversion";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(ickb.readState).mockResolvedValue(l1State());
+});
 
 describe("hook-based app and action state", () => {
   registerAppStateTests();
@@ -45,61 +41,82 @@ describe("hook-based app and action state", () => {
 });
 
 function registerAppStateTests(): void {
-  it("builds App state and action params from wallet state", async () => {
+  it("reads the account, polls it every minute, and quotes the form at its ratio", async () => {
     const loadedState = l1State();
-    const refetch = vi.fn(async () => {
-      await Promise.resolve();
-      return { data: loadedState, error: null };
-    });
-    queryMock.result = { data: loadedState, error: null, isFetching: false, refetch };
+    const read = Promise.withResolvers<Sdk.State>();
+    vi.mocked(ickb.readState)
+      .mockReturnValueOnce(read.promise)
+      .mockResolvedValue(loadedState);
     const props = appProps({ isCkb2Udt: false, text: "2", quoteState: quoteState() });
-    const { result, rerender, unmount } = await renderApp(props);
-    const view = elementProps<ViewProps>(result.current);
+    const { result, unmount } = await renderApp(props);
+    // Until the account is read the live quote prices the form.
+    expect(formOf(result.current).exchangeRatio).toBe(props.quoteState?.exchangeRatio);
+    read.resolve(loadedState);
+    await flush();
+    const page = result.current;
 
-    // The account query runs from the first render: nothing is frozen yet.
-    expect(queryMock.options).toMatchObject({ enabled: true });
-    view.actionParams.retryState();
-    const { formReset, refreshState } = await startedAttempt(view);
+    expect(ickb.readState).toHaveBeenCalledExactlyOnceWith(props.walletConfig.signer);
+    expect(formOf(page)).toMatchObject({ isCkb2Udt: false, state: loadedState });
+    // The wallet's own sampled ratio quotes the form once the account state is in.
+    expect(formOf(page).exchangeRatio).toBe(loadedState.exchangeRatio);
+    expect(chartOf(page).amount).toBe(2n * CKB);
+    expect(actionOf(page)).toMatchObject({
+      isCkb2Udt: false,
+      amount: 2n * CKB,
+      l1State: loadedState,
+      isStateFetching: false,
+      stateError: null,
+    });
+    const { stateUpdatedAt } = actionOf(page);
+    await flush(60_000);
+    expect(ickb.readState).toHaveBeenCalledTimes(2);
+    // Each read gets its own preview.
+    expect(actionOf(result.current).stateUpdatedAt).toBeGreaterThan(stateUpdatedAt);
+    actionOf(result.current).retryState();
+    await flush();
+    expect(ickb.readState).toHaveBeenCalledTimes(3);
+
+    const { formReset, refreshState } = await startedAttempt(result.current);
     formReset("");
-    const refreshedState = await refreshState();
-
-    expect(view.isCkb2Udt).toBe(false);
-    expect(view.amount).toBe(2n * CKB);
-    expect(view.exchangeRatio).toBe(loadedState.exchangeRatio);
     expect(props.setText).toHaveBeenCalledWith("");
-    expect(refreshedState).toBe(loadedState);
-    // The retry, the attempt's own refresh, and the one called here.
-    expect(refetch).toHaveBeenCalledTimes(3);
-
-    // Without wallet data or a quote there is no ratio to quote the form at.
-    queryMock.result = { data: undefined, error: null, isFetching: true, refetch };
-    await rerender(appProps({ text: "" }));
-    expect(elementProps<ViewProps>(result.current).exchangeRatio).toBeUndefined();
+    await expect(refreshState()).resolves.toBe(loadedState);
+    expect(ickb.readState).toHaveBeenCalledTimes(4);
     await unmount();
   });
 
-  it("refuses failed or missing fresh wallet data, the last good data included", async () => {
-    for (const refetched of [
-      { data: l1State(), error: new Error("RPC down") },
-      { data: undefined, error: null },
-    ]) {
-      queryMock.result = {
-        data: l1State(),
-        error: null,
-        isFetching: false,
-        refetch: vi.fn(async () => {
-          await Promise.resolve();
-          return refetched;
-        }),
-      };
-      const { result, unmount } = await renderApp(appProps());
-      const { refreshState } = await startedAttempt(
-        elementProps<ViewProps>(result.current),
-      );
+  it("follows the draft in the same render, before any account data or quote", async () => {
+    vi.mocked(ickb.readState).mockReturnValue(Promise.withResolvers<Sdk.State>().promise);
+    const { result, unmount } = await renderApp(appProps({ text: "1e2" }));
 
-      await expect(refreshState()).resolves.toBeUndefined();
-      await unmount();
-    }
+    expect(formOf(result.current).exchangeRatio).toBeUndefined();
+    // An invalid amount reaches no action; the chart shows its smallest.
+    expect(actionOf(result.current)).toMatchObject({
+      amount: undefined,
+      amountError: "Enter a decimal amount with up to 8 decimal places",
+      l1State: undefined,
+      isStateFetching: true,
+    });
+    expect(chartOf(result.current).amount).toBe(0n);
+    await unmount();
+  });
+
+  it("refuses a failed refresh, though the last good read stays on screen", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue();
+    const failure = new Error("RPC down");
+    const lastGood = l1State();
+    vi.mocked(ickb.readState).mockResolvedValueOnce(lastGood).mockRejectedValue(failure);
+    const { result, unmount } = await renderApp(appProps());
+    await flush();
+    const { refreshState } = await startedAttempt(result.current);
+
+    const refreshed = refreshState();
+    // The read's two retries wait one second, then two.
+    await flush(3_000);
+    await expect(refreshed).resolves.toBeUndefined();
+    expect(actionOf(result.current).l1State).toBe(lastGood);
+    expect(log).toHaveBeenCalledWith(failure);
+    log.mockRestore();
+    await unmount();
   });
 }
 
@@ -113,8 +130,6 @@ function registerActionPreviewTests(): void {
       stateError: null,
       retryState,
     });
-    // Without wallet data the preview query is parked.
-    expect(txPreviewQueryOptions().queryFn).toBe(skipToken);
     expect(layout(loading.result.current)).toMatchObject({
       action: requestConversion,
       disabled: true,
@@ -138,14 +153,21 @@ function registerActionPreviewTests(): void {
     expect(retryState).toHaveBeenCalledTimes(1);
     expect(retryState).toHaveBeenCalledWith();
     await errored.unmount();
+    // Without wallet data there is nothing to build a preview from.
+    expect(ickb.buildConversionTransaction).not.toHaveBeenCalled();
 
-    queryMock.result = { data: activeTxInfo(), isFetching: false };
+    building(activeTxInfo());
     const onAction = vi.fn<() => void>();
-    const ready = await renderAction({ ...actionProps(), onAction, l1State: l1State() });
+    const readyProps = { ...actionProps(), onAction };
+    const ready = await renderAction(readyProps);
+    await flush();
     const props = layout(ready.result.current);
-    await expect(queryFnOf(txPreviewQueryOptions())()).resolves.toBe(nothingToSign);
-    // A failed build is shown, not retried: each one completes a real transaction.
-    expect(txPreviewQueryOptions()).toMatchObject({ retry: false });
+    expect(ickb.buildConversionTransaction).toHaveBeenCalledExactlyOnceWith(
+      readyProps.walletConfig.signer,
+      readyProps.l1State,
+      "ckb-to-ickb",
+      CKB,
+    );
     expect(props.disabled).toBe(false);
     expect(props.isDone).toBe(true);
     expect(props.fee).toBe("0.00000001 CKB");
@@ -154,75 +176,91 @@ function registerActionPreviewTests(): void {
     expect(onAction).toHaveBeenCalledTimes(1);
     await ready.unmount();
 
-    const refreshing = await actionLayout({
-      ...actionProps(),
-      l1State: l1State(),
-      isStateFetching: true,
-    });
+    const refreshing = await actionLayout({ ...actionProps(), isStateFetching: true });
     expect(refreshing.disabled).toBe(true);
     expect(refreshing.isDone).toBe(false);
 
-    queryMock.result = { data: undefined, isFetching: false };
-    const empty = await renderAction({ ...actionProps(), l1State: l1State() });
-    expect(layout(empty.result.current)).toMatchObject({
+    // Nothing to collect at an amount reads as no request for that amount.
+    building({ ok: false, reason: "nothing-to-collect" });
+    await expect(actionLayout(actionProps())).resolves.toMatchObject({
       disabled: true,
       message: "No conversion request available for this amount",
     });
-    await empty.unmount();
+  });
+
+  it("shows a preview whose build throws as unavailable, logged once, not retried", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue();
+    const failure = new Error("planner failed");
+    vi.mocked(ickb.buildConversionTransaction).mockRejectedValue(failure);
+
+    await expect(actionLayout(actionProps())).resolves.toMatchObject({
+      disabled: true,
+      fee: "...",
+      message: "⚠\u{FE0E} Preview unavailable",
+    });
+    expect(ickb.buildConversionTransaction).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledExactlyOnceWith(failure);
+    log.mockRestore();
   });
 
   it("prepares a preview while the amount settles, rather than calling it unavailable", async () => {
-    vi.useFakeTimers();
-    queryMock.result = { data: undefined, isFetching: false };
-    const props = { ...actionProps(), amount: undefined, l1State: l1State() };
+    building(activeTxInfo());
+    const props = { ...actionProps(), amount: undefined };
     const { result, rerender, unmount } = await renderAction(props);
 
     // A Max press: the typed amount is there, its preview not asked for yet.
     await rerender({ ...props, amount: 2n * CKB });
     expect(layout(result.current).message).toBe("Preparing preview...");
+    await flush(300);
+    expect(layout(result.current).message).toMatch(/^Part converts at a fixed time/u);
     // With a preview already shown, it stays until the next one, as the settle wait has it.
-    queryMock.result = { data: activeTxInfo(), isFetching: false };
     await rerender({ ...props, amount: 3n * CKB });
     expect(layout(result.current).message).toMatch(/^Part converts at a fixed time/u);
+    // An unfinished amount requests nothing, though the last preview is still shown.
+    await rerender({ ...props, amount: undefined });
+    expect(layout(result.current).disabled).toBe(true);
     await unmount();
   });
 
-  it("keys the preview by state and draft, following the amount once typing settles", async () => {
-    vi.useFakeTimers();
-    queryMock.result = { data: activeTxInfo(), isFetching: false };
-    const props = { ...actionProps(), l1State: l1State() };
+  it("builds the preview once typing settles, and again for each account read", async () => {
+    building(activeTxInfo());
+    const props = actionProps();
     const { rerender, unmount } = await renderAction(props);
-    const key = (): readonly unknown[] => txPreviewQueryOptions().queryKey;
-    const wait = async (ms: number): Promise<void> => {
-      await inAct(() => {
-        vi.advanceTimersByTime(ms);
-      });
-    };
+    const builds = (): unknown[][] =>
+      vi.mocked(ickb.buildConversionTransaction).mock.calls.map((call) => call.slice(2));
+    await flush();
 
-    expect(key()).toEqual(expect.arrayContaining(["state-id", String(CKB)]));
+    expect(builds()).toEqual([["ckb-to-ickb", CKB]]);
     await rerender({ ...props, amount: 2n * CKB });
-    await wait(200);
+    await flush(200);
     await rerender({ ...props, amount: 3n * CKB });
-    await wait(200);
+    await flush(200);
     // The second edit restarted the wait, so the first edit never builds a preview.
-    expect(key()).toContain(String(CKB));
-    await wait(100);
-    expect(key()).toContain(String(3n * CKB));
+    expect(builds()).toHaveLength(1);
+    await flush(100);
+    expect(builds().at(-1)).toEqual(["ckb-to-ickb", 3n * CKB]);
+    await rerender({ ...props, amount: 3n * CKB, stateUpdatedAt: 2 });
+    await flush();
+    expect(builds()).toEqual([
+      ["ckb-to-ickb", CKB],
+      ["ckb-to-ickb", 3n * CKB],
+      ["ckb-to-ickb", 3n * CKB],
+    ]);
+    await rerender({ ...props, amount: 3n * CKB, stateUpdatedAt: 2, isCkb2Udt: false });
+    await flush(300);
+    expect(builds().at(-1)).toEqual(["ickb-to-ckb", 3n * CKB]);
     await unmount();
   });
 }
 
 function registerActionAlternativeTests(): void {
-  it("renders collect, intermediate, and reverse-direction action alternatives", async () => {
-    queryMock.result = {
-      data: {
-        ok: true,
-        tx: activeTxInfo().tx,
-        networkFee: 7n,
-        conversionKind: "collect-only",
-      },
-      isFetching: false,
-    };
+  it("renders collect, intermediate, and converting action alternatives", async () => {
+    building({
+      ok: true,
+      tx: activeTxInfo().tx,
+      networkFee: 7n,
+      conversionKind: "collect-only",
+    });
     const collected = {
       txHash: byte32FromByte("30"),
       direction: "ckb-to-ickb" as const,
@@ -247,7 +285,7 @@ function registerActionAlternativeTests(): void {
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
     const convertingState = {
       ...l1State(),
-      hasConverting: true,
+      ckbConverting: CKB,
       positions: [
         {
           txHash: byte32FromByte("31"),
@@ -261,7 +299,7 @@ function registerActionAlternativeTests(): void {
         },
       ],
     };
-    queryMock.result = { data: nothingToSign, isFetching: false };
+    building({ ok: false, reason: "nothing-to-collect" });
     const converting = await actionLayout({
       ...actionProps(),
       amount: 0n,
@@ -271,82 +309,115 @@ function registerActionAlternativeTests(): void {
     expect(converting.maturity).toBe("in 3 minutes");
     expect(converting.fee).toBe("...");
     // A conversion due sooner than what is converting shows the later date: everything.
-    queryMock.result = {
-      data: activeTxInfo("11", { readyAt: new Date(60_000) }),
-      isFetching: false,
-    };
+    building(activeTxInfo("11", { readyAt: new Date(60_000) }));
     const sooner = await actionLayout({ ...actionProps(), l1State: convertingState });
     expect(sooner.maturity).toBe("in 3 minutes");
     now.mockRestore();
-    queryMock.result = { data: nothingToSign, isFetching: false };
-    const idle = await actionLayout({ ...actionProps(), amount: 0n, l1State: l1State() });
+    building({ ok: false, reason: "nothing-to-collect" });
+    const idle = await actionLayout({ ...actionProps(), amount: 0n });
     expect(idle.maturity).toBe("...");
-    queryMock.result = { data: undefined, isFetching: true };
+    // A preview still building dates nothing yet.
+    vi.mocked(ickb.buildConversionTransaction).mockReturnValue(
+      Promise.withResolvers<Sdk.ConversionTransactionResult>().promise,
+    );
     const loading = await actionLayout({
       ...actionProps(),
       amount: 0n,
-      l1State: { ...l1State(), hasConverting: true },
+      l1State: { ...l1State(), ckbConverting: CKB },
     });
     expect(loading.maturity).toBe("...");
 
-    queryMock.result = { data: activeTxInfo(), isFetching: false };
-    const intermediate = await renderAction({
+    vi.mocked(ickb.buildConversionTransaction).mockClear();
+    const unfinished = await actionLayout({
       ...actionProps(),
       amount: undefined,
       amountError: "",
-      l1State: l1State(),
     });
-    const unfinished = layout(intermediate.result.current);
     expect(unfinished.action).toBe(requestConversion);
     expect(unfinished.disabled).toBe(true);
     expect(unfinished.message).toBe("Finish entering the amount.");
-    expect(txPreviewQueryOptions().queryFn).toBe(skipToken);
-    await intermediate.unmount();
-
-    await actionLayout({ ...actionProps(), isCkb2Udt: false, l1State: l1State() });
-    expect(txPreviewQueryOptions().enabled).toBe(true);
-    expect(txPreviewQueryOptions().queryKey).toContain(false);
+    expect(ickb.buildConversionTransaction).not.toHaveBeenCalled();
   });
 }
 
 function registerActionAttemptTests(): void {
   it("starts the session's attempt on the drafted amount, and none on an unfinished one", async () => {
-    queryMock.result = { data: l1State(), error: null, isFetching: false };
     const app = await renderApp(appProps({ isCkb2Udt: false, text: "2" }));
-    const params = await startedAttempt(elementProps<ViewProps>(app.result.current));
+    const params = await startedAttempt(app.result.current);
 
     expect(params).toMatchObject({ isCkb2Udt: false, amount: 2n * CKB });
-    expect(params.walletConfig).toBe(
-      elementProps<ViewProps>(app.result.current).walletConfig,
-    );
+    expect(params.walletConfig).toBe(actionOf(app.result.current).walletConfig);
     await app.unmount();
 
     const unfinished = await renderApp(appProps({ text: "." }));
-    elementProps<ViewProps>(unfinished.result.current).actionParams.onAction();
+    actionOf(unfinished.result.current).onAction();
     expect(transactMock.transact).toHaveBeenCalledTimes(1);
     await unfinished.unmount();
   });
 
+  it("lets no read or build in flight at the click land during the attempt", async () => {
+    const shown = l1State();
+    vi.mocked(ickb.readState).mockResolvedValueOnce(shown);
+    const app = await renderApp(appProps());
+    await flush();
+    // A poll and a preview build are both under way when the user clicks.
+    const read = Promise.withResolvers<Sdk.State>();
+    vi.mocked(ickb.readState).mockReturnValueOnce(read.promise);
+    await flush(60_000);
+    const build = Promise.withResolvers<Sdk.ConversionTransactionResult>();
+    vi.mocked(ickb.buildConversionTransaction).mockReturnValueOnce(build.promise);
+    const action = await renderAction(actionOf(app.result.current));
+    await flush();
+    expect(ickb.buildConversionTransaction).toHaveBeenCalledTimes(1);
+    // Reads beyond the wallet's, such as the quote, run on.
+    const quote = Promise.withResolvers<number>();
+    const otherRead = queryClient.query({
+      queryKey: ["quote"],
+      queryFn: async () => quote.promise,
+    });
+
+    const params = await startedAttempt(app.result.current);
+    await inAct(() => {
+      params.update({ phase: "preparing" });
+    });
+    await action.rerender(actionOf(app.result.current));
+    read.resolve({ ...l1State(), apyPercent: 9 });
+    build.resolve(activeTxInfo());
+    quote.resolve(1);
+    await flush();
+    await expect(otherRead).resolves.toBe(1);
+
+    expect(actionOf(app.result.current).l1State).toBe(shown);
+    expect(layout(action.result.current).fee).toBe("...");
+    await action.unmount();
+    await app.unmount();
+  });
+
   it("holds the draft and the account read from the click to the last step", async () => {
-    queryMock.result = { data: l1State(), error: null, isFetching: false };
     const props = appProps();
     const app = await renderApp(props);
-    const params = await startedAttempt(elementProps<ViewProps>(app.result.current));
-    const view = (): ViewProps => elementProps<ViewProps>(app.result.current);
+    await flush();
+    const params = await startedAttempt(app.result.current);
+    const view = (): ReactElement => app.result.current;
 
     await inAct(() => {
-      params.setPhase("preparing");
+      params.update({ phase: "preparing" });
     });
-    expect(view().isFrozen).toBe(true);
-    expect(queryMock.options).toMatchObject({ enabled: false });
+    expect(formOf(view()).isFrozen).toBe(true);
+    expect(elementProps<DashboardProps>(slot(view(), "header")).disabled).toBe(true);
+    // No poll while the attempt holds the account read.
+    await flush(120_000);
+    expect(ickb.readState).toHaveBeenCalledTimes(1);
 
     const preview = activeTxInfo();
     await inAct(() => {
-      params.freezePreview(preview);
-      params.setPhase("confirming");
-      params.setMessage("Transaction sent. Waiting for network confirmation...");
+      params.update({
+        frozenPreview: preview,
+        phase: "confirming",
+        message: "Transaction sent. Waiting for network confirmation...",
+      });
     });
-    expect(view().actionParams.attempt).toEqual({
+    expect(actionOf(view()).attempt).toMatchObject({
       phase: "confirming",
       message: "Transaction sent. Waiting for network confirmation...",
       failure: "",
@@ -356,20 +427,25 @@ function registerActionAttemptTests(): void {
 
     // The last step releases the preview and ends the attempt; only then does the form thaw.
     await inAct(() => {
-      params.setFailure("Transaction rejected: dead input. Hash: 0xab");
-      params.freezePreview(undefined);
+      params.update({
+        failure: "Transaction rejected: dead input. Hash: 0xab",
+        frozenPreview: undefined,
+      });
     });
-    expect(view().isFrozen).toBe(true);
+    expect(formOf(view()).isFrozen).toBe(true);
     await inAct(() => {
-      params.setPhase("idle");
+      params.update({ phase: "idle" });
     });
-    expect(view().isFrozen).toBe(false);
-    expect(view().actionParams.attempt.failure).toBe(
+    expect(formOf(view()).isFrozen).toBe(false);
+    // The held read is stale by now: the account is read again at once.
+    await flush();
+    expect(ickb.readState).toHaveBeenCalledTimes(2);
+    expect(actionOf(view()).attempt.failure).toBe(
       "Transaction rejected: dead input. Hash: 0xab",
     );
     // The failure belongs to the draft it was built for: an edit clears it.
     await app.rerender({ ...props, text: "2" });
-    expect(view().actionParams.attempt.failure).toBe("");
+    expect(actionOf(view()).attempt.failure).toBe("");
 
     // A confirmation belongs to the draft the reset leaves: it stays until an edit.
     const confirmation = "Transaction confirmed. Hash: 0xab";
@@ -379,25 +455,25 @@ function registerActionAttemptTests(): void {
       params.formReset(confirmation);
     });
     expect(props.setText).toHaveBeenLastCalledWith("");
-    expect(view().actionParams.attempt).toMatchObject({ failure: "", confirmation });
+    expect(actionOf(view()).attempt).toMatchObject({ failure: "", confirmation });
     await app.rerender({ ...props, text: "3" });
-    expect(view().actionParams.attempt.confirmation).toBe("");
+    expect(actionOf(view()).attempt.confirmation).toBe("");
     // A new attempt clears it too, from the draft the confirmation is kept for.
     await app.rerender({ ...props, text: "" });
     await inAct(() => {
       params.formReset(confirmation);
     });
     const next = await startedAttempt(view());
-    expect(view().actionParams.attempt.confirmation).toBe(confirmation);
+    expect(actionOf(view()).attempt.confirmation).toBe(confirmation);
     await inAct(() => {
-      next.setFailure("");
+      next.update({ failure: "", confirmation: "" });
     });
-    expect(view().actionParams.attempt.confirmation).toBe("");
+    expect(actionOf(view()).attempt.confirmation).toBe("");
     await app.unmount();
   });
 
   it("renders the session's attempt: preparing, signing, confirming, then a failure", async () => {
-    queryMock.result = { data: activeTxInfo(), isFetching: false };
+    building(activeTxInfo());
     const preview = {
       ...activeTxInfo(),
       networkFee: 9n,
@@ -406,7 +482,7 @@ function registerActionAttemptTests(): void {
       readyAt: new Date(120_001),
       conversionKind: "direct-plus-order" as const,
     };
-    const props = { ...actionProps(), l1State: l1State() };
+    const props = actionProps();
 
     const preparing = await actionLayout({
       ...props,
@@ -429,6 +505,7 @@ function registerActionAttemptTests(): void {
     });
 
     const retrying = "Transaction sent. Retrying network confirmation...";
+    vi.mocked(ickb.buildConversionTransaction).mockClear();
     // Dates count from the clock, here at zero.
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
     const confirming = await actionLayout({
@@ -450,7 +527,8 @@ function registerActionAttemptTests(): void {
       fee: "0.00000039 CKB",
       maturity: "in 3 minutes",
     });
-    expect(txPreviewQueryOptions().enabled).toBe(false);
+    // The attempt's preview is held: no other is built under it.
+    expect(ickb.buildConversionTransaction).not.toHaveBeenCalled();
 
     // After the last step the form is free; the confirmation stays, its hash linked.
     const confirmedHash = byte32FromByte("cd");
@@ -501,62 +579,33 @@ function registerActionAttemptTests(): void {
 }
 
 function registerWalletViewTests(): void {
-  it("renders WalletAppView with and without loaded balances", () => {
-    const baseProps = {
-      walletConfig: walletConfig(),
-      walletName: "JoyID",
-      openWallet: vi.fn<() => void>(),
+  it("lays out the page from the session, the form with balances once they load", async () => {
+    const read = Promise.withResolvers<Sdk.State>();
+    vi.mocked(ickb.readState).mockReturnValue(read.promise);
+    const props = appProps();
+    const { result, unmount } = await renderApp(props);
+
+    expect(formOf(result.current).state).toBeUndefined();
+    // The form and the header run on the page's own draft and wallet.
+    expect(formOf(result.current)).toMatchObject({
       isCkb2Udt: true,
-      setIsCkb2Udt: vi.fn<(value: boolean) => void>(),
       text: "1",
-      setText: vi.fn<(value: string) => void>(),
-      exchangeRatio: quoteState().exchangeRatio,
+      setText: props.setText,
       isFrozen: false,
-      actionParams: actionProps(),
-      amount: CKB,
-    } satisfies Omit<ViewProps, "l1State">;
-
-    const withoutBalances = WalletAppView({ ...baseProps, l1State: undefined });
-    const withBalances = WalletAppView({ ...baseProps, l1State: l1State() });
-    const frozen = WalletAppView({ ...baseProps, isFrozen: true, l1State: l1State() });
-    const replacement = WalletAppView({
-      ...baseProps,
-      walletConfig: { ...baseProps.walletConfig },
-      l1State: l1State(),
     });
-    const formElements = findElements(withBalances, (element) => element.type === Form);
+    expect(elementProps<DashboardProps>(slot(result.current, "header"))).toMatchObject({
+      walletName: "JoyID",
+      openWallet: props.openWallet,
+      disabled: false,
+    });
 
-    expect(
-      findElements(withoutBalances, (element) => element.type === Form),
-    ).toHaveLength(1);
-    expect(
-      elementProps<Parameters<typeof Form>[0]>(firstElement(formElements)).state,
-    ).toMatchObject({
+    read.resolve({ ...l1State(), apyPercent: 9 });
+    await flush();
+    expect(formOf(result.current).state).toMatchObject({
       ckbNative: 3n * CKB,
       ickbNative: 2n * CKB,
     });
-    // The form and the header run on the page's own draft and wallet.
-    expect(elementProps<object>(firstElement(formElements))).toMatchObject({
-      isCkb2Udt: true,
-      text: "1",
-      setText: baseProps.setText,
-    });
-    expect(
-      elementProps<object>(
-        firstElement(findElements(withBalances, (element) => element.type === Dashboard)),
-      ),
-    ).toMatchObject({ walletName: "JoyID", openWallet: baseProps.openWallet });
-    const frozenDashboard = firstElement(
-      findElements(frozen, (element) => element.type === Dashboard),
-    );
-    expect(elementProps<Parameters<typeof Dashboard>[0]>(frozenDashboard).disabled).toBe(
-      true,
-    );
-    expect(
-      firstElement(findElements(withBalances, (element) => element.type === Action)).key,
-    ).not.toBe(
-      firstElement(findElements(replacement, (element) => element.type === Action)).key,
-    );
+    await unmount();
   });
 }
 
@@ -575,24 +624,37 @@ function appProps(overrides: Partial<AppProps> = {}): AppProps & {
   };
 }
 
+/** Every build from here on returns `result`. */
+function building(result: Sdk.ConversionTransactionResult): void {
+  vi.mocked(ickb.buildConversionTransaction).mockResolvedValue(result);
+}
+
+/** Runs the fake clock `ms` ahead, then lets what it started settle and render. */
+async function flush(ms = 0): Promise<void> {
+  await inAct(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
 async function renderApp(
   props: AppProps,
 ): ReturnType<typeof renderHook<AppProps, ReactElement>> {
-  return renderHook((current: AppProps) => App(current), props);
+  return renderHook((current: AppProps) => App(current), props, { queryClient });
 }
 
 async function renderAction(
   props: ActionProps,
-  options?: Parameters<typeof renderHook>[2],
 ): ReturnType<typeof renderHook<ActionProps, ReactElement>> {
-  return renderHook((current: ActionProps) => Action(current), props, options);
+  return renderHook((current: ActionProps) => Action(current), props, { queryClient });
 }
 
-/** The layout an Action renders on mount, unmounted again once read. */
+/** The layout an Action settles on, unmounted again once read, its preview forgotten. */
 async function actionLayout(props: ActionProps): Promise<LayoutProps> {
   const { result, unmount } = await renderAction(props);
+  await flush();
   const rendered = layout(result.current);
   await unmount();
+  queryClient.clear();
   return rendered;
 }
 
@@ -605,15 +667,35 @@ async function click(rendered: LayoutProps): Promise<void> {
   await inAct(() => {
     rendered.onAction?.();
   });
-  await settle();
+  await flush();
+}
+
+/** What the page shows in one of its sections. */
+function slot(
+  page: ReactElement,
+  name: "header" | "form" | "action" | "chart",
+): ReactElement {
+  return elementProps<Record<typeof name, ReactElement>>(page)[name];
+}
+
+function actionOf(page: ReactElement): ActionProps {
+  return elementProps<ActionProps>(slot(page, "action"));
+}
+
+function formOf(page: ReactElement): FormProps {
+  return elementProps<FormProps>(slot(page, "form"));
+}
+
+function chartOf(page: ReactElement): { amount: bigint } {
+  return elementProps<{ amount: bigint }>(slot(page, "chart"));
 }
 
 /** Presses the session's action and returns what it handed `transact`. */
 async function startedAttempt(
-  view: ViewProps,
+  page: ReactElement,
 ): Promise<Parameters<typeof transactMock.transact>[0]> {
   await inAct(() => {
-    view.actionParams.onAction();
+    actionOf(page).onAction();
   });
   const params = transactMock.transact.mock.calls.at(-1)?.[0];
   if (params === undefined) {

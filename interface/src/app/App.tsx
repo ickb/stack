@@ -1,9 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import type { ickb } from "@ickb/sdk";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type JSX } from "react";
-import { transact, type AttemptPhase } from "../action/actionTransaction.ts";
-import { parseAmountInput, type SendableTx, type WalletConfig } from "../shared/utils.ts";
-import { WalletAppView } from "../view/WalletAppView.tsx";
-import { l1StateOptions, type L1StateType, type QuoteState } from "./queries.ts";
+import Action from "../action/Action.tsx";
+import { transact, type AttemptState } from "../action/actionTransaction.ts";
+import RateChart from "../chart/RateChart.tsx";
+import { parseAmountInput, type WalletConfig } from "../shared/utils.ts";
+import { Dashboard } from "../view/Dashboard.tsx";
+import Form from "../view/Form.tsx";
+import { WalletPage } from "../view/WalletPage.tsx";
+import { l1StateOptions, type QuoteState } from "./queries.ts";
 
 export default function App({
   walletConfig,
@@ -24,37 +29,49 @@ export default function App({
   setText: (value: string) => void;
   quoteState?: QuoteState;
 }>): JSX.Element {
+  const queryClient = useQueryClient();
   const amountInput = parseAmountInput(text);
-  // The attempt lives with the wallet session, not with the action view: a remount of the
-  // view neither stops a commit nor loses what it shows.
-  const [phase, setPhase] = useState<AttemptPhase>("idle");
-  // Shown only while an attempt prepares or holds a preview, and each attempt sets it first.
-  // Stryker disable next-line StringLiteral: see above.
-  const [message, setMessage] = useState("");
-  const [frozenPreview, setFrozenPreview] = useState<SendableTx>();
-  // The last attempt's failure or confirmation, kept until the next attempt or an edit of
-  // the draft: React's pattern for state that depends on a prop, so a stale "enter a larger
-  // amount" never advises on a draft the user has already changed.
   const draftOf = (draftText: string): string =>
     `${String(isCkb2Udt)}:${String(parseAmountInput(draftText).amount)}`;
   const draft = draftOf(text);
-  const noOutcome = { draft, failure: "", confirmation: "" };
-  const [outcome, setOutcome] = useState(noOutcome);
-  if (outcome.draft !== draft) {
-    setOutcome(noOutcome);
-  }
-  // The draft and the account read hold still from the click to the commit's last step.
-  const isFrozen = phase !== "idle";
-  const l1StateQuery = useQuery<L1StateType>({
-    ...l1StateOptions(walletConfig, isFrozen),
+  // The attempt lives with the wallet session, not with the action view: a remount of the
+  // view neither stops a commit nor loses what it shows. `draft` is the draft its outcome
+  // belongs to.
+  const [attempt, setAttempt] = useState<AttemptState & { draft: string }>({
+    draft,
+    phase: "idle",
+    // Shown only while an attempt prepares or holds a preview, and each attempt sets it first.
+    // Stryker disable next-line StringLiteral: see above.
+    message: "",
+    failure: "",
+    confirmation: "",
+    frozenPreview: undefined,
   });
+  // The last attempt's failure or confirmation, kept until the next attempt or an edit of
+  // the draft: React's pattern for state that depends on a prop, so a stale "enter a larger
+  // amount" never advises on a draft the user has already changed. Keyed to the sampled
+  // state instead, a rejection vanished at the next poll.
+  if (attempt.draft !== draft) {
+    setAttempt({ ...attempt, draft, failure: "", confirmation: "" });
+  }
+  const update = (patch: Partial<AttemptState>): void => {
+    setAttempt((current) => ({ ...current, ...patch }));
+  };
+  // The draft and the account read hold still from the click to the commit's last step.
+  const isFrozen = attempt.phase !== "idle";
+  const l1StateQuery = useQuery(l1StateOptions(walletConfig, isFrozen));
   const formReset = (confirmation: string): void => {
     setText("");
     // Kept for the draft as the reset leaves it.
-    setOutcome({ draft: draftOf(""), failure: "", confirmation });
+    setAttempt((current) => ({
+      ...current,
+      draft: draftOf(""),
+      failure: "",
+      confirmation,
+    }));
   };
   const l1State = l1StateQuery.data;
-  const refreshState = async (): Promise<L1StateType | undefined> => {
+  const refreshState = async (): Promise<ickb.State | undefined> => {
     // Without throwOnError the refetch resolves with the query's error, which the query
     // cache logs, beside the last good data: only a refetch without an error is fresh.
     const result = await l1StateQuery.refetch();
@@ -62,59 +79,62 @@ export default function App({
   };
 
   return (
-    <WalletAppView
-      {...{
-        walletConfig,
-        walletName,
-        openWallet,
-        isCkb2Udt,
-        setIsCkb2Udt,
-        text,
-        setText,
-        // The wallet's own sampled ratio quotes the form once the account state is in.
-        exchangeRatio: l1State?.exchangeRatio ?? quoteState?.exchangeRatio,
-        isFrozen,
-        amount: amountInput.amount ?? 0n,
-        l1State,
-      }}
-      actionParams={{
-        isCkb2Udt,
-        amount: amountInput.amount,
-        amountError: amountInput.error,
-        walletConfig,
-        attempt: {
-          phase,
-          message,
-          failure: outcome.failure,
-          confirmation: outcome.confirmation,
-          frozenPreview,
-        },
-        onAction: () => {
-          const { amount } = amountInput;
-          if (amount === undefined) {
-            return;
-          }
-          void transact({
-            refreshState,
-            isCkb2Udt,
-            amount,
-            freezePreview: setFrozenPreview,
-            setMessage,
-            setFailure: (failure) => {
-              setOutcome({ ...noOutcome, failure });
-            },
-            setPhase,
-            formReset,
-            walletConfig,
-          });
-        },
-        l1State,
-        isStateFetching: l1StateQuery.isFetching,
-        stateError: l1StateQuery.error,
-        retryState: () => {
-          void l1StateQuery.refetch();
-        },
-      }}
+    <WalletPage
+      header={
+        <Dashboard {...{ walletConfig, walletName, openWallet }} disabled={isFrozen} />
+      }
+      form={
+        <Form
+          {...{ isCkb2Udt, setIsCkb2Udt, text, setText, isFrozen }}
+          // The wallet's own sampled ratio quotes the form once the account state is in.
+          exchangeRatio={l1State?.exchangeRatio ?? quoteState?.exchangeRatio}
+          state={l1State}
+          chain={walletConfig.chain}
+        />
+      }
+      action={
+        <Action
+          isCkb2Udt={isCkb2Udt}
+          amount={amountInput.amount}
+          amountError={amountInput.error}
+          walletConfig={walletConfig}
+          attempt={attempt}
+          onAction={() => {
+            const { amount } = amountInput;
+            if (amount === undefined) {
+              return;
+            }
+            // A read or build in flight at the click must not land during the attempt: the
+            // wallet's chain and address prefix both the account and the preview keys, and a
+            // cancel reverts each to its last data.
+            void queryClient.cancelQueries({
+              queryKey: [walletConfig.chain, walletConfig.address],
+            });
+            void transact({
+              refreshState,
+              isCkb2Udt,
+              amount,
+              update,
+              formReset,
+              walletConfig,
+            });
+          }}
+          l1State={l1State}
+          stateUpdatedAt={l1StateQuery.dataUpdatedAt}
+          isStateFetching={l1StateQuery.isFetching}
+          stateError={l1StateQuery.error}
+          retryState={() => {
+            void l1StateQuery.refetch();
+          }}
+        />
+      }
+      chart={
+        <RateChart
+          chain={walletConfig.chain}
+          isCkb2Udt={isCkb2Udt}
+          amount={amountInput.amount ?? 0n}
+        />
+      }
     />
   );
 }

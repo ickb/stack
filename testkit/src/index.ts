@@ -149,9 +149,9 @@ export function offlineTestnetClient(): ccc.ClientPublicTestnet {
  * CCC client test double with per-method handler overrides.
  *
  * @remarks
- * Unspecified methods fall back to `ClientPublicTestnet`, whose URL is an
- * invalid host. Tests should override every method expected to cross the RPC
- * boundary.
+ * Unspecified methods fall back to `ClientPublicTestnet`, whose RPC calls reach the
+ * offline transport and throw. Tests should override every method expected to cross the
+ * RPC boundary.
  */
 export class StubClient extends ccc.ClientPublicTestnet {
   private readonly prefix: string | undefined;

@@ -18,11 +18,9 @@ A full run takes far longer than the gate, so it runs outside `pnpm check`, when
 - It keeps the changed files the `mutate` globs of the config select, exclusions included, since a `--mutate` list replaces those globs. Each added hunk goes to Stryker as a line range.
 - With nothing left it exits 0 without starting Stryker. Otherwise it runs without `--incremental`.
 
-Run it locally before opening or updating a pull request. CI runs it on every pull request against the base tip, as a step of the required `build` job.
+CI runs it on every pull request against the base tip, as a step of the required `build` job, besides the local run [the gate](../../AGENTS.md#the-gate) asks for, since a local rule alone was once skipped. Its cost follows the diff, so a large pull request pays a slower required check, capped at half an hour.
 
-A local rule alone was tried first: [pull request #67](https://github.com/ickb/stack/pull/67) was updated without the run, so its six survivors surfaced only before the merge. The cost of the run follows the diff: all of #67 took about 3 minutes on the CI runner (2026-11-01). A large pull request pays a slower required check, capped at 30 minutes.
-
-The full `pnpm mutate` isn't a CI step (owner decision, 2026-11-11). Its cost doesn't follow the diff, so every push of every pull request would pay it. The accepted tradeoff: a merge can land without it, as #67 was once updated without the diff-scoped run.
+The full `pnpm mutate` isn't a CI step: its cost doesn't follow the diff, so every push of every pull request would pay it. The accepted tradeoff: a merge can land without it.
 
 ## Accepted gaps of the diff-scoped run
 
@@ -36,8 +34,6 @@ The full `pnpm mutate` isn't a CI step (owner decision, 2026-11-11). Its cost do
 A surviving mutant earns the smallest test that kills it, or the deletion of the code it proves dead.
 
 An equivalent mutant, one no input can tell apart from the original, is marked where it occurs with `// Stryker disable next-line <Mutator>: <reason>`. Stryker reads the comment only when it leads the node that starts on the line of the mutant. So a comment placed before `} catch` or `} else if` is ignored: put it inside the condition, or restructure.
-
-The TypeScript checker was tried and left out. On a sample it found the same survivors. It only relabeled as compile errors mutants the tests already killed, while making the run slower.
 
 ## The sandbox
 
