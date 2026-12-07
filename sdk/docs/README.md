@@ -10,9 +10,7 @@ The details behind the [SDK README](../README.md), one topic per page:
 - [Building a conversion](transaction_completion.md): direct first, always an order, every transaction tidies up.
 - [What a build returns](build_result.md): the result fields, who owns the outputs, amount zero.
 - [History](history.md): `readHistory`, one entry per conversion, one scan per lock, outputs-only amounts, known gaps.
-- [Signing and broadcast](signing_and_broadcast.md): the checks before a send, the deadline and the client cache.
-- [The transaction hash](transaction_hash.md): the local hash, a send without a clear answer and why no hash to watch leaves before the send.
-- [Request header proof](request_header_proof.md): why each withdrawal request is proven in its block.
+- [Signing and broadcast](signing_and_broadcast.md): the client cache, the checks before a send, the transaction hash.
 - [Confirmation](confirmation.md): the steps after `sent`, when a commit ends and what can hold it.
 - [Pool maturity estimates](pool_maturity_estimates.md): how an order is dated and the bot model behind it.
 - [Estimate limits](estimate_limits.md): where the dates show up, what the order fee buys and what the model leaves out.

@@ -92,7 +92,9 @@ export async function buildConversionTransaction(
  * Whether the client cache marks an input of `tx` unusable: a send through CCC or
  * `commitTransaction` that the chain has not settled spends it. The state read lists
  * committed cells only, so without this the conversion would race that send for the cell.
- * The cache only refuses here: it never values a cell or adds one.
+ * The cache only refuses here: it never values a cell or adds one. Rejected: leaving marks to
+ * the app, which then must know the race; excluding marked cells from the balances or Max,
+ * where a stale mark would hide funds; a cache of the SDK's own, whose marks no app send sees.
  */
 async function spendsPending(client: ccc.Client, tx: ccc.Transaction): Promise<boolean> {
   const marks = await Promise.all(
