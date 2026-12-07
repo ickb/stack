@@ -3,7 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM"],
     "noEmit": false,
-    "removeComments": false,
+    "noEmitOnError": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
     "outDir": "dist"
