@@ -7,6 +7,7 @@ The package READMEs and their focused documents describe behavior and its ration
 - Put each material decision at the narrowest owner that covers its consumers. Keep the choice, decisive reason, useful rejected alternatives and accepted tradeoff together. Link from other readers rather than maintaining another account of the same decision.
 - Do not require a README entry, a central record and a code comment for every decision. Add the local explanation where someone changing the implementation would otherwise miss it.
 - Keep current rules in the tree. Git history preserves superseded plans and experiments; retain a rejected alternative only while it explains a choice that still matters.
+- A TypeScript block in an SDK README or docs page is a file in `sdk/examples`, listed in the [examples test](scripts/test/docs/readme_examples.ts), so the gate typechecks it.
 - Keep `CLAUDE.md` a relative symlink to this file.
 
 ## Correctness and change
