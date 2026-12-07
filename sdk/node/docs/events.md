@@ -69,7 +69,7 @@ Reasons the node recorded for a `rejected` step while the bot followed an accept
 
 CCC JSON-RPC id mismatches such as `Id mismatched, got null, expected 319` belong to the same family. The bot doesn't classify any of them: every failure exits `1`. The restarted process drops the failed state, then builds from fresh state rather than sending the same transaction again.
 
-[Following the commit](withdrawal_timing.md#following-the-commit) joins a send to its observed commit. It doesn't decide whether the next turn may run. That turn builds from committed state. It may conflict with a transaction still pending, replacing it when it pays enough more, or pick other inputs for a second valid transaction. Duplicate intent is an accepted limit of having no durable pending store.
+[Following the commit](loop.md#withdrawals-and-the-restart-cost) joins a send to its observed commit. It doesn't decide whether the next turn may run. That turn builds from committed state. It may conflict with a transaction still pending, replacing it when it pays enough more, or pick other inputs for a second valid transaction. Duplicate intent is an accepted limit of having no durable pending store.
 
 ## What never gets logged
 
