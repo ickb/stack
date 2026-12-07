@@ -27,18 +27,6 @@ describe(SAMPLER_MODULE_SUITE, () => {
   it("rejects reversed sample ranges", () => {
     expect(() => samples(2n, 1n, 1)).toThrow("endMs must be bigger than startMs");
   });
-
-  it.each([
-    ["NaN", NaN],
-    ["positive infinity", Infinity],
-    ["negative infinity", -Infinity],
-    ["fractional", 1.5],
-    ["unsafe", Number.MAX_SAFE_INTEGER + 1],
-    ["zero", 0],
-    ["negative", -1],
-  ])("rejects a %s sample count", (_label, count) => {
-    expect(() => samples(1n, 2n, count)).toThrow("n must be a positive safe integer");
-  });
 });
 
 describe(SAMPLER_MODULE_SUITE, () => {

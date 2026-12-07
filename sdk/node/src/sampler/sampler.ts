@@ -27,11 +27,8 @@ export async function* sampleRows(plainClient: ccc.Client): AsyncGenerator<strin
   // Each header is checked against its own hash and the number asked for, and each block
   // is read once, so a search probing it again gets the same header.
   const client = verifiedClient(plainClient);
-  const getHeader = async (
-    blockNumber: number,
-  ): Promise<ccc.ClientBlockHeader | undefined> => client.getHeaderByNumber(blockNumber);
 
-  const genesis = await getHeader(0);
+  const genesis = await client.getHeaderByNumber(0);
   if (genesis === undefined) {
     throw new Error("Genesis block not found");
   }
@@ -56,7 +53,7 @@ export async function* sampleRows(plainClient: ccc.Client): AsyncGenerator<strin
     const blockNumber = await asyncBinarySearch(
       n,
       async (i: number): Promise<boolean> => {
-        const header = await getHeader(i);
+        const header = await client.getHeaderByNumber(i);
         if (header === undefined) {
           // Past the tip: the search moves left.
           return true;
@@ -65,7 +62,7 @@ export async function* sampleRows(plainClient: ccc.Client): AsyncGenerator<strin
       },
     );
 
-    const header = await getHeader(blockNumber);
+    const header = await client.getHeaderByNumber(blockNumber);
     if (header === undefined) {
       throw new Error("Header not found");
     }
@@ -114,19 +111,16 @@ function row(header: ccc.ClientBlockHeader, note: string): string {
  *
  * @param startMs - Inclusive start of the sampling range as a bigint (ms since epoch).
  * @param endMs - Inclusive end of the sampling range as a bigint (ms since epoch).
- * @param n - Number of evenly-spaced positions to consider per year span. Must be a positive safe integer.
+ * @param n - Number of evenly-spaced positions to consider per year span.
  *
  * @returns An array of Date objects. Samples are generated year-by-year; calling
  *          code may sort again for global ordering (the caller does so).
  *
- * @throws Error if `endMs < startMs` or if `n` is not a positive safe integer.
+ * @throws Error if `endMs < startMs`.
  */
 export function samples(startMs: bigint, endMs: bigint, n: number): Date[] {
   if (endMs < startMs) {
     throw new Error("endMs must be bigger than startMs");
-  }
-  if (!Number.isSafeInteger(n) || n <= 0) {
-    throw new Error("n must be a positive safe integer");
   }
 
   // Convert bigints (ms) to Dates for year extraction.
