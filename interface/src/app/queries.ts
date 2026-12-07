@@ -61,6 +61,7 @@ export function objectIdentityKey(value: object): number {
   }
 
   const key = nextObjectKey;
+  // Stryker disable next-line AssignmentOperator: a decreasing counter gives every object a distinct key too.
   nextObjectKey += 1;
   objectKeys.set(value, key);
   return key;
