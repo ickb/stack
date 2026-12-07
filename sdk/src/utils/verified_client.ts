@@ -36,6 +36,9 @@ class VerifiedClient extends ccc.Proxy.Base(ccc.Client) {
     Promise<ccc.ClientBlockHeader | undefined>
   >();
 
+  // `getHeaderByHash` is deliberately not overridden, since nothing calls it (d556e664):
+  // it passes through, so a caller would get an unchecked header and must add the check
+  // here first.
   public override async getTipHeader(): Promise<ccc.ClientBlockHeader> {
     return verified(await this[ccc.Proxy.inner].getTipHeader());
   }
