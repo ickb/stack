@@ -5,7 +5,7 @@ The details behind the [SDK README](../README.md), one topic per page:
 - [Package shape](package.md): the one public name, CCC as a peer, the runtime floor, versioning.
 - [Reading the state](state_read.md): what `readState` reads, passing a state back whole, slow signers, pool and APY.
 - [Node trust](node_trust.md): what the SDK checks in every node answer, what a lie can still cost.
-- [The projection](projection.md): balances, ready or converting, positions, the collect rule, `ckbConvertible`.
+- [The state](projection.md): balances, cell space, when an order is collected, positions, Max.
 - [Limits of one transaction](transaction_limits.md): the script bounds, the input shares, outputs per conversion, cycles.
 - [Building a conversion](transaction_completion.md): direct first, always an order, every transaction tidies up.
 - [What a build returns](build_result.md): the result fields, who owns the outputs, amount zero.
