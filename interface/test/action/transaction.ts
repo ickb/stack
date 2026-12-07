@@ -105,21 +105,33 @@ describe("buildTransactionPreview failure messages", () => {
     }
   });
 
-  it("names the SDK's minimum, rounded up", async () => {
-    for (const [isCkb2Udt, minimum, message] of [
-      [true, 33_222_000_000n, "Enter at least 340 CKB"],
-      [true, 1_040_000_000n, "Enter at least 11 CKB"],
-      [false, 95n, "Enter at least 0.00000095 iCKB"],
-      [false, 5n, "Enter at least 0.00000005 iCKB"],
+  it("names the SDK's bound, rounded so it still holds", async () => {
+    const atLeast = (minimum: bigint): ickb.ConversionTransactionResult => ({
+      ok: false,
+      reason: "amount-too-small",
+      minimum,
+    });
+    for (const [isCkb2Udt, failure, message] of [
+      [true, atLeast(33_222_000_000n), "Enter at least 340 CKB"],
+      [true, atLeast(1_040_000_000n), "Enter at least 11 CKB"],
+      [false, atLeast(95n), "Enter at least 0.00000095 iCKB"],
+      [false, atLeast(5n), "Enter at least 0.00000005 iCKB"],
       // A minimum already round stays as it is.
-      [true, 1_200_000_000n, "Enter at least 12 CKB"],
+      [true, atLeast(1_200_000_000n), "Enter at least 12 CKB"],
+      // A buy's maximum rounds down instead.
+      [
+        true,
+        { ok: false, reason: "exceeds-buy-limit", maximum: 1_016_304_012_345_678n },
+        "Enter at most 10000000 CKB",
+      ],
+      [
+        true,
+        { ok: false, reason: "exceeds-buy-limit", maximum: 1_299_999_999n },
+        "Enter at most 12 CKB",
+      ],
     ] as const) {
       const config = walletConfigWith({
-        buildConversionTransaction: buildConversionTransactionMock({
-          ok: false,
-          reason: "amount-too-small",
-          minimum,
-        }),
+        buildConversionTransaction: buildConversionTransactionMock(failure),
       });
 
       await expect(

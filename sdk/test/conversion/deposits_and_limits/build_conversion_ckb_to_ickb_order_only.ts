@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction } from "../../../src/complete.ts";
 import { ORDER } from "../../../src/constants.ts";
+import { maxBuyCkb } from "../../../src/conversion/maturity.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
 import { mintedOrders, stubSigner } from "./support/sdk_fixture_support.ts";
@@ -50,6 +51,21 @@ describe("buildConversionTransaction", () => {
     expect(result.cellSpace).toBe(
       ccc.fixedPointFrom(order?.occupiedSize ?? 0) + (master?.cellOutput.capacity ?? 0n),
     );
+  });
+
+  it("refuses a buy past what one buy takes, and builds the most, ready in 14 hours", async () => {
+    const read = state({ ckbAvailable: 100n * ICKB_DEPOSIT_CAP * 2n });
+    const most = maxBuyCkb(read);
+
+    await expect(
+      buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, most + 1n),
+    ).resolves.toEqual({ ok: false, reason: "exceeds-buy-limit", maximum: most });
+    await expect(
+      buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, most),
+    ).resolves.toMatchObject({
+      ok: true,
+      readyAt: new Date(Number(read.tip.timestamp) + 14 * 60 * 60 * 1000),
+    });
   });
 
   it("throws when the walk ends on the DAO output limit, which its last plans never reach", async () => {

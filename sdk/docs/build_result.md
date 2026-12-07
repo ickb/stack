@@ -63,6 +63,7 @@ Each failure is a value with its `reason`:
 - `nothing-to-collect`, at an amount of zero;
 - `insufficient-ckb` or `insufficient-ickb`: more than the balance;
 - `exceeds-one-transaction`: an iCKB amount within the balance but past `ickbConvertible` ([limits of one transaction](transaction_limits.md));
+- `exceeds-buy-limit`: a CKB amount past what one buy takes, with that `maximum` ([the buy limit](transaction_completion.md#the-buy-limit));
 - `amount-too-small`, with the `minimum` that works;
 - `insufficient-capacity`: not enough spare CKB for the cells and the fee, the CCC error as its `cause`;
 - `inputs-pending`: an input is spent by a send not yet committed; build again once it settles ([the client cache](signing_and_broadcast.md#the-client-cache)).

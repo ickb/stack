@@ -2,6 +2,7 @@ import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ICKB_LOGIC } from "../../../src/constants.ts";
+import { maxBuyCkb } from "../../../src/conversion/maturity.ts";
 import {
   MAX_COLLECTED_ORDERS,
   MAX_OFFERED_ICKB_CELLS,
@@ -349,6 +350,19 @@ describe("projectState account values", () => {
       isMatchable: false,
     });
     expect(max({}, [order])).toBe(base + value - 2n * input);
+  });
+
+  it("stops the CKB Max at what one buy takes, the bot's matching budget beyond it", () => {
+    const most = maxBuyCkb(state());
+    const projected = projectState(
+      state(),
+      { ...EMPTY_ACCOUNT, capacityCells: [plainCapacityCell(2n * most)] },
+      [],
+      script("11"),
+    );
+
+    expect(projected.ckbConvertible).toBe(most);
+    expect(internalsOf(projected).ckbConvertible).toBeGreaterThan(most);
   });
 
   it("collects the most valuable orders first, their iCKB valued at the ratio", () => {

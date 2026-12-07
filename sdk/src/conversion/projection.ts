@@ -14,7 +14,7 @@ import { isCollectable } from "../order/fill.ts";
 import type { WithdrawalGroup } from "../owned_owner.ts";
 import { ckbFromUdt, minimumXudtCellCapacity } from "../udt.ts";
 import { ceilDiv, compareBigInt } from "../utils/utils.ts";
-import { maturity, sits } from "./maturity.ts";
+import { maturity, maxBuyCkb, sits } from "./maturity.ts";
 import type {
   AccountState,
   ConversionDirection,
@@ -137,7 +137,7 @@ export function projectState(
       ),
       ckbConverting: sumCkb(pendingWithdrawals) + sumCkb(pendingOrders),
       ickbConverting: sumUdt(pendingOrders),
-      ckbConvertible: internals.ckbConvertible,
+      ckbConvertible: ccc.numMin(internals.ckbConvertible, maxBuyCkb(system)),
       ickbConvertible: internals.ickbConvertible,
       hasCollectable: internals.hasCollectable,
       positions: positionsOf(system.tip.timestamp, [

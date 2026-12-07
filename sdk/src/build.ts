@@ -5,6 +5,7 @@ import {
   type CompletionFailure,
 } from "./complete.ts";
 import { minimumOrderAmount } from "./conversion/estimate.ts";
+import { maxBuyCkb } from "./conversion/maturity.ts";
 import {
   ckbToIckbConversionPlans,
   ickbToCkbConversionPlans,
@@ -40,7 +41,8 @@ type CollectSteps = Pick<
  * order rather than failing. Failure results are
  * expected planning outcomes; when no plan can be funded the last shortfall is the result,
  * `insufficient-capacity`. An iCKB amount past what one transaction is offered is
- * `exceeds-one-transaction`, before any plan. A completed transaction with an input
+ * `exceeds-one-transaction`, a CKB amount past what one buy takes `exceeds-buy-limit`,
+ * both before any plan. A completed transaction with an input
  * the signer's client cache marks unusable, spent by a send still pending, is
  * `inputs-pending`: build again once it settles (sdk/docs/signing_and_broadcast.md).
  * Misuse throws: a state `readState` of this SDK did not return ("state missing"), a
@@ -81,6 +83,10 @@ export async function buildConversionTransaction(
   // stays completion's insufficient-capacity.
   if (!ckbToIckb && amount > internals.ickbConvertible) {
     return { ok: false, reason: "exceeds-one-transaction" };
+  }
+  const maximum = maxBuyCkb(internals);
+  if (ckbToIckb && amount > maximum) {
+    return { ok: false, reason: "exceeds-buy-limit", maximum };
   }
   const result =
     amount === 0n

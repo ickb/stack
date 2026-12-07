@@ -26,6 +26,14 @@ export type MaturityOrderInput =
 export const BOT_TURN_MS = 10n * 60n * 1000n;
 
 /**
+ * How far past its request a buy's date may lie: 84 turns. A buy's price is fixed when it is
+ * placed, and iCKB gains on CKB at the DAO rate, so the order fee keeps a bot filling for
+ * under two days; 14 hours keeps about two thirds of it
+ * (sdk/docs/transaction_completion.md#the-buy-limit).
+ */
+export const BUY_DEADLINE_MS = 14n * 60n * 60n * 1000n;
+
+/**
  * The estimated fill time of an order on the book or about to be placed. `takenDeposits`
  * are the pool deposits the same plan withdraws directly, which cannot fill its order leg
  * too. Dual-ratio orders never reach here: the scan drops them.
@@ -73,6 +81,16 @@ function ckbToIckbOrderMaturity(
   system: SystemState,
 ): bigint {
   return anchor + BOT_TURN_MS * (1n + amount / system.depositCapacity);
+}
+
+/**
+ * The most CKB one buy takes: the largest amount `ckbToIckbOrderMaturity` dates within
+ * {@link BUY_DEADLINE_MS} of its request. It inverts that formula, so it changes with it.
+ */
+export function maxBuyCkb({
+  depositCapacity,
+}: Pick<SystemState, "depositCapacity">): bigint {
+  return (BUY_DEADLINE_MS / BOT_TURN_MS) * depositCapacity - 1n;
 }
 
 /**

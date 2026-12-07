@@ -15,6 +15,24 @@ Rejected:
 
 Accepted: a large buy waits for bot turns, about one deposit cap per turn beyond the iCKB the bot holds, and every buy needs a running, funded bot. The order fee, 0.01%, is under two days of DAO interest at mainnet's 2.0% a year (November 2026). A direct deposit would cost more: its 82 CKB of occupied capacity goes to whoever withdraws it, about 0.08% of a cap.
 
+### The buy limit
+
+A buy whose [estimated date](pool_maturity_estimates.md#a-buyer-ckb-to-ickb) lies more than 14 hours, 84 bot turns, past its request is refused as `exceeds-buy-limit`, with the `maximum` one buy takes. The CKB Max stops there too, so Max never offers an amount the build refuses. At today's deposit cap of about 121,000 CKB, the limit is about 10M CKB.
+
+The order's price is fixed when it's placed, at the exchange rate less the 0.01% order fee. iCKB gains on CKB at the DAO rate, 2.06% a year as mainnet measured over the 12.5 days to block 21,203,206, so after about 1.79 days the bot would lose filling the rest. The order then sits unfilled until the wallet collects it back. At 14 hours the bot still keeps about two thirds of the margin. A 10M CKB buy covers 99.45% of all mainnet NervosDAO deposit requests, and 98.45% of those in 2025 and 2026 (every DAO transaction to block 21,203,289). The largest iCKB buy so far was about 2.55M CKB.
+
+The limit is a date, not an amount: the one buyer date formula owns how fast the bot deposits, so the limit grows with the deposit cap, and follows the formula if the bot later deposits more per turn.
+
+Rejected:
+
+- **No limit:** a large buy outlives the margin and comes back unfilled after about 1.8 days.
+- **A fixed CKB amount:** it repeats the bot's deposit rate outside the date formula.
+- **A limit by pool size:** the pool's size doesn't change how fast the bot fills a buy.
+- **1M CKB:** it covers only 88.5% of recent deposit requests.
+- **20M to 30M CKB:** it spends most of the margin for a handful of holders.
+
+Accepted: the limit assumes one bot and no other buyer or seller, so it errs tight when there's more liquidity. A sale has no such limit, since its order only gets better for the bot over time. The bot's own matching budget is the unlimited one-transaction amount: it fills orders and never buys.
+
 ## Direct first
 
 A sale withdraws pool deposits directly where it can. Only completion knows if a plan is affordable: markers, remainder orders, change and fees all count. So the build completes each plan in turn, and a shortfall moves it on to the next. When none can be funded, the last shortfall is the result.

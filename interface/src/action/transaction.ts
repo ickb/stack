@@ -6,7 +6,7 @@ export const noCollectionMessage = "Nothing to collect yet";
 const conversionFailureMessages: Record<
   Exclude<
     Extract<ickb.ConversionTransactionResult, { ok: false }>["reason"],
-    "amount-too-small"
+    "amount-too-small" | "exceeds-buy-limit"
   >,
   string
 > = {
@@ -61,15 +61,21 @@ function conversionFailureMessage(
   isCkb2Udt: boolean,
 ): string {
   if (failure.reason === "amount-too-small") {
-    return `Enter at least ${ccc.fixedPointToString(roundUpToTwoDigits(failure.minimum))} ${isCkb2Udt ? "CKB" : "iCKB"}`;
+    return `Enter at least ${ccc.fixedPointToString(roundToTwoDigits(failure.minimum, true))} ${isCkb2Udt ? "CKB" : "iCKB"}`;
+  }
+  if (failure.reason === "exceeds-buy-limit") {
+    return `Enter at most ${ccc.fixedPointToString(roundToTwoDigits(failure.maximum, false))} CKB`;
   }
 
   return conversionFailureMessages[failure.reason];
 }
 
-/** Rounds up to two significant digits, so a minimum reads as a round figure and still holds. */
-function roundUpToTwoDigits(amount: bigint): bigint {
+/**
+ * Rounds to two significant digits, up for a minimum and down for a maximum, so the bound
+ * reads as a round figure and still holds.
+ */
+function roundToTwoDigits(amount: bigint, up: boolean): bigint {
   // Two digits or fewer need no rounding: a unit of one.
   const unit = 10n ** BigInt(Math.max(amount.toString().length - 2, 0));
-  return ((amount + unit - 1n) / unit) * unit;
+  return ((amount + (up ? unit - 1n : 0n)) / unit) * unit;
 }

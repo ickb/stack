@@ -95,6 +95,17 @@ export type ConversionTransactionResult =
   | {
       ok: false;
       /**
+       * A CKB-to-iCKB amount past what one buy takes: its date would lie over 14 hours out,
+       * as DAO growth wears down the order fee that pays the bot to fill it
+       * (sdk/docs/transaction_completion.md#the-buy-limit).
+       */
+      reason: "exceeds-buy-limit";
+      /** The most CKB one buy takes, in shannons, so a caller can name it. */
+      maximum: bigint;
+    }
+  | {
+      ok: false;
+      /**
        * An input of the completed transaction is marked unusable in the signer's client
        * cache: a send not yet settled spends it. Build again once it commits.
        */
@@ -156,7 +167,8 @@ export interface State {
   /**
    * The most CKB a CKB-to-iCKB conversion can always take: the CKB the next transaction is
    * offered, its share of the wallet's cells and of what is collectable, less the cells and
-   * fee of an order-only conversion. A Max button's amount; never negative.
+   * fee of an order-only conversion, and at most what one buy takes. A Max button's amount;
+   * never negative.
    */
   ckbConvertible: bigint;
   /**
@@ -256,9 +268,12 @@ export interface SystemState {
  * shows: kept under the SDK's own key, never exported (src/internal.ts).
  */
 export interface StateInternals
-  extends
-    SystemState,
-    Pick<State, "hasCollectable" | "ckbConvertible" | "ickbConvertible"> {
+  extends SystemState, Pick<State, "hasCollectable" | "ickbConvertible"> {
+  /**
+   * `State.ckbConvertible` without the buy limit: the CKB one transaction can spend. The
+   * bot spends it matching orders, which the limit does not bind.
+   */
+  ckbConvertible: bigint;
   /**
    * The signer's recommended lock, read once with the state: it owns every output a
    * conversion creates for the wallet, its change included.

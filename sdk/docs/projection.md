@@ -47,7 +47,7 @@ A transaction built outside the SDK can hold parts of both directions. It shows 
 
 ## Max
 
-`state.ckbConvertible` is the most CKB a CKB-to-iCKB conversion can always take: the amount for a Max button. It's the CKB the next transaction is offered, less the cells and a fee bound for its order, the one shape a buy takes ([buys are orders](transaction_completion.md#buys-are-orders)). It's never negative.
+`state.ckbConvertible` is the most CKB a CKB-to-iCKB conversion can always take: the amount for a Max button. It's the CKB the next transaction is offered, less the cells and a fee bound for its order, the one shape a buy takes ([buys are orders](transaction_completion.md#buys-are-orders)), and at most what one buy takes ([the buy limit](transaction_completion.md#the-buy-limit)). It's never negative.
 
 `state.ickbConvertible` is the iCKB Max. An iCKB-to-CKB conversion needs no iCKB beyond the amount.
 

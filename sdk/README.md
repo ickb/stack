@@ -135,6 +135,8 @@ function failureMessage(failure: Failure): string {
       return "more iCKB than you have";
     case "exceeds-one-transaction":
       return "more than one transaction can convert; convert less";
+    case "exceeds-buy-limit":
+      return `enter at most ${ccc.fixedPointToString(failure.maximum)} CKB`;
     case "insufficient-capacity":
       return "not enough spare CKB for the cells and the network fee";
     case "inputs-pending":
@@ -162,7 +164,7 @@ Each balance comes in three parts, for CKB and iCKB alike:
 - `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero;
 - `ckbConverting` is still converting.
 
-Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee.
+Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee and stops at what [one buy takes](docs/transaction_completion.md#the-buy-limit).
 
 ## Positions and history
 
