@@ -201,6 +201,9 @@ function registerActionPreviewTests(): void {
     // With a preview already shown, it stays until the next one, as the settle wait has it.
     await rerender({ ...props, amount: 3n * CKB });
     expect(layout(result.current).message).toMatch(/^Part converts at a fixed time/u);
+    // An unfinished amount requests nothing, though the last preview is still shown.
+    await rerender({ ...props, amount: undefined });
+    expect(layout(result.current).disabled).toBe(true);
     await unmount();
   });
 
