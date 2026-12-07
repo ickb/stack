@@ -114,13 +114,16 @@ export async function transact({
   }
 }
 
-/** A sent or pending step. A cause is logged, not shown: the commit retries by itself. */
-function waitingMessage({ cause }: ickb.CommitStep): string {
+/**
+ * A sent or pending step, with the hash so that a reload can still find the transaction. A
+ * cause is logged, not shown: the commit retries by itself.
+ */
+function waitingMessage({ txHash, cause }: ickb.CommitStep): string {
   if (cause === undefined) {
-    return "Transaction sent. Waiting for network confirmation...";
+    return `Transaction sent. Waiting for network confirmation... Hash: ${txHash}`;
   }
   console.error(cause);
-  return "Transaction sent. Retrying network confirmation...";
+  return `Transaction sent. Retrying network confirmation... Hash: ${txHash}`;
 }
 
 function failureMessage(

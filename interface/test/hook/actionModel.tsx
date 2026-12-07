@@ -315,8 +315,8 @@ class Model {
       this.phase = "confirming";
       this.message =
         answer.cause === undefined
-          ? "Transaction sent. Waiting for network confirmation..."
-          : "Transaction sent. Retrying network confirmation...";
+          ? `Transaction sent. Waiting for network confirmation... Hash: ${answer.txHash}`
+          : `Transaction sent. Retrying network confirmation... Hash: ${answer.txHash}`;
       return;
     } else if (answer.ok) {
       this.type("");

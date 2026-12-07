@@ -163,8 +163,8 @@ function costOf(preview: SendableTx): bigint {
 }
 
 /**
- * The status with the hash a final outcome ends on linked to the explorer. Only that
- * trailing hash: a node's rejection reason can name other hashes, an out point's included.
+ * The status with the hash it ends on once sent linked to the explorer. Only that trailing
+ * hash: a node's rejection reason can name other hashes, an out point's included.
  */
 function linkedHash(status: string, chain: WalletConfig["chain"]): ReactNode {
   const [text, txHash] = status.split(/(?<=Hash: )(0x[\da-f]{64})$/u, 2);

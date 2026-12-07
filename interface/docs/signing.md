@@ -10,16 +10,16 @@ Clicking the action freezes the draft, refreshes the wallet state, then rebuilds
 
 ## After the send
 
-From the click to the last step of the commit, the app is busy and the draft stays frozen. Once the rebuilt preview is frozen for signing, the action reads "Waiting for signature..." until the wallet signs, then "Confirming...". There's no cancel and no timeout; a page reload is the only way out. After signing, a user doesn't cancel a transfer halfway, as with a bank transfer: the outcome already exists on chain, so the app holds until the chain decides. Every case that could hold it forever is rare enough that a reload is the escape ([when a commit ends](../../sdk/docs/confirmation.md#when-it-ends)). Each step:
+From the click to the last step of the commit, the app is busy and the draft stays frozen. Once the rebuilt preview is frozen for signing, the action reads "Waiting for signature..." until the wallet signs, then "Confirming...". There's no cancel and no timeout; a page reload is the only way out. After signing, a user doesn't cancel a transfer halfway, as with a bank transfer: the outcome already exists on chain, so the app holds until the chain decides. Every case that could hold it forever is rare enough that a reload is the escape ([when a commit ends](../../sdk/docs/confirmation.md#when-it-ends)); the hash shows from the send, so a reload can still find the transaction on the explorer. Each step:
 
-- **sent or pending:** the message says it waits for confirmation. A cause on either step, what the first send got instead of a clear acceptance or a read or send that failed, is logged and the message says confirmation is retried.
+- **sent or pending:** the message says it waits for confirmation and ends on the hash. A cause on either step, what the first send got instead of a clear acceptance or a read or send that failed, is logged and the message says confirmation is retried.
 - **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction confirmed" with the hash stays as the last attempt's outcome.
 - **declined signature:** the preview is released and the draft returns as it was. Nothing was sent, so nothing shows or resets. The cause is logged: a connector that failed to sign ends the same way.
 - **expired:** the conversion's deadline passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
 - **abandoned:** the conversion's deadline passed before the network took the transaction, so it won't be sent again. It may still confirm: check it on the explorer.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
 
-The hash shows only on a final outcome, at the end of its message, linked to the explorer of the wallet's network. Only that trailing hash links: a node's rejection reason can name other hashes, such as an out point's.
+The hash shows once the transaction is sent and on every outcome after, at the end of the message, linked to the explorer of the wallet's network. Only that trailing hash links: a node's rejection reason can name other hashes, such as an out point's.
 
 ## Outcome messages
 

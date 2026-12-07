@@ -7,8 +7,8 @@ import type { WalletConfig } from "../../src/shared/utils.ts";
 import { activeTxInfo, state } from "./fixtures/transaction.ts";
 
 const txHash = `0x${"ab".repeat(32)}` as const;
-const waiting = "Transaction sent. Waiting for network confirmation...";
-const retrying = "Transaction sent. Retrying network confirmation...";
+const waiting = `Transaction sent. Waiting for network confirmation... Hash: ${txHash}`;
+const retrying = `Transaction sent. Retrying network confirmation... Hash: ${txHash}`;
 
 const { buildConversionTransaction, commitTransaction } = vi.hoisted(() => ({
   buildConversionTransaction: vi.fn<typeof ickb.buildConversionTransaction>(),
@@ -167,7 +167,7 @@ describe("transact commit steps", () => {
     },
   );
 
-  it("logs a sent or pending step's cause and shows a retry, never the hash", async () => {
+  it("logs a sent or pending step's cause and shows a retry with the hash", async () => {
     committing(
       { ok: true, status: "sent", txHash, cause: new TypeError("fetch failed") },
       { ok: true, status: "pending", txHash },
