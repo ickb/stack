@@ -29,7 +29,7 @@ The connector offers every CCC signer, with install links for wallets the browse
 
 The account reads every lock the signer reports. A filter that kept only CKB signers hid MetaMask, OKX, UniSat, Xverse and Nostr, so it was removed. The gate still waits while the client of the signer is on another chain.
 
-The automated tests and the private-key harness exercise only CKB signers. An EVM or BTC wallet is checked by hand with a real wallet.
+The automated tests exercise only CKB signers. An EVM or BTC wallet is checked by hand with a real wallet.
 
 ## Address and locks
 

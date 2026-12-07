@@ -22,7 +22,6 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "dev:testnet-wallet": "vite --mode testnet-wallet --host 127.0.0.1",
     "build": "tsgo && vite build",
     "preview": "vite preview",
     "test": "vitest"
