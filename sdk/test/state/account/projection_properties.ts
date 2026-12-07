@@ -148,8 +148,9 @@ interface Input {
 function accountArb(
   kind: <T>(share: number, item: fc.Arbitrary<T>) => fc.Arbitrary<T[]>,
 ): fc.Arbitrary<Input> {
+  // Up to 12, so a late order and a later part share a position in nearly every run.
   const few = <T>(item: fc.Arbitrary<T>): fc.Arbitrary<T[]> =>
-    fc.array(item, { maxLength: 4 });
+    fc.array(item, { maxLength: 12 });
   return fc
     .record({
       capacityCells: kind(
@@ -346,6 +347,26 @@ describe("projectState properties", { timeout: 15_000 }, () => {
       // kills: past the limit, fast-check reports the failure as shrunk so far, with its
       // seed. A passing run takes under 2 s.
       { plugins: [fc.interruptAfterTimeLimit(5_000)] },
+    );
+  });
+
+  // Lateness is per order and never comes from a share, so small accounts reach it, cheaply.
+  // Fails on this base: a late order beside a withdrawal claiming after the tip reads late
+  // with a future readyAt. Drop `.fails` with "fix(sdk): read a position as late only once
+  // its own date has passed".
+  it.fails("calls a position late only once its date has passed", () => {
+    fc.assert(
+      fc.property(
+        accountArb(<T>(_: number, item: fc.Arbitrary<T>) =>
+          fc.array(item, { maxLength: 3 }),
+        ),
+        (input) => {
+          const late = project(input).s.positions.flatMap((p) =>
+            p.collectable !== "all" && p.isLate ? [p.readyAt.getTime()] : [],
+          );
+          expect(late.filter((readyAt) => readyAt > Number(TIP_MS))).toEqual([]);
+        },
+      ),
     );
   });
 });
