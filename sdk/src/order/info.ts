@@ -25,6 +25,7 @@ const InfoCodec = mol.struct({
 // Orders below twice that minimum are whole-only. Converted to iCKB, this band must stay
 // below `ICKB_REFILL_BELOW` so a buyer too small to split triggers a refill when inventory
 // cannot fill it whole. Fee changes and an aging buy can still make a remainder unprofitable.
+// A fee-aware remainder was rejected: it would add a forecast and another threshold.
 export const CKB_MIN_MATCH_LOG_DEFAULT = 36;
 
 /**
