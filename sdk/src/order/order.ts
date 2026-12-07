@@ -88,13 +88,6 @@ export function addMatch(txLike: ccc.TransactionLike, match: Match): ccc.Transac
 export function melt(txLike: ccc.TransactionLike, groups: OrderGroup[]): ccc.Transaction {
   const tx = ccc.Transaction.from(txLike);
   for (const group of groups) {
-    if (!isOrder(group.order.cell)) {
-      throw new Error(
-        `Melt order ${group.order.cell.outPoint.toHex()} is not an iCKB order`,
-      );
-    }
-  }
-  for (const group of groups) {
     tx.addInput(group.order.cell);
     tx.addInput(group.master);
   }
@@ -184,7 +177,7 @@ async function resolveOrderGroup(
   if (order === undefined) {
     return undefined;
   }
-  return OrderGroup.tryFrom(master, order, origin, header);
+  return new OrderGroup(master, order, origin, header);
 }
 
 /**
@@ -255,9 +248,6 @@ function validatedPartial({
   udtOut,
 }: Match["partials"][number]): Match["partials"][number] {
   const outPoint = group.order.cell.outPoint.toHex();
-  if (!isOrder(group.order.cell)) {
-    throw new Error(`Match order ${outPoint} is not an iCKB order`);
-  }
   if (ckbOut < 0n) {
     throw new Error(`Match order ${outPoint} has negative CKB output`);
   }

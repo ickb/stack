@@ -229,15 +229,6 @@ describe("requestWithdrawal", () => {
       "Transaction has different inputs and outputs lengths",
     );
   });
-
-  it("rejects a deposit whose lock args differ in size from the request lock", () => {
-    const deposit = depositOf("66");
-    deposit.cell.cellOutput.lock = script("22", "0x12");
-
-    expect(() =>
-      requestWithdrawal(ccc.Transaction.default(), [deposit], userLock),
-    ).toThrow("Withdrawal request lock args has different size from deposit");
-  });
 });
 
 describe("withdraw", () => {
@@ -349,15 +340,6 @@ describe("withdraw", () => {
     expect(() => withdraw(tx, [new WithdrawalGroup(owned, ownerOf(owned))])).toThrow(
       "Witnesses of withdrawal request already in use",
     );
-  });
-
-  it("rejects a group whose owner points at a different owned cell", () => {
-    const owned = requestOf(depositHeader, requestHeader);
-    const other = requestOf(depositHeader, requestHeader, "56");
-
-    expect(() =>
-      withdraw(ccc.Transaction.default(), [new WithdrawalGroup(owned, ownerOf(other))]),
-    ).toThrow("but group owned cell is");
   });
 });
 

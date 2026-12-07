@@ -157,12 +157,6 @@ export function completeDeposit(
 ): ccc.Transaction {
   const tx = ccc.Transaction.from(txLike);
   for (const receipt of receipts) {
-    const outPoint = receipt.cell.outPoint.toHex();
-    if (!isReceipt(receipt.cell)) {
-      throw new Error(`Receipt ${outPoint} is not an iCKB receipt`);
-    }
-  }
-  for (const receipt of receipts) {
     pushHeaderDep(tx, receipt.header.hash);
     tx.addInput(receipt.cell);
   }

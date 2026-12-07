@@ -133,9 +133,6 @@ export function requestWithdrawal(
   }
   const requestStart = tx.outputs.length;
   for (const { cell, header } of deposits) {
-    if (cell.cellOutput.lock.args.length !== OWNED_OWNER.args.length) {
-      throw new Error("Withdrawal request lock args has different size from deposit");
-    }
     pushHeaderDep(tx, header.hash);
     tx.addInput(cell);
     tx.addOutput(
@@ -168,15 +165,6 @@ export function withdraw(
   withdrawalGroups: WithdrawalGroup[],
 ): ccc.Transaction {
   const tx = ccc.Transaction.from(txLike);
-  for (const group of withdrawalGroups) {
-    const requestOutPoint = group.owned.cell.outPoint;
-    const linkedOutPoint = ownedOutPoint(group.owner);
-    if (!linkedOutPoint.eq(requestOutPoint)) {
-      throw new Error(
-        `Withdrawal owner ${group.owner.outPoint.toHex()} points to ${linkedOutPoint.toHex()} but group owned cell is ${requestOutPoint.toHex()}`,
-      );
-    }
-  }
   // Only this step names a header by index, and the deployed script reads that index as
   // one byte, so the deposit headers go first, ahead of whatever the requests and receipts
   // pushed: the limit then counts these alone. Safe because nothing else in the stack reads

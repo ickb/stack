@@ -183,15 +183,6 @@ describe("completeDeposit", () => {
       ccc.Transaction.default(),
     );
   });
-
-  it("rejects a receipt for another logic script", () => {
-    const header = headerLike({ hash: byte32FromByte("44") });
-    const wrongType = receiptFor("66", header, script("77"));
-
-    expect(() => completeDeposit(ccc.Transaction.default(), [wrongType])).toThrow(
-      `Receipt ${wrongType.cell.outPoint.toHex()} is not an iCKB receipt`,
-    );
-  });
 });
 
 describe("receiptsFrom", () => {

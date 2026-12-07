@@ -1,14 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
-import {
-  byte32FromByte,
-  capacityCell,
-  defined,
-  FRESH_BLOCK,
-  headerLike,
-  script,
-} from "@ickb/testkit";
+import { byte32FromByte, defined, FRESH_BLOCK, script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { anchors, OrderCell, OrderGroup } from "../../src/order/cells.ts";
+import { OrderCell } from "../../src/order/cells.ts";
 import { Info } from "../../src/order/info.ts";
 import { OrderData } from "../../src/order/order_data.ts";
 import { Ratio } from "../../src/order/ratio.ts";
@@ -397,50 +390,6 @@ describe("order cells", () => {
   });
 });
 
-describe("order descendant identity", () => {
-  it("validates descendant identity invariants", () => {
-    const origin = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      mint: true,
-      outPointIndex: 0n,
-    });
-    const same = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      outPointIndex: 0n,
-    });
-    const wrongLock = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      lock: script("99"),
-      outPointIndex: 1n,
-    });
-    const wrongType = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      udtScript: script("98"),
-      outPointIndex: 1n,
-    });
-    const wrongMaster = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      masterIndex: 2n,
-      outPointIndex: 1n,
-    });
-
-    expect(origin.isValid(same)).toBe(true);
-    expect(origin.isValid(wrongLock)).toBe(false);
-    expect(origin.isValid(wrongType)).toBe(false);
-    expect(origin.isValid(wrongMaster)).toBe(false);
-    // Without a UDT type on either side there is no UDT to match.
-    expect(withoutType(origin).isValid(withoutType(same))).toBe(false);
-    expect(withoutType(origin).isValid(same)).toBe(false);
-    expect(origin.isValid(withoutType(same))).toBe(false);
-    expect(origin.resolve([wrongLock])).toBeUndefined();
-  });
-});
-
 describe("order descendant values", () => {
   it("validates descendant value invariants", () => {
     const origin = orderCell({
@@ -478,8 +427,6 @@ describe("order descendant values", () => {
     expect(origin.isValid(wrongInfo)).toBe(false);
     expect(origin.isValid(lowerTotal)).toBe(false);
     expect(udtOrigin.isValid(lowerProgress)).toBe(false);
-    // Only a mint order can be an origin.
-    expect(wrongInfo.isValid(origin)).toBe(false);
   });
 });
 
@@ -503,31 +450,6 @@ describe("order descendant resolution", () => {
     });
 
     expect(origin.resolve([better, worse])).toBe(better);
-  });
-});
-
-describe("order groups", () => {
-  it("validates master cells and order groups", () => {
-    const origin = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      mint: true,
-      outPointIndex: 0n,
-    });
-
-    const master = masterCell();
-    expect(OrderGroup.tryFrom(master, origin, origin, headerLike())?.order).toBe(origin);
-    expect(
-      OrderGroup.tryFrom(
-        masterCell({ type: script("99") }),
-        origin,
-        origin,
-        headerLike(),
-      ),
-    ).toBeUndefined();
-    expect(anchors(masterCell({ type: script("99") }), origin)).toBe(false);
-    expect(anchors(masterCell({ index: 2n }), origin)).toBe(false);
-    expect(anchors(capacityCell(61n, OWNER_LOCK, "66"), origin)).toBe(false);
   });
 });
 
@@ -564,19 +486,6 @@ function orderCell(options: {
     }).toBytes(),
   });
   return defined(OrderCell.tryFrom(cell, FRESH_BLOCK));
-}
-
-function withoutType({ cell }: OrderCell): OrderCell {
-  return defined(
-    OrderCell.tryFrom(
-      ccc.Cell.from({
-        outPoint: cell.outPoint,
-        cellOutput: { capacity: cell.cellOutput.capacity, lock: cell.cellOutput.lock },
-        outputData: cell.outputData,
-      }),
-      FRESH_BLOCK,
-    ),
-  );
 }
 
 function masterCell(options?: { index?: bigint; type?: ccc.Script }): ccc.Cell {

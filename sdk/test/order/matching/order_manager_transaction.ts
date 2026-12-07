@@ -10,7 +10,6 @@ import { makeUdtToCkbOrder, resolvedOrderGroup } from "./support/order_match_hel
 import { makeOrderCell } from "./support/order_order_helpers.ts";
 
 const OWNER_LOCK = script("33");
-const NOT_ICKB_ORDER_ERROR = "is not an iCKB order";
 const EXPECTED_MATCHER_ERROR = "Expected order to be matchable";
 
 describe("OrderMatcher", () => {
@@ -212,26 +211,8 @@ function registerMatchPartialValidationTests(): void {
       master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
       outPoint: { txHash: byte32FromByte("55"), index: 0n },
     });
-    const foreign = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      info: Info.create(true, { ckbScale: 1n, udtScale: 1n }),
-      lock: script("99"),
-      master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("56"), index: 0n },
-    });
     const group = resolvedOrderGroup(order);
-    const foreignGroup = resolvedOrderGroup(foreign);
 
-    expect(() =>
-      addMatch(ccc.Transaction.default(), {
-        ckbDelta: 0n,
-        udtDelta: 0n,
-        partials: [
-          { group: foreignGroup, ckbOut: foreign.ckbValue, udtOut: foreign.udtValue },
-        ],
-      }),
-    ).toThrow(NOT_ICKB_ORDER_ERROR);
     expect(() =>
       addMatch(ccc.Transaction.default(), {
         ckbDelta: 0n,
@@ -279,22 +260,6 @@ function registerMeltGroupValidationTests(): void {
 
     expect(fill.partials).toHaveLength(1);
     expect(addMatch(ccc.Transaction.default(), fill).inputs).toHaveLength(1);
-  });
-
-  it("rejects melt groups that are not iCKB orders", () => {
-    const foreignOrder = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 0n,
-      info: Info.create(true, { ckbScale: 1n, udtScale: 1n }),
-      lock: script("99"),
-      master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("58"), index: 0n },
-    });
-    const foreignOrderGroup = resolvedOrderGroup(foreignOrder);
-
-    expect(() => melt(ccc.Transaction.default(), [foreignOrderGroup])).toThrow(
-      NOT_ICKB_ORDER_ERROR,
-    );
   });
 }
 

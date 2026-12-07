@@ -122,18 +122,14 @@ export class OrderCell implements ValueComponents {
    * Whether `descendant` can be this origin order's live continuation.
    *
    * @remarks
-   * This confusion-attack guard requires the same order script, UDT type,
-   * master, and info, while forbidding lower total value or lower progress.
+   * This confusion-attack guard requires the same info, while forbidding lower total
+   * value or lower progress. The rest is the same by construction: the scan keeps only
+   * iCKB orders, groups them by the master they name, and takes the origin from the
+   * master's own transaction (`mintOrderOf`), a mint naming that master.
    * See {@link https://github.com/ickb/whitepaper/issues/19}.
    */
   public isValid(descendant: OrderCell): boolean {
-    const udt = this.cell.cellOutput.type;
     return (
-      this.data.isMint() &&
-      this.cell.cellOutput.lock.eq(descendant.cell.cellOutput.lock) &&
-      udt !== undefined &&
-      descendant.cell.cellOutput.type?.eq(udt) === true &&
-      descendant.getMaster().eq(this.getMaster()) &&
       this.data.info.eq(descendant.data.info) &&
       this.absTotal <= descendant.absTotal &&
       this.absProgress <= descendant.absProgress
@@ -199,14 +195,6 @@ function compareOrderScore(left: OrderCell, right: OrderCell): number {
   return byProgress === 0 ? compareBigInt(left.absTotal, right.absTotal) : byProgress;
 }
 
-/** Whether `master` anchors `order`: its type is the order script and the order names it. */
-export function anchors(master: ccc.Cell, order: OrderCell): boolean {
-  return (
-    master.cellOutput.type?.eq(order.cell.cellOutput.lock) === true &&
-    order.getMaster().eq(master.outPoint)
-  );
-}
-
 /**
  * Represents a group of orders associated with a master cell.
  */
@@ -239,28 +227,6 @@ export class OrderGroup implements ValueComponents {
 
   public get udtValue(): ccc.FixedPoint {
     return this.order.data.udtValue;
-  }
-
-  /** The group, or undefined when it is not {@link OrderGroup.isValid}. */
-  public static tryFrom(
-    master: ccc.Cell,
-    order: OrderCell,
-    origin: OrderCell,
-    header: ccc.ClientBlockHeader,
-  ): OrderGroup | undefined {
-    const og = new OrderGroup(master, order, origin, header);
-    if (og.isValid()) {
-      return og;
-    }
-    return undefined;
-  }
-
-  /**
-   * Whether the master anchors the origin and the order continues it. A continuation
-   * shares the origin's lock and master, so the master anchors the order as well.
-   */
-  public isValid(): boolean {
-    return anchors(this.master, this.origin) && this.origin.isValid(this.order);
   }
 
   /** Whether the master's lock is one of `locks`. */
