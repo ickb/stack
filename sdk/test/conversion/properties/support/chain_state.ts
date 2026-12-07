@@ -200,9 +200,12 @@ export class Chain {
   /**
    * A testnet client serving this chain: its headers, cells and transactions, a proof for
    * each committed one, a live tip whose parent is the state's, an empty index, the fee-rate
-   * median given, and an accepting send.
+   * median given, and an accepting send. `sends` records every broadcast.
    */
-  public client({ feeRateMedian = 1000n }: { feeRateMedian?: bigint } = {}): ccc.Client {
+  public client({
+    sends = [],
+    feeRateMedian = 1000n,
+  }: { sends?: ccc.Hex[]; feeRateMedian?: bigint } = {}): ccc.Client {
     const results: Record<string, unknown> = {
       // Each block holds its one transaction, so the proof is the leaf alone.
       get_transaction_proof: {
@@ -263,7 +266,9 @@ export class Chain {
       },
       sendTransactionNoCache: async (tx: ccc.TransactionLike): Promise<ccc.Hex> => {
         await Promise.resolve();
-        return ccc.Transaction.from(tx).hash();
+        const txHash = ccc.Transaction.from(tx).hash();
+        sends.push(txHash);
+        return txHash;
       },
     });
     return client;
