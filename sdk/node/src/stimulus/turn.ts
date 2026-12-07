@@ -6,11 +6,16 @@ import { internalsOf, withInternal } from "../../../src/internal.ts";
 import { quoteOrder } from "../../../src/order/conversion.ts";
 import { mint } from "../../../src/order/order.ts";
 import { commitTransaction } from "../../../src/send/commit_transaction.ts";
-import { followCommit } from "../shared/chain.ts";
+import {
+  createPublicClient,
+  followCommit,
+  verifyChainPreflight,
+} from "../shared/chain.ts";
 import { transactionShape } from "../shared/format.ts";
-import { logExecution } from "../shared/logging.ts";
+import { writeJsonLine } from "../shared/logging.ts";
 import { CKB_RESERVE } from "../shared/reserve.ts";
-import type { ActorIdentity } from "../shared/runtime_config.ts";
+import type { ActorIdentity, RuntimeConfig } from "../shared/runtime_config.ts";
+import { keyAccount } from "../shared/signer.ts";
 import { type Draw, drawTurn, type Override } from "./draw.ts";
 import { MAX_LIVE_ORDERS, readStimulusState, type StimulusState } from "./state.ts";
 
@@ -29,12 +34,13 @@ type Action =
   { order: { outputs: [number, number] } } | { conversionKind: ConversionKind };
 
 /**
- * The one JSON record a turn writes; fields fill in as the turn advances, and the logger
- * adds the `type` and `timestamp` envelope shared with the bot's events.
+ * The one JSON record a process writes; fields fill in as it advances, inside the `type`
+ * and `timestamp` envelope shared with the bot's events.
  */
 export interface StimulusLog {
   // The chain rides in the identity: the generator's line has no envelope that names it.
-  identity?: ActorIdentity & { chain: "testnet" };
+  // The address and lock join once the keys are read, so a failure before lacks them.
+  identity?: Partial<ActorIdentity> & { chain: "testnet" };
   balance?: {
     CKB: { liquid: string; budget: string; reserve: string };
     ICKB: { budget: string };
@@ -57,29 +63,44 @@ type Built =
   // Each carries its send deadline under the SDK's key, as the build result does.
   { tx: ccc.Transaction; networkFee: bigint; action: Action } | { skip: Skip };
 
-/** Runs one turn, writes its log line, and leaves the exit code set. */
-export async function runStimulusTurn({
-  signer,
-  identity,
+/**
+ * One generator process: connect, check the chain, act at most once, then write its one
+ * `stimulus.turn` line, whatever ended it, set the exit code on a failure and close the
+ * client.
+ */
+export async function runStimulus({
+  config: { chain, privateKeys, rpcUrls, rpcEndpoints },
   override,
   random,
 }: {
-  /** Signer over the key file's keys; signing is its only secret-bearing purpose. */
-  signer: ccc.Signer;
-  identity: NonNullable<StimulusLog["identity"]>;
+  config: RuntimeConfig;
   override: Override;
   random: () => number;
 }): Promise<void> {
   const startTime = new Date();
-  const log: StimulusLog = { identity };
+  const log: StimulusLog = { identity: { chain: "testnet", rpcEndpoints } };
+  let clientOwner: ccc.Owner<ccc.Client> | undefined;
   try {
+    clientOwner = createPublicClient(chain, rpcUrls);
+    const client = clientOwner.value;
+    await verifyChainPreflight(client, chain);
+    const { signer, address, primaryLock } = await keyAccount(client, privateKeys);
+    log.identity = { chain: "testnet", address, primaryLock, rpcEndpoints };
     await stimulate(signer, override, random, log);
   } catch (error) {
     log.outcome ??= "failed";
     log.error = error;
     process.exitCode = 1;
+  } finally {
+    writeJsonLine({
+      type: "stimulus.turn",
+      timestamp: startTime.toISOString(),
+      ...log,
+      elapsedMs: Date.now() - startTime.getTime(),
+    });
+    // Closes the sockets the client opened, so nothing keeps the finished turn alive.
+    await clientOwner?.dispose();
   }
-  logExecution("stimulus.turn", log, startTime);
 }
 
 async function stimulate(

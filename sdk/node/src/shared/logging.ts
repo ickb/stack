@@ -10,16 +10,6 @@ export interface JsonLogRecord {
   [key: string]: JsonLogValue;
 }
 
-/** Writes one turn as one JSON line, `type` first like the bot's events. */
-export function logExecution(type: string, executionLog: object, startTime: Date): void {
-  writeJsonLine({
-    type,
-    timestamp: startTime.toISOString(),
-    ...executionLog,
-    elapsedMs: Date.now() - startTime.getTime(),
-  });
-}
-
 /** Writes a record as one JSON line to stdout. */
 export function writeJsonLine(record: object): void {
   process.stdout.write(`${JSON.stringify(toJsonLogRecord(record))}\n`);

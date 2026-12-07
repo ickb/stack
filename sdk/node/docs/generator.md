@@ -45,9 +45,9 @@ Named scenario planners and transaction batches added machinery without being ne
 
 ## Its log
 
-Each turn writes one JSON line with `type` `stimulus.turn` and `timestamp`:
+Each process writes one JSON line with `type` `stimulus.turn` and `timestamp`, whatever ended it, from connecting to the chain to following the commit. A configuration failure exits before it, writing only to stderr. `elapsedMs` counts from the connection on, preflight included.
 
-- **`identity`:** the chain, recommended address, primary lock and endpoint identities, logged as the bot logs them.
+- **`identity`:** the chain, recommended address, primary lock and endpoint identities, logged as the bot logs them. A failure before the keys are read, connecting or at the chain preflight, carries the chain and endpoints alone.
 - **What it drew:** `balance`, `orders` (live, fulfilled and refused counts) and `draw`.
 - **`outcome`:** `committed`, `unresolved`, `rejected`, `skipped` or `failed`.
 

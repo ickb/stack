@@ -16,10 +16,12 @@ import {
 } from "../../../src/send/commit_transaction.ts";
 import { readState } from "../../../src/state.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
+import { createPublicClient, verifyChainPreflight } from "../../src/shared/chain.ts";
 import { CKB_RESERVE } from "../../src/shared/reserve.ts";
+import { keyAccount } from "../../src/shared/signer.ts";
 import type { Override } from "../../src/stimulus/draw.ts";
 import { MAX_LIVE_ORDERS } from "../../src/stimulus/state.ts";
-import { runStimulusTurn, type StimulusLog } from "../../src/stimulus/turn.ts";
+import { runStimulus, type StimulusLog } from "../../src/stimulus/turn.ts";
 import {
   accountState,
   CKB,
@@ -31,6 +33,13 @@ import {
   systemState,
 } from "./support/fixtures.ts";
 
+// The process connects to a stub node and derives the signer a test gives it.
+vi.mock(import("../../src/shared/chain.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  createPublicClient: vi.fn(),
+  verifyChainPreflight: vi.fn(),
+}));
+vi.mock(import("../../src/shared/signer.ts"), () => ({ keyAccount: vi.fn() }));
 vi.mock(import("../../../src/send/commit_transaction.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   commitTransaction: vi.fn(),
@@ -63,12 +72,44 @@ const SHORTFALL = {
 } as const;
 const TX_HASH = byte32FromByte("46");
 const DEADLINE = { epoch: ccc.Epoch.from([5n, 0n, 1n]), tipMaxAgeMs: 1_800_000 };
-const identity: Parameters<typeof runStimulusTurn>[0]["identity"] = {
+const rpcEndpoints = [
+  { protocol: "https:", hostname: "testnet.example", port: "" },
+] as const;
+const identity = {
   chain: "testnet",
   address: "ckt1stimulus",
   primaryLock: { codeHash: PRIMARY_LOCK.codeHash, hashType: "type", args: "0x" },
-  rpcEndpoints: [{ protocol: "https:", hostname: "testnet.example", port: "" }],
-};
+  rpcEndpoints,
+} as const;
+const config = {
+  chain: "testnet",
+  privateKeys: [`0x${"11".repeat(32)}`],
+  rpcUrls: ["https://testnet.example/"],
+  rpcEndpoints: [...rpcEndpoints],
+} satisfies Parameters<typeof runStimulus>[0]["config"];
+const dispose = vi.fn();
+
+/** The process from here on derives `signer` from its keys, over a node that passes preflight. */
+function keyed(signer: ccc.Signer): void {
+  dispose.mockClear();
+  vi.mocked(keyAccount).mockClear();
+  vi.mocked(createPublicClient).mockReturnValue(
+    new ccc.OwnerUnique(signer.client, dispose),
+  );
+  vi.mocked(verifyChainPreflight).mockResolvedValue();
+  vi.mocked(keyAccount).mockResolvedValue({
+    signer,
+    address: identity.address,
+    primaryLock: ccc.Script.from(identity.primaryLock),
+    accountLocks: [ccc.Script.from(identity.primaryLock)],
+  });
+}
+
+/** One process run, the signer `target`, its clock run past the step after the send. */
+async function run(target: ccc.Signer, override: Override): Promise<void> {
+  keyed(target);
+  await runStimulus({ config, override, random: () => 0.5 });
+}
 const FUNDED_CKB = 6000n * CKB;
 const BUDGET_MS = 120_000;
 // The commit takes each step after `sent` 10 s after the previous one.
@@ -160,12 +201,7 @@ type LogLine = StimulusLog & { type?: string; timestamp?: string };
 
 /** One turn, its clock run past the step after the send. */
 async function turn(target: ccc.Signer, override: Override = {}): Promise<LogLine> {
-  const running = runStimulusTurn({
-    signer: target,
-    identity,
-    override,
-    random: () => 0.5,
-  });
+  const running = run(target, override);
   await vi.advanceTimersByTimeAsync(SEND_MS + BUDGET_MS);
   await running;
   expect(lines).toHaveLength(1);
@@ -176,7 +212,61 @@ async function turn(target: ccc.Signer, override: Override = {}): Promise<LogLin
   return parsed;
 }
 
-describe("runStimulusTurn", () => {
+describe("runStimulus", () => {
+  it("writes one failed line for a preflight failure, with the identity known by then", async () => {
+    const signer = stubSigner();
+    keyed(signer);
+    // The preflight takes 1.5 s before failing: the line counts it.
+    vi.mocked(verifyChainPreflight).mockImplementation(async () => {
+      await Promise.resolve();
+      vi.setSystemTime(Date.now() + 1500);
+      throw new Error("Invalid testnet RPC");
+    });
+
+    await runStimulus({ config, override: {}, random: () => 0.5 });
+
+    expect(lines).toHaveLength(1);
+    const line: unknown = JSON.parse(lines[0] ?? "");
+    if (typeof line !== "object" || line === null) {
+      throw new TypeError("Expected one log object");
+    }
+    expect(Object.keys(line)).toEqual([
+      "type",
+      "timestamp",
+      "identity",
+      "outcome",
+      "error",
+      "elapsedMs",
+    ]);
+    // The keys are not read yet, so no address or lock.
+    expect(line).toMatchObject({
+      type: "stimulus.turn",
+      identity: { chain: "testnet", rpcEndpoints },
+      outcome: "failed",
+      error: { message: "Invalid testnet RPC" },
+      elapsedMs: 1500,
+    });
+    expect(line).not.toHaveProperty("identity.address");
+    expect(keyAccount).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledExactlyOnceWith(signer.client);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("writes one failed line when it cannot open a client, with nothing to dispose", async () => {
+    vi.mocked(createPublicClient).mockImplementation(() => {
+      throw new Error("bad RPC URL");
+    });
+
+    await runStimulus({ config, override: {}, random: () => 0.5 });
+
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({
+      outcome: "failed",
+      error: { message: "bad RPC URL" },
+    });
+    expect(process.exitCode).toBe(1);
+  });
+
   it("stops minting at the live-order cap and still collects", async () => {
     const fresh = await order("a2", true, undefined, 1_000_000n);
     const live = Array.from({ length: MAX_LIVE_ORDERS }, () => fresh);
@@ -497,12 +587,7 @@ describe("runStimulusTurn", () => {
     ]);
     let settled = false;
     const running = (async (): Promise<void> => {
-      await runStimulusTurn({
-        signer: stubSigner({ account: fundedAccount }),
-        identity,
-        override: orderDraw,
-        random: () => 0.5,
-      });
+      await run(stubSigner({ account: fundedAccount }), orderDraw);
       settled = true;
     })();
     await vi.advanceTimersByTimeAsync(SEND_MS);
