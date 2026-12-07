@@ -2,9 +2,7 @@
 
 The app behind [ickb.org](https://ickb.org): turn CKB into iCKB and back from any CCC wallet, right in the browser!!
 
-CCC connects the wallet. [`@ickb/sdk`](../sdk/README.md) plans, completes and sends each conversion.
-
-This app and the other apps that integrate iCKB share the [words to show users](../sdk/docs/terminology.md), kept with the SDK; where they differ, the clearer word wins and the other app adopts it. A change to a word on screen updates that table.
+CCC connects the wallet. [`@ickb/sdk`](../sdk/README.md) plans, completes and sends each conversion. The app names everything with the SDK [words to show users](../sdk/docs/terminology.md), so users meet the same terms in every app.
 
 ## Run locally
 
@@ -25,21 +23,19 @@ Both use the workspace SDK source directly: no SDK `dist/` build needed.
 
 ## Wallets and chains
 
-The CCC connector owns the wallet and the chain. Before a wallet connects, the Mainnet/Testnet tabs of the landing page choose it, and a reload lands on the last choice. Once connected, the network switch of the wallet modal changes it. The connector offers every CCC signer: EVM, BTC and Nostr wallets sign through their CCC locks. On testnet, a faucet link shows while there's no CKB to convert.
+The CCC connector owns the wallet and the chain. It offers every CCC signer: EVM, BTC and Nostr wallets sign through their CCC locks ([wallet session](docs/wallet_session.md)).
 
 ## Converting
 
-Each conversion shows when its funds come back. Direct deposits and withdrawals have a claim date. An order waits for a bot. Every conversion mints an order.
-
-Every transaction also collects what's ready: fulfilled orders, receipts, matured withdrawals, orders the bot won't fill. An amount of zero only collects.
+Each conversion shows when its funds come back: a direct deposit or withdrawal on its claim date, an order once a bot fills it. Every transaction also collects what's ready ([converting](docs/converting.md)).
 
 ## Signing
 
-The preview is a real transaction that follows the amount. A click freezes it: the app refreshes the state, rebuilds, then asks the wallet to sign. From the click to the last step of the commit the app stays busy, as a bank transfer does: it shows each retry and ends on the commit or a reason it failed. A reload is the only way out.
+The preview is a real transaction that follows the amount. Once the user clicks, the app stays busy until the chain decides ([signing](docs/signing.md)).
 
 ## Release
 
-Merging a version change of `interface/package.json` to `master` deploys ickb.org ([deployment](docs/deployment.md)).
+Merging a version change of `interface/package.json` to `master` deploys ickb.org: CI builds `interface/dist` again from a fresh checkout, then publishes it to GitHub Pages with the files under `public/` as they are. A failed run leaves the previous site live.
 
 ## Docs
 
@@ -48,4 +44,3 @@ Merging a version change of `interface/package.json` to `master` deploys ickb.or
 - [Balances](docs/balances.md): what each figure counts, Max, rounding, dust orders.
 - [Signing and confirmation](docs/signing.md): preview, freeze, sign, watch.
 - [Layout](docs/layout.md): what goes where on screen, the snapshots that pin the look.
-- [Deployment](docs/deployment.md): build, domain, static files.

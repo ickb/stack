@@ -6,6 +6,7 @@ The package READMEs and their focused documents describe behavior and its ration
 
 - Put each material decision at the narrowest owner that covers its consumers. Keep the choice, decisive reason, useful rejected alternatives and accepted tradeoff together. Link from other readers rather than maintaining another account of the same decision.
 - Do not require a README entry, a central record and a code comment for every decision. Add the local explanation where someone changing the implementation would otherwise miss it.
+- A change to a word users see updates the shared [words to show users](sdk/docs/terminology.md); where the apps that integrate iCKB differ, the clearer word wins and the other app adopts it.
 - Keep current rules in the tree. Git history preserves superseded plans and experiments; retain a rejected alternative only while it explains a choice that still matters.
 
 ## Correctness and change
