@@ -7,81 +7,12 @@ import {
   BOT_LOCK_UP,
   broadcastDeadline,
   DAO_DEPOSIT_DATA,
-  DAO_OUTPUT_LIMIT,
   depositMaturity,
-  exceedsDaoOutputLimit,
   isDaoDeposit,
   isDaoWithdrawalRequest,
   tipMaxAgeMs,
   WALLET_LOCK_UP,
 } from "../../src/dao.ts";
-
-function transactionWithPlainOutputs(count: number): ccc.Transaction {
-  const tx = ccc.Transaction.default();
-  for (let index = 0; index < count; index += 1) {
-    tx.addOutput({ capacity: 1n, lock: script("99") }, "0x");
-  }
-  return tx;
-}
-
-describe("exceedsDaoOutputLimit", () => {
-  it("allows oversized transactions with fully resolved non-DAO inputs", () => {
-    const tx = transactionWithPlainOutputs(DAO_OUTPUT_LIMIT + 1);
-    tx.addInput(
-      ccc.Cell.from({
-        outPoint: { txHash: byte32FromByte("21"), index: 0n },
-        cellOutput: { capacity: 1n, lock: script("99") },
-        outputData: "0x",
-      }),
-    );
-
-    expect(exceedsDaoOutputLimit(tx)).toBe(false);
-  });
-
-  it("allows transactions at the limit even when inputs are unresolved", () => {
-    const tx = transactionWithPlainOutputs(DAO_OUTPUT_LIMIT);
-    tx.addInput({ previousOutput: { txHash: byte32FromByte("22"), index: 0n } });
-
-    expect(exceedsDaoOutputLimit(tx)).toBe(false);
-  });
-
-  it("flags one output past the limit for a DAO output", () => {
-    const tx = transactionWithPlainOutputs(DAO_OUTPUT_LIMIT - 1);
-    tx.addOutput({ capacity: 1n, lock: script("99"), type: DAO }, "0x");
-
-    expect(exceedsDaoOutputLimit(tx)).toBe(false);
-
-    tx.addOutput({ capacity: 1n, lock: script("99") }, "0x");
-    expect(exceedsDaoOutputLimit(tx)).toBe(true);
-  });
-
-  it("checks resolved DAO inputs without a client lookup, one among plain ones", () => {
-    const tx = transactionWithPlainOutputs(DAO_OUTPUT_LIMIT + 1);
-    tx.addInput(
-      ccc.Cell.from({
-        outPoint: { txHash: byte32FromByte("21"), index: 0n },
-        cellOutput: { capacity: 1n, lock: script("99") },
-        outputData: "0x",
-      }),
-    );
-    tx.addInput(
-      ccc.Cell.from({
-        outPoint: { txHash: byte32FromByte("22"), index: 0n },
-        cellOutput: { capacity: 1n, lock: script("99"), type: DAO },
-        outputData: DAO_DEPOSIT_DATA,
-      }),
-    );
-
-    expect(exceedsDaoOutputLimit(tx)).toBe(true);
-  });
-
-  it("flags an oversized transaction whose input it cannot resolve", () => {
-    const tx = transactionWithPlainOutputs(DAO_OUTPUT_LIMIT + 1);
-    tx.addInput({ previousOutput: { txHash: byte32FromByte("24"), index: 0n } });
-
-    expect(exceedsDaoOutputLimit(tx)).toBe(true);
-  });
-});
 
 describe("DAO cell shapes", () => {
   it("tells deposits from withdrawal requests by their data", () => {

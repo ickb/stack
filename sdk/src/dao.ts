@@ -15,23 +15,6 @@ export const DAO_OUTPUT_LIMIT = 64;
  */
 export const DAO_HEADER_INDEX_LIMIT = 256;
 
-/**
- * Whether a transaction using the DAO script has more outputs than the deployed script
- * accepts. An oversized transaction with an unresolved input counts too: whether it uses the
- * DAO cannot be known, and the completion walk steps a plan down either way.
- */
-export function exceedsDaoOutputLimit(txLike: ccc.TransactionLike): boolean {
-  const tx = ccc.Transaction.from(txLike);
-  return (
-    tx.outputs.length > DAO_OUTPUT_LIMIT &&
-    (tx.inputs.some(
-      (input) =>
-        input.cellOutput === undefined || input.cellOutput.type?.eq(DAO) === true,
-    ) ||
-      tx.outputs.some((output) => output.type?.eq(DAO) === true))
-  );
-}
-
 /** The canonical DAO deposit data payload: a zero Uint64, eight zero bytes. */
 export const DAO_DEPOSIT_DATA: ccc.Hex = "0x0000000000000000";
 

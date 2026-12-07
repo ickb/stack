@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { ICKB_UDT, ickbDepGroup } from "./constants.ts";
 import type { StateInternals } from "./conversion/types.ts";
-import { exceedsDaoOutputLimit, pushHeaderDep } from "./dao.ts";
+import { pushHeaderDep } from "./dao.ts";
 import { addChange, inputBalance, type ProtocolCell } from "./udt.ts";
 import { verifiedClient } from "./utils/verified_client.ts";
 
@@ -90,7 +90,10 @@ export async function completeTransaction(
   if (!fee.ok) {
     return fee;
   }
-  if (exceedsDaoOutputLimit(tx)) {
+  // CCC takes the DAO script from the client's known-script table, which matches DAO in
+  // constants.ts on mainnet and testnet, the only chains the SDK supports. Every input
+  // here carries its cell, so the check reads nothing.
+  if (await ccc.isDaoOutputLimitExceeded(tx, signer.client)) {
     return { ok: false, reason: "dao-output-limit" };
   }
   return { ok: true, tx, networkFee: tx.estimateFee(feeRate) };
