@@ -66,7 +66,7 @@ import { ickb } from "@ickb/sdk";
 export async function convertMax(signer: ccc.Signer): Promise<void> {
   const direction = "ckb-to-ickb";
   const state = await ickb.readState(signer);
-  const amount = state.ckbConvertible; // the most CKB one transaction can convert
+  const amount = state.ckbConvertible; // Max: the most CKB this wallet can buy now
   console.log("Max:", ccc.fixedPointToString(amount), "CKB");
   console.log("APY:", state.apyPercent.toFixed(2), "%");
 
