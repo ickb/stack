@@ -50,10 +50,13 @@ import { ccc } from "@ckb-ccc/core";
 import { ickb } from "@ickb/sdk";
 
 // A bigger cache than the CCC default: the pool and the order book span many blocks.
-export const client = ccc.ClientPublicTestnet.open({
+export const clientOwner = ccc.ClientPublicTestnet.open({
   cache: new ccc.ClientCacheMemory(...ickb.CACHE_SIZES),
-}).value;
+});
+export const client = clientOwner.value;
 ```
+
+The owner holds the connections: once done, `await clientOwner.dispose()` closes them, so a Node script can exit.
 
 ## Convert
 
