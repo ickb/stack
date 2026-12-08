@@ -5,6 +5,7 @@ name: Check and release
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [master]
 
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          # The mutation step and the release rule below read the previous commit.
+          # The release rule below reads the previous commit.
           fetch-depth: 2
       # The image's npm installs the pnpm version package.json pins, verified by the
       # registry's integrity field (npm ignores the hash in packageManager); pnpm then
@@ -39,16 +40,17 @@ jobs:
       # after the review; the next pull request catches it.
       - if: github.event_name == 'pull_request'
         run: pnpm fresh
-      # Mutates the lines the pull request adds. GitHub builds the merge commit, so HEAD^1
-      # is the base tip; the cap fails a run that hangs instead of holding the check open.
-      - if: github.event_name == 'pull_request'
-        timeout-minutes: 30
-        run: pnpm mutate:changed HEAD^1
+      # The full mutation run gates the merge: the merge queue runs it on the commit that
+      # lands (scripts/docs/mutation_testing.md). The cap fails a run that hangs instead of
+      # holding the queue.
+      - if: github.event_name == 'merge_group'
+        timeout-minutes: 120
+        run: pnpm mutate
 
       # A release is a push to master (the only push trigger) whose commit changes a
       # package's version field. The ruleset admits only merge commits of pull requests,
-      # whose first parent is the previous tip, so HEAD^ is the comparison; a path absent
-      # there counts as changed.
+      # through a merge queue that merges one at a time, so each commit's first parent is
+      # the previous tip and HEAD^ is the comparison; a path absent there counts as changed.
       - id: releases
         if: github.event_name == 'push'
         run: |

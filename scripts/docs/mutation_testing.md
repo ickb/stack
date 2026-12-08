@@ -6,9 +6,13 @@ The `break` threshold of 100 fails a run on any mutant that survives or that no 
 
 ## Full run
 
-A full run takes far longer than the gate, so it runs outside `pnpm check`, when [the gate](../../AGENTS.md#the-gate) says. `--mutate <globs>` narrows it.
+A full run takes far longer than the gate, so it runs outside `pnpm check`. It gates the merge: the merge queue runs it in the required `build` job on the commit that lands, capped at two hours, and a survivor removes the pull request from the queue. Nobody runs it by hand. `--mutate <globs>` narrows a local run.
 
-`--incremental` retests only what changed. After an edit to the tests alone it can keep a stale survivor, such as a module-level constant the new test now pins. Final numbers come from a run without it or with `--force`. So `--incremental` is for local iteration only: the run before a merge stays full.
+The queue is a setting of the repository's ruleset "base", outside the tree: merge method merge, one pull request per group, a check timeout above the cap. One per group keeps the release rule in [`ci.yaml`](../../.github/workflows/ci.yaml) right, since it compares each commit on master with its first parent.
+
+Rejected: a full run on every push, whose cost doesn't follow the diff; a full run at release, which lets master hold a survivor; a scheduled run, which reports after the merge; a rule for people or agents alone, since one was once skipped and once run on every change. Accepted: a survivor shows only at the merge, so its fix costs another queued run.
+
+`--incremental` retests only what changed. After an edit to the tests alone it can keep a stale survivor, such as a module-level constant the new test now pins. Final numbers come from a run without it or with `--force`. So `--incremental` is for local iteration only.
 
 ## Diff-scoped run
 
@@ -18,16 +22,16 @@ A full run takes far longer than the gate, so it runs outside `pnpm check`, when
 - It keeps the changed files the `mutate` globs of the config select, exclusions included, since a `--mutate` list replaces those globs. Each added hunk goes to Stryker as a line range.
 - With nothing left it exits 0 without starting Stryker. Otherwise it runs without `--incremental`.
 
-CI runs it on every pull request against the base tip, as a step of the required `build` job, besides the local run [the gate](../../AGENTS.md#the-gate) asks for, since a local rule alone was once skipped. Its cost follows the diff, so a large pull request pays a slower required check, capped at half an hour.
-
-The full `pnpm mutate` isn't a CI step: its cost doesn't follow the diff, so every push of every pull request would pay it. The accepted tradeoff: a merge can land without it.
+It runs locally once, right before the merge ([the gate](../../AGENTS.md#the-gate)), so a survivor in new code shows before the queue's full run. CI doesn't run it: the full run covers its lines and its gaps. Rejected: running it on every push, which mutated the whole pull request again each time, about 2,000 mutants on a long branch.
 
 ## Accepted gaps of the diff-scoped run
 
-- A pull request that changes only tests mutates nothing, though its tests may have stopped killing mutants of unchanged code. A full run catches that.
+- A pull request that changes only tests mutates nothing, though its tests may have stopped killing mutants of unchanged code.
 - A deleted line produces no mutant, so the run says nothing about code whose guard was removed.
 - Stryker makes a mutant only for code lying wholly inside one range. A condition or block that also spans an unchanged line isn't mutated, even where it joins an added guard to existing code.
 - The [sandbox gap](#the-sandbox) applies to it as to a full run.
+
+The merge queue's full run catches the first and third.
 
 ## Survivors
 
