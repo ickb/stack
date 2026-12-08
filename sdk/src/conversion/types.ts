@@ -96,8 +96,8 @@ export type ConversionTransactionResult =
       ok: false;
       /**
        * A CKB-to-iCKB amount past what the next buy takes: with the wallet's own buys still
-       * filling, it would keep the bot over 14 hours, as DAO growth wears down the order fee
-       * that pays the bot to fill it
+       * filling, more than 10M CKB, which would keep the bot filling past the margin the
+       * order fee pays it before DAO growth wears it down
        * (sdk/docs/transaction_completion.md#the-buy-limit). `State.ckbConvertible` stops
        * there, so it names the most this wallet can buy now.
        */
@@ -260,6 +260,12 @@ export interface SystemState {
    * projects its own, `BOT_LOCK_UP`.)
    */
   lockUp: LockUpPolicy;
+  /**
+   * The most CKB the wallet's buys may leave the bot to fill, its own unfilled buys counted
+   * first (sdk/docs/transaction_completion.md#the-buy-limit): `readState` sets the
+   * wallet's. Absent, no limit: the bot's internal read sets none, since it never buys.
+   */
+  buyLimitCkb?: bigint;
   apyPercent: number;
 }
 
@@ -268,12 +274,9 @@ export interface SystemState {
  * shows: kept under the SDK's own key, never exported (src/internal.ts).
  */
 export interface StateInternals
-  extends SystemState, Pick<State, "hasCollectable" | "ickbConvertible"> {
-  /**
-   * `State.ckbConvertible` without the buy limit: the CKB one transaction can spend. The
-   * bot spends it matching orders, which the limit does not bind.
-   */
-  ckbConvertible: bigint;
+  extends
+    SystemState,
+    Pick<State, "hasCollectable" | "ckbConvertible" | "ickbConvertible"> {
   /**
    * The signer's recommended lock, read once with the state: it owns every output a
    * conversion creates for the wallet, its change included.

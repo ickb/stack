@@ -2,12 +2,12 @@ import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ICKB_LOGIC } from "../../../src/constants.ts";
-import { maxBuyCkb } from "../../../src/conversion/maturity.ts";
 import {
   MAX_COLLECTED_ORDERS,
   MAX_OFFERED_ICKB_CELLS,
   MAX_OFFERED_PLAIN_CELLS,
   MAX_OFFERED_RECEIPTS,
+  maxBuyCkb,
   projectState,
   sumCkb,
   sumUdt,
@@ -16,6 +16,7 @@ import type {
   AccountState,
   State,
   StateInternals,
+  SystemState,
 } from "../../../src/conversion/types.ts";
 import { DAO_HEADER_INDEX_LIMIT } from "../../../src/dao.ts";
 import { internalsOf } from "../../../src/internal.ts";
@@ -36,7 +37,7 @@ import {
   receiptValue,
   withdrawalValue,
 } from "../../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
-import { fillableBuyer } from "../../estimate/support/estimate_support.ts";
+import { fillableBuyer, HALF_PRICE } from "../../estimate/support/estimate_support.ts";
 import { baseTip, state } from "../../transaction/base/support/sdk_core_support.ts";
 
 afterEach(() => {
@@ -353,19 +354,36 @@ describe("projectState account values", () => {
     expect(max({}, [order])).toBe(base + value - 2n * input);
   });
 
-  it("stops the CKB Max at what the next buy takes, the bot's matching budget beyond it", () => {
-    const most = maxBuyCkb(state());
-    // An own buy the bot still fills takes its unfilled CKB off the limit.
+  it("stops the CKB Max, for wallet and bot alike, at the read's buy limit less own buys still filling", () => {
+    const limit = ccc.fixedPointFrom(10_000_000);
     const own = fillableBuyer();
-    const projected = projectState(
-      state(),
-      { ...EMPTY_ACCOUNT, capacityCells: [plainCapacityCell(2n * most)] },
-      [own],
-      script("11"),
-    );
+    const projectWith = (system: SystemState): State =>
+      projectState(
+        system,
+        { ...EMPTY_ACCOUNT, capacityCells: [plainCapacityCell(2n * limit)] },
+        [own],
+        script("11"),
+      );
+    const limited = projectWith(state({ buyLimitCkb: limit }));
+    // A read without a limit, the bot's, spends what one transaction can.
+    const unlimited = projectWith(state());
 
-    expect(projected.ckbConvertible).toBe(most - own.order.ckbUnoccupied);
-    expect(internalsOf(projected).ckbConvertible).toBeGreaterThan(most);
+    expect(limited.ckbConvertible).toBe(limit - own.order.ckbUnoccupied);
+    expect(internalsOf(limited).ckbConvertible).toBe(limited.ckbConvertible);
+    expect(unlimited.ckbConvertible).toBeGreaterThan(limit);
+    expect(internalsOf(unlimited).ckbConvertible).toBe(unlimited.ckbConvertible);
+  });
+
+  it("leaves the next buy what the wallet's own buys the bot would still fill have not taken", () => {
+    const limit = ccc.fixedPointFrom(10_000_000);
+    const read = (pendingOrders: OrderGroup[]): bigint | undefined =>
+      maxBuyCkb(state({ buyLimitCkb: limit, pendingOrders }));
+    // One the bot fills, and one priced under the bot's cost, which is collected instead.
+    const own = [fillableBuyer(), fillableBuyer(10n ** 13n, HALF_PRICE)];
+
+    expect(read(own)).toBe(limit - 10n ** 13n);
+    expect(read([fillableBuyer(limit + 1n)])).toBe(0n);
+    expect(maxBuyCkb(state())).toBeUndefined();
   });
 
   it("collects the most valuable orders first, their iCKB valued at the ratio", () => {

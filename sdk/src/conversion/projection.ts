@@ -10,11 +10,11 @@ import {
   EMPTY_WITNESS_SERIALIZATION_SIZE,
   OUTPUT_DATA_SERIALIZATION_OVERHEAD,
 } from "../order/fee.ts";
-import { isCollectable } from "../order/fill.ts";
+import { fillsWhole, isCollectable } from "../order/fill.ts";
 import type { WithdrawalGroup } from "../owned_owner.ts";
 import { ckbFromUdt, minimumXudtCellCapacity } from "../udt.ts";
 import { ceilDiv, compareBigInt } from "../utils/utils.ts";
-import { maturity, maxBuyCkb, sits } from "./maturity.ts";
+import { maturity, sits } from "./maturity.ts";
 import type {
   AccountState,
   ConversionDirection,
@@ -100,6 +100,12 @@ export function projectState(
     sumCkb(readyWithdrawals) +
     sumCkb(availableOrders);
   const ickbAvailable = ickbNative + sumUdt(account.receipts) + sumUdt(availableOrders);
+  const convertible = convertibleCkb(
+    { cells, receipts, availableOrders, readyWithdrawals },
+    changeLock,
+    system,
+  );
+  const maxBuy = maxBuyCkb({ ...system, pendingOrders });
   const internals: StateInternals = {
     ...system,
     changeLock,
@@ -113,11 +119,7 @@ export function projectState(
       availableOrders.length > 0 || receipts.length > 0 || readyWithdrawals.length > 0,
     ckbAvailable,
     ickbAvailable,
-    ckbConvertible: convertibleCkb(
-      { cells, receipts, availableOrders, readyWithdrawals },
-      changeLock,
-      system,
-    ),
+    ckbConvertible: maxBuy === undefined ? convertible : ccc.numMin(convertible, maxBuy),
     ickbConvertible:
       sumValues(ickbCells, udtOf) + sumUdt(receipts) + sumUdt(availableOrders),
   };
@@ -138,7 +140,7 @@ export function projectState(
       ),
       ckbConverting: sumCkb(pendingWithdrawals) + sumCkb(pendingOrders),
       ickbConverting: sumUdt(pendingOrders),
-      ckbConvertible: ccc.numMin(internals.ckbConvertible, maxBuyCkb(internals)),
+      ckbConvertible: internals.ckbConvertible,
       ickbConvertible: internals.ickbConvertible,
       hasCollectable: internals.hasCollectable,
       positions: positionsOf(system.tip.timestamp, [
@@ -153,6 +155,29 @@ export function projectState(
     },
     internals,
   );
+}
+
+/**
+ * The most CKB the wallet's next buy takes: the read's buy limit less the CKB still unfilled
+ * in the wallet's own buys the bot would fill, never negative; none without a limit. The
+ * bot fills the newer, better-priced buys first, so an own buy still waiting would be left
+ * past its margin by the next; a buy no bot fills is collected and takes none
+ * (sdk/docs/transaction_completion.md#the-buy-limit).
+ */
+export function maxBuyCkb({
+  buyLimitCkb,
+  pendingOrders,
+  exchangeRatio,
+  feeRate,
+}: Pick<StateInternals, "buyLimitCkb" | "pendingOrders" | "exchangeRatio" | "feeRate">):
+  bigint | undefined {
+  if (buyLimitCkb === undefined) {
+    return undefined;
+  }
+  const waiting = pendingOrders
+    .filter((group) => fillsWhole(group, true, exchangeRatio, feeRate))
+    .reduce((ckb, group) => ckb + group.order.ckbUnoccupied, 0n);
+  return ccc.numMax(buyLimitCkb - waiting, 0n);
 }
 
 // An order cell: capacity, the order lock, the iCKB xUDT type and the mint's order data.

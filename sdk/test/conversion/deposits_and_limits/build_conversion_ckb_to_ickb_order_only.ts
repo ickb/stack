@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction } from "../../../src/complete.ts";
 import { ORDER } from "../../../src/constants.ts";
-import { maxBuyCkb } from "../../../src/conversion/maturity.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
 import { fillableBuyer } from "../../estimate/support/estimate_support.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
@@ -54,30 +53,35 @@ describe("buildConversionTransaction", () => {
     );
   });
 
-  it("refuses a buy past what the next buy takes, and builds the most, ready in 14 hours", async () => {
-    const ckbAvailable = 100n * ICKB_DEPOSIT_CAP * 2n;
-    const read = state({ ckbAvailable });
-    const most = maxBuyCkb(read);
+  it("refuses a buy past what the next buy takes, and builds the most", async () => {
+    const buyLimitCkb = ccc.fixedPointFrom(10_000_000);
+    const read = state({ ckbAvailable: 2n * buyLimitCkb, buyLimitCkb });
     // An own buy the bot still fills takes its unfilled CKB off the limit.
     const own = fillableBuyer();
 
     await expect(
       buildConversionTransaction(
         stubSigner,
-        state({ ckbAvailable, pendingOrders: [own] }),
+        state({ ckbAvailable: 2n * buyLimitCkb, buyLimitCkb, pendingOrders: [own] }),
         CKB_TO_ICKB,
-        most - own.order.ckbUnoccupied + 1n,
+        buyLimitCkb - own.order.ckbUnoccupied + 1n,
       ),
     ).resolves.toEqual({ ok: false, reason: "exceeds-buy-limit" });
     await expect(
-      buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, most + 1n),
+      buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, buyLimitCkb + 1n),
     ).resolves.toEqual({ ok: false, reason: "exceeds-buy-limit" });
     await expect(
-      buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, most),
-    ).resolves.toMatchObject({
-      ok: true,
-      readyAt: new Date(Number(read.tip.timestamp) + 14 * 60 * 60 * 1000),
-    });
+      buildConversionTransaction(stubSigner, read, CKB_TO_ICKB, buyLimitCkb),
+    ).resolves.toMatchObject({ ok: true });
+    // A sale has no such limit.
+    await expect(
+      buildConversionTransaction(
+        stubSigner,
+        state({ ickbAvailable: 2n * buyLimitCkb, buyLimitCkb }),
+        "ickb-to-ckb",
+        buyLimitCkb + 1n,
+      ),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("throws when the walk ends on the DAO output limit, which its last plans never reach", async () => {

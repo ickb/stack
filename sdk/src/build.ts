@@ -5,12 +5,11 @@ import {
   type CompletionFailure,
 } from "./complete.ts";
 import { minimumOrderAmount } from "./conversion/estimate.ts";
-import { maxBuyCkb } from "./conversion/maturity.ts";
 import {
   ckbToIckbConversionPlans,
   ickbToCkbConversionPlans,
 } from "./conversion/plans.ts";
-import { cellSpaceOf } from "./conversion/projection.ts";
+import { cellSpaceOf, maxBuyCkb } from "./conversion/projection.ts";
 import type {
   ConversionDirection,
   ConversionTransactionResult,
@@ -85,7 +84,9 @@ export async function buildConversionTransaction(
   if (!ckbToIckb && amount > internals.ickbConvertible) {
     return { ok: false, reason: "exceeds-one-transaction" };
   }
-  if (ckbToIckb && amount > maxBuyCkb(internals)) {
+  // Against the limit itself, not the CKB Max: past a Max the cells and fee bound, the
+  // reason stays completion's insufficient-capacity. A read without a limit refuses none.
+  if (ckbToIckb && amount > (maxBuyCkb(internals) ?? amount)) {
     return { ok: false, reason: "exceeds-buy-limit" };
   }
   const result =

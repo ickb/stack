@@ -30,4 +30,4 @@ The demand is this order plus every fillable seller priced at least as well. The
 - **Sitting buyers:** a buyer date reads no book, so only `isLate` shows a buyer the bot leaves sitting.
 - **Sustained selling:** the seller date runs optimistic. Wallets withdraw pool deposits far ahead of the bot. A deposit whose window passes while the bot is down waits a cycle. The bot also keeps part of its iCKB. A model change waits for a mainnet journal showing the gap.
 
-The default order fee, 0.01%, buys a window for a bot to fill a buy before DAO growth wears its incentive away. It's not a promise that the order completes. A buy dated past that window is refused ([the buy limit](transaction_completion.md#the-buy-limit)).
+The default order fee, 0.01%, buys a window for a bot to fill a buy before DAO growth wears its incentive away. It's not a promise that the order completes. A buy too large for that window is refused ([the buy limit](transaction_completion.md#the-buy-limit)).

@@ -135,4 +135,28 @@ describe("readState, a withdrawal request held", () => {
     expect(state.positions).toHaveLength(1);
     expect(reads.filter((number) => number === 3n)).toHaveLength(1);
   });
+
+  it("stops the CKB Max of a wallet holding more at 10M CKB, the wallet's buy limit", async () => {
+    const lock = script("11");
+    const cell = ccc.Cell.from({
+      outPoint: { txHash: hash("81"), index: 0n },
+      cellOutput: { capacity: ccc.fixedPointFrom(20_000_000), lock },
+      outputData: "0x",
+    });
+    const client = new FeeRateStubClient({
+      ...anchoredAt(headerLike(1n, { timestamp: BigInt(Date.now()) })),
+      cells: ({ script: key }: cccA.JsonRpcIndexerSearchKey): readonly StubCell[] =>
+        ccc.Script.from({
+          codeHash: key.code_hash,
+          hashType: key.hash_type,
+          args: key.args,
+        }).eq(lock)
+          ? [cell]
+          : [],
+    });
+
+    const state = await readState(new AddressStubSigner(client, lock, []));
+
+    expect(state.ckbConvertible).toBe(ccc.fixedPointFrom(10_000_000));
+  });
 });

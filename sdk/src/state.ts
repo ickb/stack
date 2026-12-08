@@ -1,4 +1,4 @@
-import type { ccc } from "@ckb-ccc/core";
+import { ccc } from "@ckb-ccc/core";
 import { projectState } from "./conversion/projection.ts";
 import type { AccountState, State, SystemState } from "./conversion/types.ts";
 import { assertFresh, tipMaxAgeMs, WALLET_LOCK_UP, type LockUpPolicy } from "./dao.ts";
@@ -18,9 +18,15 @@ import {
 import { verifiedClient } from "./utils/verified_client.ts";
 
 /**
+ * The most CKB a wallet's buys may leave the bot to fill, its own unfilled buys counted
+ * first: a fixed amount, the one users see (sdk/docs/transaction_completion.md#the-buy-limit).
+ */
+const WALLET_BUY_LIMIT_CKB = ccc.fixedPointFrom(10_000_000);
+
+/**
  * Reads the signer's whole state: the system at the sampled tip's parent, the account of
  * every lock the signer's addresses hold, its own orders, and the totals a wallet shows and
- * plans with, under the wallet's withdrawal timing rules.
+ * plans with, under the wallet's withdrawal timing rules and buy limit.
  *
  * @remarks The signer's locks are asked again on every call, so a wallet that adds an
  * address is scanned whole at the next read. Its recommended lock, kept with the state, owns
@@ -34,7 +40,12 @@ export async function readState(signer: ccc.Signer): Promise<State> {
     locks,
     WALLET_LOCK_UP,
   );
-  const state = projectState(system, account, userOrders, locks[0]);
+  const state = projectState(
+    { ...system, buyLimitCkb: WALLET_BUY_LIMIT_CKB },
+    account,
+    userOrders,
+    locks[0],
+  );
   state.positions = await wholePositions(client, locks, state.positions);
   return state;
 }

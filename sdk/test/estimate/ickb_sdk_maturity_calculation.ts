@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { describe, expect, it } from "vitest";
-import { BOT_TURN_MS, maturity, maxBuyCkb } from "../../src/conversion/maturity.ts";
+import { BOT_TURN_MS, maturity } from "../../src/conversion/maturity.ts";
 import { OrderGroup } from "../../src/order/cells.ts";
 import { Info } from "../../src/order/info.ts";
 import { ICKB_DEPOSIT_CAP } from "../../src/udt.ts";
@@ -184,23 +184,6 @@ describe("maturity of a buyer", () => {
     expect(maturity(buyer(1n), state({ tip }))).toBe(100n + BOT_TURN_MS);
     expect(maturity(buyer(CAP), state({ tip }))).toBe(100n + 2n * BOT_TURN_MS);
     expect(maturity(buyer(4n * CAP + 1n), state({ tip }))).toBe(100n + 5n * BOT_TURN_MS);
-  });
-
-  it("takes in one buy the most CKB it dates within 84 turns, 14 hours", () => {
-    const sampled = state({ tip });
-    const most = maxBuyCkb(sampled);
-
-    expect(maturity(buyer(most), sampled)).toBe(100n + 84n * BOT_TURN_MS);
-    expect(maturity(buyer(most + 1n), sampled)).toBe(100n + 85n * BOT_TURN_MS);
-  });
-
-  it("leaves the next buy what the wallet's own buys the bot would still fill have not taken", () => {
-    const most = maxBuyCkb(state());
-    // One the bot fills, and one priced under the bot's cost, which is collected instead.
-    const own = [fillableBuyer(CAP), fillableBuyer(CAP, HALF_PRICE)];
-
-    expect(maxBuyCkb(state({ pendingOrders: own }))).toBe(most - CAP);
-    expect(maxBuyCkb(state({ pendingOrders: [fillableBuyer(most + 1n)] }))).toBe(0n);
   });
 
   it("dates a book order from its request by what it asked, whatever the tip and the book", () => {
