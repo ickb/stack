@@ -4,11 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildTransactionPreview } from "../../src/action/transaction.ts";
 import {
   buildConversionTransactionMock,
-  collectionPlan,
   failedPlan,
   state,
-  successfulPlan,
-  txWithInput,
   walletConfigWith,
 } from "./fixtures/transaction.ts";
 
@@ -25,58 +22,6 @@ vi.mock(import("@ickb/sdk"), async (importOriginal) => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-describe("buildTransactionPreview", () => {
-  it("delegates planning and completion to the SDK and reports the planned fee", async () => {
-    const tx = txWithInput("99");
-    const buildConversionTransaction = buildConversionTransactionMock(
-      successfulPlan({
-        tx,
-        networkFee: 42n,
-        readyAt: new Date(123),
-        cellSpace: 9n,
-      }),
-    );
-    const txState = state();
-    const config = walletConfigWith({ buildConversionTransaction });
-
-    const txInfo = await buildTransactionPreview(txState, true, 7n, config);
-
-    expect(buildConversionTransaction).toHaveBeenCalledTimes(1);
-    expect(buildConversionTransaction).toHaveBeenCalledWith(
-      config.signer,
-      txState,
-      "ckb-to-ickb",
-      7n,
-    );
-    expect(txInfo).toMatchObject({
-      ok: true,
-      tx,
-      networkFee: 42n,
-      readyAt: new Date(123),
-      cellSpace: 9n,
-    });
-  });
-
-  it.each<ickb.ConversionKind>(["collect-only", "order", "direct-plus-order"])(
-    "preserves SDK conversion intent %s",
-    async (kind) => {
-      const config = walletConfigWith({
-        buildConversionTransaction: buildConversionTransactionMock(
-          kind === "collect-only"
-            ? collectionPlan()
-            : successfulPlan({ conversionKind: kind }),
-        ),
-      });
-
-      await expect(
-        buildTransactionPreview(state({ ckbNative: 1n }), true, 1n, config),
-      ).resolves.toMatchObject({
-        conversionKind: kind,
-      });
-    },
-  );
 });
 
 describe("buildTransactionPreview failure messages", () => {

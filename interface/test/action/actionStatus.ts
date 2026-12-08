@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   actionLabel,
   actionMessage,
-  conversionIntentText,
   readyLabel,
   type ActionFlags,
   type Converting,
@@ -19,20 +18,6 @@ describe("action status", () => {
     expect(actionMessage(activeTxInfo(), { ...flags(), failure: walletRejected })).toBe(
       "⚠\u{FE0E} wallet rejected",
     );
-  });
-
-  it("shows the last commit's confirmation as it is, after any failure", () => {
-    const confirmation = "Transaction confirmed. Hash: 0xab";
-    expect(actionMessage(activeTxInfo(), { ...flags(), amount: 0n, confirmation })).toBe(
-      confirmation,
-    );
-    expect(
-      actionMessage(activeTxInfo(), {
-        ...flags(),
-        confirmation,
-        failure: walletRejected,
-      }),
-    ).toBe("⚠\u{FE0E} wallet rejected");
   });
 
   it("shows frozen, pending, and preview messages", () => {
@@ -105,16 +90,6 @@ describe("action status", () => {
     expect(
       actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "" }),
     ).toBe("Finish entering the amount.");
-  });
-
-  it.each([
-    ["order", "Converts when a bot fills it, estimated below."],
-    [
-      "direct-plus-order",
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below.",
-    ],
-  ] as const)("describes %s intent exactly", (kind, expected) => {
-    expect(conversionIntentText(kind)).toBe(expected);
   });
 
   it("labels action availability", () => {

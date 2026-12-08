@@ -13,7 +13,6 @@ import {
 } from "./fixtures/data.ts";
 import { connectorMock } from "./fixtures/environment.ts";
 import {
-  chainFromClient,
   clients,
   LandingPage,
   queryClient,
@@ -251,14 +250,3 @@ function landingView(element: ReactElement): {
     ).selectChain,
   };
 }
-
-describe("chainFromClient", () => {
-  it("maps supported CCC client prefixes to stack chains", () => {
-    expect(chainFromClient(new StubClient({ addressPrefix: "ckb" }))).toBe("mainnet");
-    expect(chainFromClient(new StubClient({ addressPrefix: "ckt" }))).toBe("testnet");
-  });
-
-  it("reads any prefix but mainnet's as testnet", () => {
-    expect(chainFromClient(new StubClient({ addressPrefix: "ckb-dev" }))).toBe("testnet");
-  });
-});

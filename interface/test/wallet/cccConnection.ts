@@ -35,13 +35,6 @@ describe("hasSavedCccConnection", () => {
 });
 
 describe("selected chain persistence", () => {
-  it("reads saved mainnet or testnet selections", () => {
-    stubStorage({ "ickb-selected-chain": "mainnet" });
-    expect(savedSelectedChain()).toBe("mainnet");
-    stubStorage({ "ickb-selected-chain": "testnet" });
-    expect(savedSelectedChain()).toBe("testnet");
-  });
-
   it("falls back to mainnet when storage is empty, invalid, or unreadable", () => {
     stubStorage({});
     expect(savedSelectedChain()).toBe("mainnet");

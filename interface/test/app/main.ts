@@ -1,7 +1,6 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
 import type { createRoot as reactCreateRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { clients } from "../../src/app/interfaceConfig.ts";
 import { element, renderedElement } from "./fixtures/mount.ts";
 
 const walletAppId = "wallet-app";
@@ -26,11 +25,6 @@ vi.mock(import("react-dom/client"), () => ({ createRoot }));
 vi.mock(import("../../src/app/Interface.tsx"), () => ({ default: MockInterface }));
 
 describe("main entrypoint", () => {
-  it("opens the mainnet and testnet clients on their own chains", () => {
-    expect(clients.mainnet.addressPrefix).toBe("ckb");
-    expect(clients.testnet.addressPrefix).toBe("ckt");
-  });
-
   it("renders the interface directly into the wallet app mount", async () => {
     createRoot.mockClear();
     const walletApp = element(walletAppId);

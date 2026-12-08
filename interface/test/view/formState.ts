@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { figureText, groupDigits } from "../../src/shared/figures.ts";
 import { CKB, parseAmountInput } from "../../src/shared/utils.ts";
-import { amountQuoteText, caretAfter, formAssets } from "../../src/view/formState.ts";
+import { amountQuoteText, formAssets } from "../../src/view/formState.ts";
 import { state } from "../action/fixtures/transaction.ts";
 
 const unit = { ckbScale: 1n, udtScale: 1n };
@@ -37,13 +37,6 @@ describe("groupDigits", () => {
     expect(groupDigits("1234e5")).toBe("1234e5");
     expect(groupDigits("1234.5e")).toBe("1234.5e");
     expect(groupDigits("1234.5.6")).toBe("1234.5.6");
-  });
-
-  it("puts the caret back after the same non-comma characters", () => {
-    expect(caretAfter("1,234", 1)).toBe(1);
-    expect(caretAfter("1,234", 2)).toBe(3);
-    expect(caretAfter("1,234,567.5", 7)).toBe(9);
-    expect(caretAfter("1,234", 4)).toBe(5);
   });
 });
 

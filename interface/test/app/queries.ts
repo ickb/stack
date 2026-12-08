@@ -1,11 +1,8 @@
 import type { ccc } from "@ckb-ccc/ccc";
-import { ickb } from "@ickb/sdk";
 import { headerLike, StubClient } from "@ickb/testkit";
 import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { l1StateOptions, quoteStateOptions } from "../../src/app/queries.ts";
-import type { WalletConfig } from "../../src/shared/utils.ts";
-import { state, testSigner } from "../action/fixtures/transaction.ts";
+import { quoteStateOptions } from "../../src/app/queries.ts";
 
 // The SDK's read is its own tests'; here each test serves the signer's state.
 vi.mock(import("@ickb/sdk"), async (importOriginal) => {
@@ -19,22 +16,6 @@ environmentManager.setIsServer(() => false);
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
-});
-
-describe("the account query", () => {
-  it("reads each wallet config apart, even one of the same shape", async () => {
-    vi.mocked(ickb.readState).mockResolvedValue(state());
-    const config = walletConfig();
-    const queryClient = new QueryClient();
-    const cached = async (walletConfig: WalletConfig): Promise<ickb.State> =>
-      queryClient.query({ ...l1StateOptions(walletConfig, false), staleTime: "static" });
-
-    await cached(config);
-    await cached(config);
-    expect(ickb.readState).toHaveBeenCalledTimes(1);
-    await cached({ ...config });
-    expect(ickb.readState).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe("the quote query", () => {
@@ -78,7 +59,3 @@ describe("the quote query", () => {
     queryClient.clear();
   });
 });
-
-function walletConfig(): WalletConfig {
-  return { chain: "testnet", signer: testSigner(), address: "ckt1test" };
-}

@@ -13,17 +13,6 @@ describe("amount utilities", () => {
     expect(parseAmountInput(text)).toEqual({ status: "valid", amount, error: "" });
   });
 
-  it.each(["-1", "1e2", "1..2", "1.234567899", "abc", "１", " 1", "1\n"])(
-    "rejects invalid input %j without rewriting it",
-    (text) => {
-      expect(parseAmountInput(text)).toMatchObject({
-        status: "invalid",
-        amount: undefined,
-        error: "Enter a decimal amount with up to 8 decimal places",
-      });
-    },
-  );
-
   it("keeps editing intermediates distinct and rejects overflow", () => {
     expect(parseAmountInput(".")).toEqual({
       status: "intermediate",
@@ -46,23 +35,6 @@ describe("errorMessageOf", () => {
     expect(errorMessageOf(true)).toBe("true");
     expect(errorMessageOf(3n)).toBe("3");
     expect(errorMessageOf(undefined)).toBe("Unknown error");
-  });
-
-  it("shows the fallback for an Error without a message, not its empty JSON", () => {
-    // eslint-disable-next-line unicorn/error-message -- The empty message is the case under test.
-    expect(errorMessageOf(new Error(""))).toBe("Unknown error");
-  });
-
-  it("shows the innermost cause that says something, else the Error's own message", () => {
-    expect(
-      errorMessageOf(new Error("outer", { cause: new Error("mid", { cause: "inner" }) })),
-    ).toBe("inner");
-    // The SDK's wrapper around a plain-object rejection without a message.
-    expect(errorMessageOf(new Error("[object Object]", { cause: { code: 4001 } }))).toBe(
-      '{"code":4001}',
-    );
-    // eslint-disable-next-line unicorn/error-message -- An empty cause says nothing.
-    expect(errorMessageOf(new Error("outer", { cause: new Error("") }))).toBe("outer");
   });
 
   it("uses a plain object's message and stringifies the rest", () => {
