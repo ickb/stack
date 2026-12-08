@@ -60,7 +60,7 @@ The owner holds the connections: once done, `await clientOwner.dispose()` closes
 
 ## Convert
 
-One read gives the whole picture: balances, Max (the most one transaction can convert), every ongoing conversion, the pool and the DAO rate, all plain fields. Then quote, build and commit, which signs, sends and watches it to its outcome:
+One read gives the whole picture: balances, Max (the most a conversion can always take, a sale given CKB for its cells and fee), every ongoing conversion, the pool and the DAO rate, all plain fields. Then quote, build and commit, which signs, sends and watches it to its outcome:
 
 ```ts
 import { ccc } from "@ckb-ccc/core";
@@ -173,7 +173,7 @@ Each balance comes in three parts, for CKB and iCKB alike:
 - `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero;
 - `ckbConverting` is still converting.
 
-Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells, and CKB also pays for its cells and fee and stops at what [the next buy takes](docs/transaction_completion.md#the-buy-limit).
+Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells. The CKB Max also sets aside its cells and fee and stops at what [the next buy takes](docs/transaction_completion.md#the-buy-limit); the iCKB Max doesn't, so a sale also needs [spare CKB](docs/projection.md#max).
 
 ## Positions and history
 
