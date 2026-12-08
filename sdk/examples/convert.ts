@@ -10,14 +10,14 @@ export async function convertMax(signer: ccc.Signer): Promise<void> {
 
   const quote = ickb.quoteConversion(state.exchangeRatio, direction, amount);
   if (!quote.ok) {
-    console.log("Can't quote:", failureMessage(quote));
+    console.log("Can't quote:", failureMessage(quote, direction));
     return;
   }
   console.log("You get:", ccc.fixedPointToString(quote.convertedAmount), "iCKB");
 
   const built = await ickb.buildConversionTransaction(signer, state, direction, amount);
   if (!built.ok) {
-    console.log("Can't build:", failureMessage(built));
+    console.log("Can't build:", failureMessage(built, direction));
     return;
   }
 
@@ -63,12 +63,14 @@ type Failure =
   | Extract<ickb.QuoteConversionResult, { ok: false }>
   | Extract<ickb.ConversionTransactionResult, { ok: false }>;
 
-function failureMessage(failure: Failure): string {
+function failureMessage(failure: Failure, direction: ickb.ConversionDirection): string {
   switch (failure.reason) {
     case "unrepresentable":
       return "no order can express this amount";
-    case "amount-too-small":
-      return `enter at least ${ccc.fixedPointToString(failure.minimum)} CKB`;
+    case "amount-too-small": {
+      const unit = direction === "ckb-to-ickb" ? "CKB" : "iCKB";
+      return `enter at least ${ccc.fixedPointToString(failure.minimum)} ${unit}`;
+    }
     case "nothing-to-collect":
       return "nothing to collect yet";
     case "insufficient-ckb":
