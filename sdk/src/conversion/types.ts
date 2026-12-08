@@ -174,7 +174,8 @@ export interface State {
   /**
    * The most iCKB an iCKB-to-CKB conversion can take: the iCKB the next transaction is
    * offered, its share of the wallet's cells and of what is collectable. A Max button's
-   * amount.
+   * amount. It sets aside no CKB for the sale's own cells and fee, so a wallet without spare
+   * CKB gets `insufficient-capacity` even here (sdk/docs/projection.md#max).
    */
   ickbConvertible: bigint;
   /**
