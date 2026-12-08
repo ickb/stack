@@ -13,6 +13,8 @@ A deposit has priority among fundable candidates:
 
 A refill lands far below the withdrawal line, and a withdrawal keeps ten times the refill line, so the two never chase each other.
 
+Both deposit rules read what the node lists, which nothing verifies: the bot's iCKB and the pool deposits ([`planRebalance`](../src/bot/policy.ts)). A node that hides the pool, or the bot's iCKB, has the bot deposit every turn, each deposit leaving its occupied capacity to whoever withdraws it. This is accepted: it takes a node the operator listed to lie, the bot's CKB bounds it, and a restart may start on another listed node ([the RPC list](runtime_config.md#the-rpc-list)).
+
 ## The stress line
 
 The bot treats one deposit of CKB, its receipt and the reserve included, as the line for stress. Above it, a cap-sized seller arriving at a quiet bot is served at once. A larger order is served in partials as deposits mature.

@@ -14,6 +14,8 @@ The ten-fee margin pays for the rebalancing a fill commits the bot to. The loop 
 
 There's no second profit gate on the whole transaction: housekeeping fees don't veto a match that already passed its own gate.
 
+Every order in the transaction stays its owner's to spend. If an owner melts or replaces one first, or another bot fills it, the node rejects the whole transaction, the other fills with it, and the turn fails ([the bot loop](loop.md)). This is accepted: the next turn rebuilds from the chain, and an owner who repeats it pays a fee and risks a fill past par each time.
+
 ## Sizing and rounding
 
 Each fill is sized to the largest payment the remaining balances cover: the whole order when they cover it, else the largest partial that leaves the minimum match. Only that payment is probed.
