@@ -1,5 +1,7 @@
 # iCKB SDK
 
+<!-- Links into the repository are master URLs: npm ships this README without the files it links to. -->
+
 [![npm version](https://img.shields.io/npm/v/@ickb/sdk?logo=npm)](https://www.npmjs.com/package/@ickb/sdk)
 [![Socket score](https://badge.socket.dev/npm/package/@ickb/sdk)](https://socket.dev/npm/package/@ickb/sdk)
 [![CI status](https://github.com/ickb/stack/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/ickb/stack/actions/workflows/ci.yaml)
@@ -14,16 +16,16 @@ iCKB is CKB locked in the Nervos DAO, as a token you can hold and move. It keeps
 
 A conversion never pays out in its own transaction. It converts first, then a later transaction collects what's ready. It goes one or both of two ways:
 
-- **Direct:** iCKB to CKB withdraws a pool deposit close to its claim, so the CKB arrives at that claim date. CKB to iCKB never goes direct: the bot deposits for it, one cap per turn, keeping the pool maturities spread out ([buys are orders](docs/transaction_completion.md#buys-are-orders)).
-- **Order:** a limit order the bot fills, often within minutes, as long as it holds the other side. The [bot](node/README.md) fills orders from its own inventory, keeping iCKB liquid. A buy is an order alone, so it needs a running bot; a direct withdrawal doesn't.
+- **Direct:** iCKB to CKB withdraws a pool deposit close to its claim, so the CKB arrives at that claim date. CKB to iCKB never goes direct: the bot deposits for it, one cap per turn, keeping the pool maturities spread out ([buys are orders](https://github.com/ickb/stack/blob/master/sdk/docs/transaction_completion.md#buys-are-orders)).
+- **Order:** a limit order the bot fills, often within minutes, as long as it holds the other side. The [bot](https://github.com/ickb/stack/blob/master/sdk/node/README.md) fills orders from its own inventory, keeping iCKB liquid. A buy is an order alone, so it needs a running bot; a direct withdrawal doesn't.
 
 Every transaction also collects what's ready: receipts, matured withdrawals and orders the bot won't fill.
 
 Three things an app must get right:
 
 - **Handle every outcome:** each comes back as a value with its `reason`, so one exhaustive `switch` is the whole error handling.
-- **Pass states back whole:** a deep copy loses what the SDK needs ([reading the state](docs/state_read.md#pass-it-back-whole)).
-- **Mind the client cache:** a rejected conversion clears it, so mark your own pending sends again ([the client cache](docs/signing_and_broadcast.md#the-client-cache)).
+- **Pass states back whole:** a deep copy loses what the SDK needs ([reading the state](https://github.com/ickb/stack/blob/master/sdk/docs/state_read.md#pass-it-back-whole)).
+- **Mind the client cache:** a rejected conversion clears it, so mark your own pending sends again ([the client cache](https://github.com/ickb/stack/blob/master/sdk/docs/signing_and_broadcast.md#the-client-cache)).
 
 ## Use iCKB as a token
 
@@ -31,7 +33,7 @@ iCKB is a plain xUDT, so an app can hold it, price in it, accept it next to CKB 
 
 Its type script is `ickb.UDT`, the same on mainnet and testnet. A transaction that spends or creates it needs the xUDT code as a cell dep, which `await tx.addCellDepsOfKnownScripts(client, ccc.KnownScript.XUdt)` adds. CCC's `tx.completeInputsByUdt(signer, ickb.UDT)` gathers the inputs.
 
-Whatever an app shows of iCKB, it names with the [words to show users](docs/terminology.md), so users meet the same terms in every app.
+Whatever an app shows of iCKB, it names with the [words to show users](https://github.com/ickb/stack/blob/master/sdk/docs/terminology.md), so users meet the same terms in every app.
 
 ## Install
 
@@ -161,7 +163,7 @@ function unhandled(outcome: never): never {
 }
 ```
 
-Every call takes what it reads from first, the signer then the state. A quote fails only as `unrepresentable`, an amount no order can express (zero included). [What a build returns](docs/build_result.md#failures) lists the build failures. Of the commit steps, [before the send](docs/signing_and_broadcast.md#before-the-send) lists `inputs-pending`, `not-signed` and `expired`, [after the send](docs/signing_and_broadcast.md#after-the-send) `sent`, and [confirmation](docs/confirmation.md#each-step) the rest.
+Every call takes what it reads from first, the signer then the state. A quote fails only as `unrepresentable`, an amount no order can express (zero included). [What a build returns](https://github.com/ickb/stack/blob/master/sdk/docs/build_result.md#failures) lists the build failures. Of the commit steps, [before the send](https://github.com/ickb/stack/blob/master/sdk/docs/signing_and_broadcast.md#before-the-send) lists `inputs-pending`, `not-signed` and `expired`, [after the send](https://github.com/ickb/stack/blob/master/sdk/docs/signing_and_broadcast.md#after-the-send) `sent`, and [confirmation](https://github.com/ickb/stack/blob/master/sdk/docs/confirmation.md#each-step) the rest.
 
 An amount of zero collects what's ready without converting anything new: `state.hasCollectable` says whether there's anything. A collect skips the quote, which has nothing to convert, and builds with amount `0n` directly.
 
@@ -173,7 +175,7 @@ Each balance comes in three parts, for CKB and iCKB alike:
 - `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero;
 - `ckbConverting` is still converting.
 
-Their [words on screen](docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells. The CKB Max also sets aside its cells and fee and stops at what [the next buy takes](docs/transaction_completion.md#the-buy-limit); the iCKB Max doesn't, so a sale also needs [spare CKB](docs/projection.md#max).
+Their [words on screen](https://github.com/ickb/stack/blob/master/sdk/docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](https://github.com/ickb/stack/blob/master/sdk/docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells. The CKB Max also sets aside its cells and fee and stops at what [the next buy takes](https://github.com/ickb/stack/blob/master/sdk/docs/transaction_completion.md#the-buy-limit); the iCKB Max doesn't, so a sale also needs [spare CKB](https://github.com/ickb/stack/blob/master/sdk/docs/projection.md#max).
 
 ## Positions and history
 
@@ -223,8 +225,8 @@ To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points
 - **Throws are bugs:** a node that can't answer, an answer that fails a check, or misuse such as a negative amount.
 - **Every conversion has an order:** a limit order the bot fills, at a 0.01% fee. A buy is the order alone; a sale withdraws directly where it can and leaves at least part of the amount to the order.
 
-The [docs](docs/README.md) explain how each part works and why.
+The [docs](https://github.com/ickb/stack/blob/master/sdk/docs/README.md) explain how each part works and why.
 
 ## Licensing
 
-This source code, crafted with care by [Phroi](https://phroi.com/), is freely available on [GitHub](https://github.com/ickb/stack/tree/master/sdk) and released under the [MIT License](../LICENSE).
+This source code, crafted with care by [Phroi](https://phroi.com/), is freely available on [GitHub](https://github.com/ickb/stack/tree/master/sdk) and released under the [MIT License](https://github.com/ickb/stack/blob/master/LICENSE).

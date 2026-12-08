@@ -1,5 +1,6 @@
-// Every relative link in the tracked Markdown names a file that exists and, into a
-// Markdown file, a heading it has: a broken README link once got past the gate.
+// Every relative link in the tracked Markdown, and every link into master here, names a
+// file that exists and, into a Markdown file, a heading it has: a broken README link once
+// got past the gate.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -8,6 +9,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+// The SDK README links into this repository's master by URL, since npm ships none of the
+// files it links to; such a link is checked as the file it names here.
+const masterUrl = /^https:\/\/github\.com\/ickb\/stack\/(?:blob|tree)\/master\//;
 
 /** The lines outside code blocks, which hold examples rather than prose. */
 function prose(file: string): string[] {
@@ -63,7 +68,7 @@ const tracked = execFileSync("git", ["ls-files", "-z", "*.md"], {
   .split("\0")
   .filter((file) => file !== "");
 
-void test("every relative Markdown link reaches its file and heading", () => {
+void test("every relative or master Markdown link reaches its file and heading", () => {
   const broken = tracked.flatMap((file) => {
     const source = path.join(rootDir, file);
     return (
@@ -73,9 +78,9 @@ void test("every relative Markdown link reaches its file and heading", () => {
           ...line.replaceAll(/`[^`]*`/g, "").matchAll(/\]\(([^)\s]+)\)/g),
         ])
         .map(([, target = ""]) => target)
-        .filter((target) => !/^[a-z][\d+.a-z-]*:/i.test(target))
+        .filter((target) => !/^[a-z][\d+.a-z-]*:/i.test(target.replace(masterUrl, "")))
         .flatMap((target) => {
-          const reason = brokenReason(source, target);
+          const reason = brokenReason(source, target.replace(masterUrl, `${rootDir}/`));
           return reason === undefined ? [] : [`${file}: ${target} (${reason})`];
         })
     );
