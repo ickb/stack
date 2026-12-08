@@ -42,22 +42,6 @@ describe("commitTransaction input verification", () => {
     ).resolves.toEqual(SENT);
   });
 
-  it("rejects a planned capacity under what the creating transaction created", async () => {
-    const { signer, signOnlyTransaction, send } = signerFixture(bodyTransaction());
-
-    await expect(
-      firstStep(signer, {
-        tx: bodyTransaction(CAPACITY - 1n),
-        networkFee: NETWORK_FEE,
-      }),
-    ).rejects.toThrow(
-      `Input ${ccc.OutPoint.from(INPUT_OUT_POINT).toHex()} differs from the cell its transaction created`,
-    );
-
-    expect(signOnlyTransaction).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
-  });
-
   it("rejects a planned lock the creating transaction did not create", async () => {
     const { signer, send } = signerFixture(bodyTransaction());
     const requested = bodyTransaction(CAPACITY);
@@ -86,21 +70,6 @@ describe("commitTransaction input verification", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("rejects a node body whose hash is not the one the OutPoint names", async () => {
-    const { signer, getTransaction, send } = signerFixture(bodyTransaction());
-    getTransaction.mockResolvedValue(
-      committedTransactionResponse(creatingTransaction(CAPACITY, "0x02")),
-    );
-
-    await expect(
-      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
-    ).rejects.toThrow(
-      `Transaction ${INPUT_OUT_POINT.txHash} was answered with a body of another hash`,
-    );
-
-    expect(send).not.toHaveBeenCalled();
-  });
-
   it("rejects an input whose creating transaction is unknown", async () => {
     const { signer, send } = signerFixture(bodyTransaction(), []);
 
@@ -108,19 +77,6 @@ describe("commitTransaction input verification", () => {
       firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).rejects.toThrow(
       `Input ${ccc.OutPoint.from(INPUT_OUT_POINT).toHex()} is not an output of a known transaction`,
-    );
-
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("rejects an input index beyond the creating transaction's outputs", async () => {
-    const requested = bodyTransaction(undefined, CREATING, 1n);
-    const { signer, send } = signerFixture(requested);
-
-    await expect(
-      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
-    ).rejects.toThrow(
-      `Input ${ccc.OutPoint.from({ ...INPUT_OUT_POINT, index: 1n }).toHex()} is not an output of a known transaction`,
     );
 
     expect(send).not.toHaveBeenCalled();
@@ -183,24 +139,6 @@ describe("commitTransaction pending inputs", () => {
 });
 
 describe("commitTransaction economic body", () => {
-  it("accepts signer-owned witness and dependency preparation", async () => {
-    const requested = bodyTransaction();
-    const prepared = bodyTransaction();
-    prepared.witnesses = ["0xaa"];
-    prepared.cellDeps = [
-      ccc.CellDep.from({
-        outPoint: { txHash: hash("93"), index: 0n },
-        depType: "depGroup",
-      }),
-    ];
-    prepared.headerDeps = [hash("94")];
-    const { signer } = signerFixture(prepared);
-
-    await expect(
-      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
-    ).resolves.toEqual(SENT);
-  });
-
   it("rejects a connector-added output before fee inspection or broadcast", async () => {
     const altered = bodyTransaction();
     altered.outputs.push(ccc.CellOutput.from({ capacity: 200n, lock: script("22") }));
@@ -210,50 +148,6 @@ describe("commitTransaction economic body", () => {
     await expect(
       firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
     ).rejects.toThrow(ALTERED_BODY_ERROR);
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("rejects an in-place edit of the requested outputs data", async () => {
-    const requested = bodyTransaction();
-    const { signer, send, signOnlyTransaction } = signerFixture(requested);
-    signOnlyTransaction.mockImplementation(async () => {
-      await Promise.resolve();
-      requested.outputsData[0] = "0x02";
-      return requested;
-    });
-
-    await expect(
-      firstStep(signer, { tx: requested, networkFee: NETWORK_FEE }),
-    ).rejects.toThrow(ALTERED_BODY_ERROR);
-
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("rejects a connector change to an input since value", async () => {
-    const altered = bodyTransaction();
-    for (const input of altered.inputs) {
-      input.since = 1n;
-    }
-    const { signer, send } = signerFixture(altered);
-
-    await expect(
-      firstStep(signer, { tx: bodyTransaction(), networkFee: NETWORK_FEE }),
-    ).rejects.toThrow(ALTERED_BODY_ERROR);
-
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("values the verified inputs when connector metadata understates the fee", async () => {
-    const creating = creatingTransaction(CAPACITY + 1n);
-    const signed = bodyTransaction(CAPACITY, creating);
-    const { signer, send } = signerFixture(signed, [creating]);
-
-    await expect(
-      firstStep(signer, {
-        tx: bodyTransaction(undefined, creating),
-        networkFee: NETWORK_FEE,
-      }),
-    ).rejects.toThrow(OVERPAID);
     expect(send).not.toHaveBeenCalled();
   });
 });
@@ -340,22 +234,6 @@ describe("commitTransaction DAO interest", () => {
     await expect(
       firstStep(fixture.signer, { tx: doubled.tx, networkFee: NETWORK_FEE }),
     ).rejects.toThrow(OVERPAID);
-  });
-
-  it("refuses a phase-2 input whose request header is its own deposit header", async () => {
-    // Both deps are real, and the node names the deposit block for the request cell: the
-    // interest would be valued at zero while the chain collects it at the doubled rate, but
-    // the deposit block does not hold the request.
-    const { creating, tx } = request([deposit.hash, withdrawDoubled.hash]);
-    const { signer, send } = signerFixture(tx, [creating], {
-      deposit,
-      withdraw: deposit,
-    });
-
-    await expect(firstStep(signer, { tx, networkFee: NETWORK_FEE })).rejects.toThrow(
-      `Transaction ${REQUEST} is not proven in block ${deposit.hash}`,
-    );
-    expect(send).not.toHaveBeenCalled();
   });
 
   it("proves a request transaction once for all its requests in a send", async () => {

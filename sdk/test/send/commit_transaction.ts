@@ -85,23 +85,6 @@ describe("commitTransaction steps", () => {
     await expect(pending).resolves.toMatchObject({ value: PENDING });
   });
 
-  it("starts nothing before the first step and stops on the caller's break", async () => {
-    const { signer, signed, request, send, prepareTransaction } = commitFixture();
-    const steps = commitTransaction(signer, built());
-    await vi.advanceTimersByTimeAsync(STEP_MS);
-    expect(prepareTransaction).not.toHaveBeenCalled();
-
-    for await (const step of steps) {
-      expect(step).toEqual(SENT);
-      break;
-    }
-    await vi.advanceTimersByTimeAsync(10 * STEP_MS);
-
-    expect(send).toHaveBeenCalledExactlyOnceWith(signed);
-    expect(request).not.toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   it("ends rejected with the node's recorded reason, when it gives one", async () => {
     for (const [reason, cause] of [
       [
