@@ -158,7 +158,7 @@ function unhandled(outcome: never): never {
 }
 ```
 
-Every call takes what it reads from first, the signer then the state. A quote fails only as `unrepresentable`, an amount no order can express (zero included). [What a build returns](docs/build_result.md#failures) lists the build failures, [confirmation](docs/confirmation.md) the commit steps.
+Every call takes what it reads from first, the signer then the state. A quote fails only as `unrepresentable`, an amount no order can express (zero included). [What a build returns](docs/build_result.md#failures) lists the build failures. Of the commit steps, [before the send](docs/signing_and_broadcast.md#before-the-send) lists `inputs-pending`, `not-signed` and `expired`, [after the send](docs/signing_and_broadcast.md#after-the-send) `sent`, and [confirmation](docs/confirmation.md#each-step) the rest.
 
 An amount of zero collects what's ready without converting anything new: `state.hasCollectable` says whether there's anything.
 
