@@ -128,8 +128,8 @@ describe("receiptsFrom", () => {
     });
 
     const receipts = await receiptsFrom(client, [
-      { cell: other, blockNumber: 1n },
-      { cell: receipt, blockNumber: 1n },
+      { cell: other, blockNumber: 1n, txIndex: 1n },
+      { cell: receipt, blockNumber: 1n, txIndex: 1n },
     ]);
 
     expect(receipts).toHaveLength(1);

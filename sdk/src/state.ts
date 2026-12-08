@@ -11,9 +11,11 @@ import { ckbFromUdt, exchangeRatioAt, ICKB_DEPOSIT_CAP, isUdt } from "./udt.ts";
 import { signerAccountLocks } from "./utils/signer.ts";
 import {
   findCells,
+  headersByNumber,
   isPlainCapacityCell,
   unique,
   type ExchangeRatio,
+  type ScannedCell,
 } from "./utils/utils.ts";
 import { verifiedClient } from "./utils/verified_client.ts";
 
@@ -171,17 +173,56 @@ async function readLockCells(
     scriptSearchMode: "exact",
     withData: true,
   });
-  const cells = scanned.map(({ cell }) => cell);
-  const [receipts, withdrawalGroups] = await Promise.all([
+  const [capacityCells, receipts, withdrawalGroups] = await Promise.all([
+    matureCells(
+      client,
+      scanned.filter(({ cell }) => isPlainCapacityCell(cell)),
+      tip,
+    ),
     receiptsFrom(client, scanned),
     withdrawalGroupsFrom(client, scanned, tip),
   ]);
   return {
-    capacityCells: cells.filter(isPlainCapacityCell),
-    nativeUdtCells: cells.filter((cell) => isUdt(cell)),
+    capacityCells,
+    nativeUdtCells: scanned.map(({ cell }) => cell).filter((cell) => isUdt(cell)),
     receipts,
     withdrawalGroups,
   };
+}
+
+/**
+ * Consensus refuses a block reward as an input until the tip reaches its block's epoch plus
+ * this (nervosnetwork/ckb spec/src/consensus.rs CELLBASE_MATURITY).
+ */
+const REWARD_MATURITY = ccc.Epoch.from([4n, 0n, 1n]);
+
+/**
+ * The plain cells a transaction can spend now: every one but a block reward that has not
+ * matured at the tip (sdk/docs/state_read.md#block-rewards). A reward is an output of its
+ * block's first transaction; it can carry no type or data, so only plain cells are checked.
+ * Consensus also exempts genesis, but a genesis reward reads as mature from epoch 4 on.
+ */
+async function matureCells(
+  client: ccc.Client,
+  plain: readonly ScannedCell[],
+  tipRead: PromiseLike<ccc.ClientBlockHeader>,
+): Promise<ccc.Cell[]> {
+  const isReward = ({ txIndex }: ScannedCell): boolean => txIndex === 0n;
+  const [headers, tip] = await Promise.all([
+    headersByNumber(
+      client,
+      plain.filter(isReward).map(({ blockNumber }) => blockNumber),
+    ),
+    tipRead,
+  ]);
+  return plain
+    .filter(
+      (scanned) =>
+        !isReward(scanned) ||
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- every reward's block was read above.
+        tip.epoch.ge(headers.get(scanned.blockNumber)!.epoch.add(REWARD_MATURITY)),
+    )
+    .map(({ cell }) => cell);
 }
 
 /** An order the market can fill at a gain: priced past the DAO ratio on its matchable side. */

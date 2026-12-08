@@ -25,6 +25,16 @@ Rejected:
 
 Accepted: iCKB and CKB on a valid anyone-can-pay address of a wallet aren't seen. The SDK never sends there, since every output it makes goes to the recommended lock.
 
+## Block rewards
+
+The account leaves a block reward out until it matures. A reward is an output of its block's first transaction. Consensus refuses it as an input until the tip's epoch reaches its block's epoch plus four, about 16 hours ([`CELLBASE_MATURITY`](https://github.com/nervosnetwork/ckb/blob/bcb6eee06a9458578aa34a5c65df0c79894264ac/spec/src/consensus.rs#L49-L53), [`MaturityVerifier`](https://github.com/nervosnetwork/ckb/blob/bcb6eee06a9458578aa34a5c65df0c79894264ac/verification/src/transaction_verifier.rs#L432-L444)). Whoever mines a block names its reward's lock, so an outside miner can pay a reward to any address, the bot's included. Completion spends every cell the state offers ([every transaction tidies up](transaction_completion.md#every-transaction-tidies-up)), so an immature reward would get every build and every bot turn refused until it matured, longer than the [bot loop](../node/docs/loop.md) accepts a stall.
+
+Only plain cells are checked, since a reward carries no type or data. The read takes each reward's block header through the verified client and compares at the tip parent, which can only trail the epoch the node checks. The transaction index and the block are the node's claims: a lie hides a reward, or lets an immature one reach a build the node refuses, as a node that omits a cell or refuses a send already can.
+
+Rejected: leaving the refusal to the node, the former accepted case. It weighed only the operator's own miner.
+
+Accepted: a reward counts nowhere, the balance included, until it matures.
+
 ## Pass it back whole
 
 Everything the build needs beyond the public fields sits under a key only the SDK can name. A spread copy keeps it, as `{ ...state, extra }` or a React state update makes. A deep copy drops it: JSON, `structuredClone` or a worker message. A state without it throws "state missing" at the build:

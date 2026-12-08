@@ -150,6 +150,42 @@ describe("readRawState", () => {
     expect(pending?.owned.isReady).toBe(false);
     expect(system.poolDeposits).toEqual([]);
   });
+
+  it("leaves a block reward out of the account until four epochs after its block", async () => {
+    const accountLock = script("11");
+    // A reward is the output of its block's first transaction, index 0.
+    const immature = cell("91", accountLock, 1000n * CKB);
+    const mature = cell("92", accountLock, 1000n * CKB);
+    const transfer = cell("93", accountLock, 1000n * CKB);
+    const tip = headerLike(1000n, {
+      epoch: ccc.Epoch.from([10n, 1n, 2n]),
+      timestamp: BigInt(Date.now()),
+    });
+    const client = new FeeRateStubClient({
+      ...anchoredAt(
+        tip,
+        new Map([
+          // 6.75 + 4 epochs lies past the tip's 10.5; 6.5 + 4 reaches it exactly.
+          [900n, headerLike(900n, { epoch: ccc.Epoch.from([6n, 3n, 4n]) })],
+          [800n, headerLike(800n, { epoch: ccc.Epoch.from([6n, 1n, 2n]) })],
+        ]),
+      ),
+      cells: ({
+        script: { code_hash: codeHash, hash_type: hashType, args },
+      }): readonly StubCell[] =>
+        ccc.Script.from({ codeHash, hashType, args }).eq(accountLock)
+          ? [
+              { cell: immature, blockNumber: 900n, txIndex: 0n },
+              { cell: mature, blockNumber: 800n, txIndex: 0n },
+              { cell: transfer, blockNumber: 900n, txIndex: 1n },
+            ]
+          : [],
+    });
+
+    const { account } = await readRawState(client, [accountLock], WALLET_LOCK_UP);
+
+    expect(account.capacityCells).toEqual([mature, transfer]);
+  });
 });
 
 function cell(

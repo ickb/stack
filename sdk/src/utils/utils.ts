@@ -17,10 +17,14 @@ export const defaultCellPageSize = 400;
  */
 export const CACHE_SIZES = Object.freeze([512, 4096, 4096] as const);
 
-/** A committed cell and the block the node names for its creating transaction. */
+/**
+ * A committed cell, with the block the node names for its creating transaction and that
+ * transaction's index in the block.
+ */
 export interface ScannedCell {
   cell: ccc.Cell;
   blockNumber: ccc.Num;
+  txIndex: ccc.Num;
 }
 
 /**
@@ -28,7 +32,7 @@ export interface ScannedCell {
  * by page through the raw requestor (CCC's typed scan drops the block), bypassing CCC's
  * cell cache. The block lets receipts, deposits and requests read their committing header
  * by number, instead of asking first for the status of each creating transaction; either
- * way the number is the node's claim. A full page whose cursor does not advance throws. A
+ * way the number is the node's claim, as is the index, which marks a block reward. A full page whose cursor does not advance throws. A
  * cursor is a key to continue from, not a snapshot, so one walk can return a cell then its
  * successor: planning has to tolerate that.
  */
@@ -56,6 +60,7 @@ export async function findCells(
           outputData: object.output_data,
         }),
         blockNumber: ccc.numFrom(object.block_number),
+        txIndex: ccc.numFrom(object.tx_index),
       });
     }
     if (page.objects.length < defaultCellPageSize) {
@@ -104,6 +109,7 @@ interface RawCellsPage {
     output: cccA.JsonRpcCellOutput;
     output_data?: ccc.Hex;
     block_number: ccc.Hex;
+    tx_index: ccc.Hex;
   }>;
 }
 

@@ -16,6 +16,7 @@ import {
   withdrawalRequestCell,
   type DaoWithdrawalRequestCell,
 } from "../../src/owned_owner.ts";
+import type { ScannedCell } from "../../src/utils/utils.ts";
 
 const userLock = script("44");
 // Typed unknown so the matcher's `any` stays out of the asserted object.
@@ -313,8 +314,8 @@ describe("withdrawalGroupsFrom", () => {
   }
 
   /** An owner marker as the account scan returns it, in its request's block. */
-  function scanned(owner: ccc.Cell): { cell: ccc.Cell; blockNumber: ccc.Num } {
-    return { cell: owner, blockNumber: requestHeader.number };
+  function scanned(owner: ccc.Cell): ScannedCell {
+    return { cell: owner, blockNumber: requestHeader.number, txIndex: 1n };
   }
 
   it("skips markers whose target is missing, not a withdrawal request, or not owned", async () => {

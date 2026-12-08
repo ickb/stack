@@ -116,7 +116,7 @@ export type ConversionTransactionResult =
  * Raw wallet-owned cells and grouped iCKB state sampled from L1.
  */
 export interface AccountState {
-  /** Plain capacity cells owned by the account locks. */
+  /** Plain capacity cells owned by the account locks, but no immature block reward. */
   capacityCells: ccc.Cell[];
   /** Native iCKB xUDT cells owned by the account locks. */
   nativeUdtCells: ccc.Cell[];

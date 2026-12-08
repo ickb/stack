@@ -60,4 +60,4 @@ Completion spends every liquid cell the state offers and adds no other. It also 
 
 Change is always a plain cell, at the lock that owns every output ([who owns the outputs](build_result.md#who-owns-the-outputs)).
 
-One case is accepted: the plain-cell scan doesn't filter mining rewards by maturity. An immature reward in the account gets the transaction refused by the node, again on every rebuild until it matures.
+The state leaves a block reward out until it matures, since the node refuses it as an input before then ([block rewards](state_read.md#block-rewards)).

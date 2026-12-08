@@ -181,8 +181,12 @@ export class StubClient extends ccc.ClientPublicTestnet {
   }
 }
 
-/** A scanned cell, in block 0 unless the test names its block. */
-export type StubCell = ccc.Cell | { cell: ccc.Cell; blockNumber: ccc.Num };
+/**
+ * A scanned cell, in block 0 unless the test names its block, and from a transaction past
+ * the block's first, its reward, unless the test names its index.
+ */
+export type StubCell =
+  ccc.Cell | { cell: ccc.Cell; blockNumber: ccc.Num; txIndex?: ccc.Num };
 
 function answer(payload: ccc.JsonRpcPayload, result: unknown): ccc.JsonRpcResponse {
   // Stryker disable next-line StringLiteral: CCC's requestor never reads a response's version tag.
@@ -214,13 +218,17 @@ function page<T>(
 }
 
 function cellJson(scanned: StubCell): object {
-  const { cell, blockNumber } =
-    scanned instanceof ccc.Cell ? { cell: scanned, blockNumber: 0n } : scanned;
+  const {
+    cell,
+    blockNumber,
+    txIndex = 1n,
+  } = scanned instanceof ccc.Cell ? { cell: scanned, blockNumber: 0n } : scanned;
   return {
     out_point: cccA.JsonRpcTransformers.outPointFrom(cell.outPoint),
     output: cccA.JsonRpcTransformers.cellOutputFrom(cell.cellOutput),
     output_data: cell.outputData,
     block_number: ccc.numToHex(blockNumber),
+    tx_index: ccc.numToHex(txIndex),
   };
 }
 
