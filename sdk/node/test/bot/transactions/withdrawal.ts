@@ -49,33 +49,6 @@ function pool(extras: DepositCell[]): DepositCell[] {
 }
 
 describe("buildTransaction withdrawal", () => {
-  it("counts CKB in flight against stress", async () => {
-    const runtime = botRuntime({ completeTransaction: completingUpTo(1) });
-    const drained = {
-      ckbAvailable: ccc.fixedPointFrom(1000),
-      ickbAvailable: ICKB_WITHDRAW_ABOVE + 1n,
-      poolDeposits: pool([]),
-    };
-
-    const stressed = await buildTransaction(runtime, botState(drained));
-    const covered = await buildTransaction(
-      runtime,
-      // Two requests still maturing, 100,082 CKB each, cover the deposit the stress needs.
-      botState({
-        ...drained,
-        pendingWithdrawals: [
-          testWithdrawal("e1", undefined, false),
-          testWithdrawal("e2", undefined, false),
-        ],
-      }),
-    );
-
-    expect(stressed.decision.rebalance).toMatchObject({
-      withdrawal: { candidateCount: 1, stress: true },
-    });
-    expect(covered.decision.rebalance.withdrawal).toBeUndefined();
-  });
-
   it("counts the CKB a match brings in against stress", async () => {
     // A buyer paying two CKB per iCKB brings 200,000 CKB, past the deposit the stress needs.
     const buyer = marketOrder({

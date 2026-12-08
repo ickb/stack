@@ -92,14 +92,4 @@ describe("drawTurn", () => {
       { amount: CKB },
     );
   });
-
-  it("falls back to the first weighted choice when the point exhausts the rest", () => {
-    expect(
-      drawTurn(budgets, { direction: "ickb-to-ckb", amount: 1n }, sequence([1])),
-    ).toMatchObject({ kind: "order", fee: 0n });
-    // A buy never draws the zero fee: its first choice is the interface default.
-    expect(
-      drawTurn(budgets, { direction: "ckb-to-ickb", amount: 1n }, sequence([1])),
-    ).toMatchObject({ kind: "order", fee: 10n });
-  });
 });

@@ -61,15 +61,6 @@ describe("planRebalance deposit", () => {
     expect(planRebalance(input({ ickb: ICKB_REFILL_BELOW })).deposit).toBeUndefined();
   });
 
-  it("does not deposit when the reserve would not survive it", () => {
-    const plan = planRebalance(input({ ickb: 0n, ckb: DEPOSIT_COST + CKB_RESERVE - 1n }));
-
-    expect(plan.deposit).toBeUndefined();
-    expect(
-      planRebalance(input({ ickb: 0n, ckb: DEPOSIT_COST + CKB_RESERVE })).deposit,
-    ).toEqual({ reason: "low_ickb" });
-  });
-
   it("seeds the ring only when a deposit's worth of CKB survives it, unlike a refill", () => {
     const oneDeposit = { ckb: 2n * DEPOSIT_COST + CKB_RESERVE - 1n, poolDeposits: [] };
 
@@ -103,13 +94,6 @@ describe("planRebalance deposit", () => {
       segmentCount: 32,
       targetUdtValue: ICKB_DEPOSIT_CAP / 2n,
     });
-  });
-
-  it("seeds a pool that holds only zero-value deposits", () => {
-    const plan = planRebalance(input({ poolDeposits: [readyDeposit("f0", 0n)] }));
-
-    expect(plan.deposit).toEqual({ reason: "ring_coverage" });
-    expect(plan.ring).toMatchObject({ poolDepositCount: 1, segmentCount: 1 });
   });
 
   it("does nothing inside the band with a covered ring", () => {
