@@ -1,6 +1,6 @@
 # Node Trust
 
-The SDK trusts no node answer. Whatever it can check against a hash, it checks. Whatever a lying node can still change is for display only: nothing that is built or signed reads it. The send adds its own checks ([signing and broadcast](signing_and_broadcast.md#before-the-send)).
+The SDK trusts no node answer. Whatever it can check against a hash, it checks. One value a lying node can still change reaches a build: the fee rate, sampled from the node and capped at CCC's default ceiling of 10,000,000 shannons per kB, or at the bot's [fee cap](../node/docs/runtime_config.md#the-fee-cap). Every build reads it, and a wallet shows the fee it prices as the [network fee](build_result.md#the-result) before signing. Whatever else a lying node can still change is for display only: nothing that is built or signed reads it. The send adds its own checks ([signing and broadcast](signing_and_broadcast.md#before-the-send)).
 
 ## The verified client
 
