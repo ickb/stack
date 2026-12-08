@@ -6,32 +6,13 @@ The `break` threshold of 100 fails a run on any mutant that survives or that no 
 
 ## Full run
 
-A full run takes far longer than the gate, so it runs outside `pnpm check`. It gates the merge: the merge queue runs it in the required `build` job on the commit that lands, capped at two hours, and a survivor removes the pull request from the queue. Nobody runs it by hand. `--mutate <globs>` narrows a local run.
+A full run takes far longer than the gate, so it runs outside `pnpm check`. It runs once locally, right before the owner merges ([the gate](../../AGENTS.md#the-gate)), and it gates the merge: the merge queue runs it in the required `build` job on the commit that lands, capped at two hours, and a survivor removes the pull request from the queue. `--mutate <globs>` narrows a local run while iterating.
 
 The queue is a setting of the repository's ruleset "base", outside the tree: merge method merge, one pull request per group, a check timeout above the cap. One per group keeps the release rule in [`ci.yaml`](../../.github/workflows/ci.yaml) right, since it compares each commit on master with its first parent.
 
-Rejected: a full run on every push, whose cost doesn't follow the diff; a full run at release, which lets master hold a survivor; a scheduled run, which reports after the merge; a rule for people or agents alone, since one was once skipped and once run on every change. Accepted: a survivor shows only at the merge, so its fix costs another queued run.
+Rejected: a full run on every push, whose cost doesn't follow the diff; a full run at release, which lets master hold a survivor; a scheduled run, which reports after the merge; a rule for people or agents alone, since one was once skipped and once run on every change; a diff-scoped run of only the lines a pull request adds, locally or on every push. A diff-scoped run can't see a pull request that changes only tests, though its tests may stop killing mutants of unchanged code, nor a deleted guard, since a deleted line makes no mutant, nor a condition spanning an unchanged line, since Stryker mutates only code wholly inside a range; its base, master or the parent commit, was also once picked wrong. Accepted: the local run costs as much as the queue's, little here, where pull requests are large and merges few.
 
 `--incremental` retests only what changed. After an edit to the tests alone it can keep a stale survivor, such as a module-level constant the new test now pins. Final numbers come from a run without it or with `--force`. So `--incremental` is for local iteration only.
-
-## Diff-scoped run
-
-`pnpm mutate:changed [base]` ([`mutate-changed.ts`](../tooling/mutate-changed.ts)) mutates only the lines added since `base`. The default base is where the branch left `origin/master`.
-
-- Whitespace-only changes count as unchanged, so a reformat or reindent doesn't demand tests for logic it didn't touch.
-- It keeps the changed files the `mutate` globs of the config select, exclusions included, since a `--mutate` list replaces those globs. Each added hunk goes to Stryker as a line range.
-- With nothing left it exits 0 without starting Stryker. Otherwise it runs without `--incremental`.
-
-It runs locally once, right before the merge ([the gate](../../AGENTS.md#the-gate)), so a survivor in new code shows before the queue's full run. CI doesn't run it: the full run covers its lines and its gaps. Rejected: running it on every push, which mutated the whole pull request again each time, about 2,000 mutants on a long branch.
-
-## Accepted gaps of the diff-scoped run
-
-- A pull request that changes only tests mutates nothing, though its tests may have stopped killing mutants of unchanged code.
-- A deleted line produces no mutant, so the run says nothing about code whose guard was removed.
-- Stryker makes a mutant only for code lying wholly inside one range. A condition or block that also spans an unchanged line isn't mutated, even where it joins an added guard to existing code.
-- The [sandbox gap](#the-sandbox) applies to it as to a full run.
-
-The merge queue's full run catches the first and third.
 
 ## Survivors
 

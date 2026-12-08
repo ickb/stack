@@ -34,7 +34,7 @@ For a material revision:
 Judge every run below by its exit code. Each runs at its own point, not earlier:
 
 - **Each change:** the [whole gate](scripts/README.md#what-the-gate-enforces), `CI=true pnpm check`. A pull request's head must pass it. Gating each commit on its own tree is recommended, so that a revert or `git bisect` lands on a working tree, but not required: a rebase that rewrites many commits needs only its head gated.
-- **Once, right before the owner merges:** `pnpm mutate:changed` locally, on the lines the pull request adds, so a survivor in new code shows before the merge queue's long run.
+- **Once, right before the owner merges:** the full `pnpm mutate` locally, so a survivor shows before the merge queue's run.
 - **In CI, not by hand:** each push runs the gate and `pnpm fresh`; the merge queue runs the full `pnpm mutate` on the commit that lands and merges only if it passes ([mutation testing](scripts/docs/mutation_testing.md)).
 
 Keep each commit small and scoped to one concern. Its message explains the concern and what it prevents. Changes share a commit only when they share that reason to change.

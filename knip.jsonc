@@ -2,12 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": [
-        "scripts/tooling/build/rewrite-dts-imports.ts!",
-        // Development only: it runs Stryker, a devDependency.
-        "scripts/tooling/mutate-changed.ts",
-        "scripts/test/**/*.ts",
-      ],
+      "entry": ["scripts/tooling/build/rewrite-dts-imports.ts!", "scripts/test/**/*.ts"],
       "includeEntryExports": true,
       "project": ["scripts/**/*.ts", "!scripts/test/**!", "*.config.{ts,mts}"],
     },
