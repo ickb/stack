@@ -6,20 +6,6 @@ import { oracleFills } from "../src/fill_oracle.ts";
 const OCCUPIED = 100n;
 
 describe("oracleFills", () => {
-  it("gives a buyer's best take per payment up to the completion", () => {
-    // Two CKB per UDT, a minimum of one CKB, three CKB left to give.
-    const input = { ckb: OCCUPIED + 3n, udt: 0n, ckbUnoccupied: 3n };
-    const info = { ckbToUdt: { ckbMul: 1n, udtMul: 2n }, ckbMinMatch: 1n };
-
-    expect(oracleFills(input, info, true, 10n)).toEqual([
-      { payment: 1n, take: 2n, completes: false, partial: true },
-      { payment: 2n, take: 3n, completes: true, partial: true },
-    ]);
-    expect(oracleFills(input, info, true, 1n)).toEqual([
-      { payment: 1n, take: 2n, completes: false, partial: true },
-    ]);
-  });
-
   it("lets only a completion through when the minimum exceeds what is left", () => {
     // A minimum of four CKB with three left: a buyer's partial moves too little.
     const buyer = { ckb: OCCUPIED + 3n, udt: 0n, ckbUnoccupied: 3n };

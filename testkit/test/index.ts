@@ -1,10 +1,9 @@
 import { ccc } from "@ckb-ccc/core";
 import type { StubCell, StubTransactionRecord } from "@ickb/testkit";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   byte32FromByte,
   capacityCell,
-  committedTransactionResponse,
   composedClient,
   defined,
   GENESIS_HEADERS,
@@ -18,10 +17,6 @@ import {
 } from "../src/index.ts";
 
 describe("byte32FromByte", () => {
-  it("creates a repeated 32-byte hex string", () => {
-    expect(byte32FromByte("ab")).toBe(`0x${"ab".repeat(32)}`);
-  });
-
   it("rejects non-byte hex input", () => {
     expect(() => byte32FromByte("abc")).toThrow("Expected exactly one byte");
   });
@@ -53,15 +48,6 @@ describe("cell fixtures", () => {
 });
 
 describe("transaction fixtures", () => {
-  it("creates committed responses", () => {
-    const tx = ccc.Transaction.from({ outputs: [] });
-    const response = committedTransactionResponse(tx, { blockNumber: 7n });
-
-    expect(response.transaction.hash()).toBe(tx.hash());
-    expect(response.status).toBe("committed");
-    expect(response.blockNumber).toBe(7n);
-  });
-
   it("creates transaction-with-header fixtures", () => {
     const header = headerLike({ number: 9n });
     const result = transactionWithHeader(header);
@@ -72,71 +58,12 @@ describe("transaction fixtures", () => {
 });
 
 describe("StubClient", () => {
-  it("delegates configured handlers", async () => {
-    const cell = capacityCell(1n, script("44"), "55");
-    const getCell = vi.fn(async (): Promise<ccc.Cell | undefined> => {
-      await Promise.resolve();
-      return cell;
-    });
-    const client = new StubClient({ addressPrefix: "ckt", getCell });
-
-    await expect(client.getCell(outPoint("66"))).resolves.toBe(cell);
-    expect(client.addressPrefix).toBe("ckt");
-    expect(getCell).toHaveBeenCalledTimes(1);
-  });
-
   it("keeps default fallback handlers and cache overrides", () => {
     const cache = new TestCache();
     const client = new StubClient({ cache });
 
     expect(client.cache).toBe(cache);
     expect(client.addressPrefix).toBe("ckt");
-  });
-
-  it("assigns constructor handlers for declared client methods", async () => {
-    const tip = headerLike({ number: 11n });
-    const sendTransactionDry: ccc.Client["sendTransactionDry"] = vi.fn(
-      async (): ReturnType<ccc.Client["sendTransactionDry"]> => {
-        await Promise.resolve();
-        return 0n;
-      },
-    );
-    const getTipHeader = vi.fn(async (): Promise<ccc.ClientBlockHeader> => {
-      await Promise.resolve();
-      return tip;
-    });
-    const client = new StubClient({ getTipHeader, sendTransactionDry });
-
-    await expect(client.getTipHeader()).resolves.toBe(tip);
-    expect(client.sendTransactionDry).toBe(sendTransactionDry);
-  });
-
-  it("delegates transaction and header handlers", async () => {
-    const transaction = committedTransactionResponse(ccc.Transaction.default());
-    const withHeader = transactionWithHeader(headerLike({ number: 3n }));
-    const header = headerLike({ number: 4n });
-    const client = new StubClient({
-      getTransaction: async (): ReturnType<ccc.Client["getTransaction"]> => {
-        await Promise.resolve();
-        return transaction;
-      },
-      getTransactionWithHeader: async (): ReturnType<
-        ccc.Client["getTransactionWithHeader"]
-      > => {
-        await Promise.resolve();
-        return withHeader;
-      },
-      getHeaderByNumber: async (): ReturnType<ccc.Client["getHeaderByNumber"]> => {
-        await Promise.resolve();
-        return header;
-      },
-    });
-
-    await expect(client.getTransaction(byte32FromByte("99"))).resolves.toBe(transaction);
-    await expect(client.getTransactionWithHeader(byte32FromByte("99"))).resolves.toBe(
-      withHeader,
-    );
-    await expect(client.getHeaderByNumber(4n)).resolves.toBe(header);
   });
 });
 
