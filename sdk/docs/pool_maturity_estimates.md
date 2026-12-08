@@ -28,6 +28,7 @@ The demand is this order plus every fillable seller priced at least as well. The
 
 - **A thin pool:** with a seller sitting, the date can move to the next claim, even if a bot could fill within a turn.
 - **Sitting buyers:** a buyer date reads no book, so only `isLate` shows a buyer the bot leaves sitting.
+- **A bot without iCKB:** a buyer date assumes the bot already holds the iCKB for the part under a cap, so a bot without it spends its first turn depositing and can fill a turn after the date, which then reads `isLate` ([the bot simulation](../node/test/bot/simulation_properties.ts) holds it to two turns plus one per whole cap).
 - **Sustained selling:** the seller date runs optimistic. Wallets withdraw pool deposits far ahead of the bot. A deposit whose window passes while the bot is down waits a cycle. The bot also keeps part of its iCKB. A model change waits for a mainnet journal showing the gap.
 
 The default order fee, 0.01%, buys a window for a bot to fill a buy before DAO growth wears its incentive away. It's not a promise that the order completes. A buy too large for that window is refused ([the buy limit](transaction_completion.md#the-buy-limit)).
