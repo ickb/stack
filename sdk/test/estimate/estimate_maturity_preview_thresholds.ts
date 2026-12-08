@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   estimateIckbToCkbOrder,
   orderFeeThreshold,
@@ -7,10 +7,6 @@ import {
 import { Ratio } from "../../src/order/ratio.ts";
 import { headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
 import { ESTIMATE_SUITE, quote } from "./support/estimate_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe(ESTIMATE_SUITE, () => {
   it("prices an order whose default fee is under the threshold at a dust fee", () => {

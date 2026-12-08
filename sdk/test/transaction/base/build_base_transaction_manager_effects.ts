@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildBaseTransaction } from "../../../src/build.ts";
 import { OWNED_OWNER } from "../../../src/constants.ts";
 import type { DepositCell, ReceiptCell } from "../../../src/logic.ts";
@@ -15,10 +15,6 @@ import {
   receiptCell,
 } from "../../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
 import { baseTip, headerLike } from "./support/sdk_core_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 interface RealBaseTransactionEffects {
   botLock: ccc.Script;

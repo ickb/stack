@@ -1,16 +1,12 @@
 import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildBaseTransaction } from "../../../src/build.ts";
 import { projectState } from "../../../src/conversion/projection.ts";
 import { internalsOf } from "../../../src/internal.ts";
 import { projectionOrderGroup } from "../../conversion/planning/support/sdk_order_support.ts";
 import { receiptValue } from "../../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe("projectState", () => {
   it("collects at most 128 orders in one transaction, the rest the next", () => {

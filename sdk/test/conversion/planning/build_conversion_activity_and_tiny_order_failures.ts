@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { script, StubClient } from "@ickb/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { completeTransaction } from "../../../src/complete.ts";
 import { broadcastBeforeOf } from "../../../src/internal.ts";
@@ -17,10 +17,6 @@ vi.mock(import("../../../src/complete.ts"), async (importOriginal) =>
     await import("../deposits_and_limits/support/passthrough_completion.ts")
   ).passthroughCompletion(await importOriginal()),
 );
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const CKB_TO_ICKB = "ckb-to-ickb";
 const ICKB_TO_CKB = "ickb-to-ckb";

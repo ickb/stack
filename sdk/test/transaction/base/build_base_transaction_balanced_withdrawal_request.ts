@@ -1,15 +1,11 @@
 import { ccc } from "@ckb-ccc/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildBaseTransaction } from "../../../src/build.ts";
 import { OWNED_OWNER } from "../../../src/constants.ts";
 import { baseTransactionFixture } from "../../conversion/deposits_and_limits/support/sdk_fixture_support.ts";
 import { placeholderOrder } from "../../conversion/planning/support/sdk_order_support.ts";
 import { depositCell } from "../../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
 import { baseTip, hash } from "./support/sdk_core_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe("buildBaseTransaction", () => {
   it("accepts withdrawal requests after balanced caller activity", () => {

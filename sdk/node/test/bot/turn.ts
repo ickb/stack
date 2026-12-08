@@ -43,7 +43,6 @@ vi.mock(import("../../../src/state.ts"), async (importOriginal) => ({
 }));
 
 afterEach(() => {
-  vi.restoreAllMocks();
   vi.useRealTimers();
   process.exitCode = undefined;
 });

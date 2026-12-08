@@ -1,13 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { estimateIckbToCkbOrder } from "../../src/conversion/estimate.ts";
 import { BOT_TURN_MS } from "../../src/conversion/maturity.ts";
 import { CKB_MIN_MATCH_LOG_DEFAULT } from "../../src/order/info.ts";
 import { headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
 import { ESTIMATE_SUITE, quote, sittingSeller } from "./support/estimate_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe(ESTIMATE_SUITE, () => {
   it("prices an order whose default fee clears the threshold at that fee, not the dust one", () => {

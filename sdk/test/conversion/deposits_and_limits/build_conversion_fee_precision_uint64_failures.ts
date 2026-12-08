@@ -1,12 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
 import { stubSigner } from "./support/sdk_fixture_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const AMOUNT_TOO_SMALL = "amount-too-small";
 

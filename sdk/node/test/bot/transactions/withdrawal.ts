@@ -7,7 +7,7 @@ import { broadcastBeforeOf, internalsOf } from "../../../../src/internal.ts";
 import type { DepositCell } from "../../../../src/logic.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ICKB_WITHDRAW_ABOVE } from "../../../src/bot/policy.ts";
 import { buildTransaction } from "../../../src/bot/transaction.ts";
 import type { Runtime } from "../../../src/bot/types.ts";
@@ -22,10 +22,6 @@ import {
   readyDeposit,
   testWithdrawal,
 } from "../fixtures/bot.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 /** Completion that funds every core carrying at most `maxRequests` withdrawal requests. */
 function completingUpTo(maxRequests: number): Runtime["completeTransaction"] {

@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import * as completion from "../../../src/complete.ts";
 import {
@@ -30,10 +30,6 @@ import {
   nativeUdtCell,
   plainCapacityCell,
 } from "../withdrawal_quotes/support/sdk_cell_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const ICKB_TO_CKB = "ickb-to-ckb";
 // Typed unknown so the matcher's `any` stays out of the asserted object.

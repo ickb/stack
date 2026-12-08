@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ICKB_LOGIC } from "../../../src/constants.ts";
 import {
   MAX_COLLECTED_ORDERS,
@@ -39,10 +39,6 @@ import {
 } from "../../conversion/withdrawal_quotes/support/sdk_cell_support.ts";
 import { fillableBuyer, HALF_PRICE } from "../../estimate/support/estimate_support.ts";
 import { baseTip, state } from "../../transaction/base/support/sdk_core_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const EMPTY_ACCOUNT: AccountState = {
   capacityCells: [],

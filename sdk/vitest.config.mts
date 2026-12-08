@@ -5,5 +5,7 @@ export default defineConfig({
     // Every file under test/ is a suite except the shared helpers beside them.
     include: ["test/**/*.{ts,tsx}"],
     exclude: ["**/support/**", "**/fixtures/**"],
+    // Before each test, as an afterEach in every file that spies did.
+    restoreMocks: true,
   },
 });

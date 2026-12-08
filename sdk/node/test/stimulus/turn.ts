@@ -139,7 +139,6 @@ beforeEach(() => {
 
 afterEach(() => {
   process.exitCode = undefined;
-  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 

@@ -1,12 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { estimateIckbToCkbOrder } from "../../src/conversion/estimate.ts";
 import { Ratio } from "../../src/order/ratio.ts";
 import { headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
 import { ESTIMATE_SUITE } from "./support/estimate_support.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe(ESTIMATE_SUITE, () => {
   it("returns no iCKB-to-CKB estimate when both default and dust estimates are missing", () => {

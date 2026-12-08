@@ -17,7 +17,6 @@ vi.mock(import("../../../src/complete.ts"), async (importOriginal) =>
 );
 
 afterEach(() => {
-  vi.restoreAllMocks();
   // Back to the passthrough the factory gave it.
   vi.mocked(completeTransaction).mockReset();
 });

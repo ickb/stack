@@ -1,4 +1,4 @@
-import { afterEach, describe, it, vi } from "vitest";
+import { describe, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { CKB_MIN_MATCH_LOG_DEFAULT } from "../../../src/order/info.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
@@ -16,10 +16,6 @@ vi.mock(import("../../../src/complete.ts"), async (importOriginal) =>
     await import("../deposits_and_limits/support/passthrough_completion.ts")
   ).passthroughCompletion(await importOriginal()),
 );
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const ICKB_TO_CKB = "ickb-to-ckb";
 

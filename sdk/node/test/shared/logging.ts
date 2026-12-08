@@ -1,11 +1,7 @@
 import { byte32FromByte } from "@ickb/testkit";
 import process from "node:process";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { toJsonLogRecord, writeJsonLine } from "../../src/shared/logging.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 function writtenLine(write: () => void): Record<string, unknown> {
   const stdoutWrite = vi.spyOn(process.stdout, "write").mockImplementation(() => true);

@@ -2,15 +2,11 @@ import { ccc } from "@ckb-ccc/core";
 import { DAO, ICKB_LOGIC } from "../../../../src/constants.ts";
 import { receiptPhase2Capacity } from "../../../../src/logic.ts";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ICKB_REFILL_BELOW } from "../../../src/bot/policy.ts";
 import { buildTransaction } from "../../../src/bot/transaction.ts";
 import { CKB_RESERVE } from "../../../src/shared/reserve.ts";
 import { botRuntime, botState, marketOrder } from "../fixtures/bot.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const RICH_CKB = ccc.fixedPointFrom(500_000);
 

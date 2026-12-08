@@ -3,7 +3,7 @@ import { completeTransaction } from "../../../../src/complete.ts";
 import { partialOrderFee } from "../../../../src/order/fee.ts";
 
 import { StubClient } from "@ickb/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildTransaction } from "../../../src/bot/transaction.ts";
 import { CKB_RESERVE } from "../../../src/shared/reserve.ts";
 import {
@@ -21,10 +21,6 @@ import {
 vi.mock(import("../../../../src/order/order.ts"), async (importOriginal) => {
   const original = await importOriginal();
   return { ...original, addMatch: vi.fn(original.addMatch) };
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe("buildTransaction matching", () => {

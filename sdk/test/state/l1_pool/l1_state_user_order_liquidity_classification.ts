@@ -1,6 +1,6 @@
 import { ccc } from "@ckb-ccc/core";
 import { script } from "@ickb/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WALLET_LOCK_UP } from "../../../src/dao.ts";
 import { findOrders } from "../../../src/order/order.ts";
 import { readRawState } from "../../../src/state.ts";
@@ -14,10 +14,6 @@ vi.mock(import("../../../src/order/order.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   findOrders: vi.fn(),
 }));
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe("readRawState", () => {
   it("does not classify user-owned matchable orders as system liquidity", async () => {

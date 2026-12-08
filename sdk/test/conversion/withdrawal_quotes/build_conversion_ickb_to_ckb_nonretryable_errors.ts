@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import { requestWithdrawal } from "../../../src/owned_owner.ts";
 import { state } from "../../transaction/base/support/sdk_core_support.ts";
@@ -10,10 +10,6 @@ import { projectionReadyDeposit } from "./support/sdk_cell_support.ts";
 vi.mock(import("../../../src/owned_owner.ts"), async (importOriginal) => {
   const original = await importOriginal();
   return { ...original, requestWithdrawal: vi.fn(original.requestWithdrawal) };
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 const WITHDRAWAL_FAILED = "withdrawal failed";
