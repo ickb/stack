@@ -196,10 +196,3 @@ export async function resolveOrderGroupFixture(cells: {
   }
   return groups[0];
 }
-
-export const placeholderOrder = projectionOrderGroup({
-  ckbValue: 0n,
-  udtValue: 0n,
-  isDualRatio: false,
-  isMatchable: false,
-});

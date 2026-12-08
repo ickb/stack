@@ -253,8 +253,6 @@ class TestEpoch extends ccc.Epoch {
     return this.unix;
   }
 }
-
-export const placeholderReceipt = receiptValue(0n, 0n, "21");
 export const placeholderWithdrawal = withdrawalValue({
   ckbValue: 0n,
   isReady: true,

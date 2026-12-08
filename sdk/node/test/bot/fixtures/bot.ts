@@ -16,8 +16,6 @@ import {
 } from "../../../../src/logic.ts";
 import { OrderCell, OrderGroup } from "../../../../src/order/cells.ts";
 import { Info } from "../../../../src/order/info.ts";
-import type { Match } from "../../../../src/order/matcher.ts";
-import { findOrders } from "../../../../src/order/order.ts";
 import { OrderData } from "../../../../src/order/order_data.ts";
 import { Ratio } from "../../../../src/order/ratio.ts";
 import { OwnerDataCodec, WithdrawalGroup } from "../../../../src/owned_owner.ts";
@@ -27,13 +25,11 @@ import { ckbFromUdt, ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
 
 import {
   byte32FromByte,
-  committedTransactionResponse,
   defined,
   FRESH_BLOCK,
   headerLike,
   script,
   StubClient,
-  type StubCell,
 } from "@ickb/testkit";
 import type { Runtime } from "../../../src/bot/types.ts";
 
@@ -53,7 +49,6 @@ export const FUNDED_CHANGE = ccc.fixedPointFrom(2000);
 export const NETWORK_FEE = 1000n;
 /** An iCKB balance inside the band: above the refill line, below the withdrawal line. */
 export const BAND_ICKB_BALANCE = ccc.fixedPointFrom(50_000);
-export const NO_DEPOSITS: DepositCell[] = [];
 
 /** The bot tests' tip: epoch zero, so a deposit's claim is `minutesOut` on the nominal epoch. */
 export const BOT_TIP = headerLike({ epoch: [0n, 0n, 1n] });
@@ -104,19 +99,6 @@ export function testReceipt(byte: string): ReceiptCell {
   });
   const { capacity } = cell.cellOutput;
   return { cell, ckbValue: capacity, udtValue: ICKB_DEPOSIT_CAP, header: BOT_TIP };
-}
-
-/** A partial that pays the matcher `ckbDelta` CKB and `udtDelta` iCKB out of a real order. */
-export async function testMatch(
-  byte: string,
-  { ckbDelta = 0n, udtDelta = 0n }: { ckbDelta?: bigint; udtDelta?: bigint } = {},
-): Promise<Match["partials"][number]> {
-  const group = await testOrderGroup(byte);
-  return {
-    group,
-    ckbOut: group.order.ckbValue - ckbDelta,
-    udtOut: group.order.udtValue - udtDelta,
-  };
 }
 
 /**
@@ -310,64 +292,6 @@ export function botState(overrides: Partial<StateInternals> = {}): StateInternal
     ickbAvailable: 0n,
     ...overrides,
   };
-}
-
-/**
- * An order carrying 100 CKB and 1000 iCKB under the testnet order scripts, produced by the
- * resolver because the builders accept nothing else; its master sits one output later.
- */
-async function testOrderGroup(byte: string): Promise<OrderGroup> {
-  const outputData = OrderData.from({
-    udtValue: ccc.fixedPointFrom(1000),
-    master: { type: "relative", value: { distance: 1n, padding: new Uint8Array(32) } },
-    info: {
-      ckbToUdt: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
-      udtToCkb: Ratio.empty(),
-      ckbMinMatchLog: 0,
-    },
-  }).toBytes();
-  const minimal = ccc.Cell.from({
-    outPoint: { txHash: hash(byte), index: 1n },
-    cellOutput: { lock: ORDER, type: ICKB_UDT },
-    outputData,
-  });
-  const order = ccc.Cell.from({
-    outPoint: minimal.outPoint,
-    cellOutput: {
-      capacity: minimal.cellOutput.capacity + ccc.fixedPointFrom(100),
-      lock: ORDER,
-      type: ICKB_UDT,
-    },
-    outputData,
-  });
-  const master = ccc.Cell.from({
-    outPoint: { txHash: hash(byte), index: 2n },
-    cellOutput: { capacity: ccc.fixedPointFrom(74), lock: script("54"), type: ORDER },
-    outputData: "0x",
-  });
-  const mint = ccc.Transaction.default();
-  mint.outputs.push(
-    ccc.CellOutput.from({ capacity: 0n, lock: script("00") }),
-    order.cellOutput,
-    master.cellOutput,
-  );
-  mint.outputsData.push("0x", order.outputData, master.outputData);
-  const client = new StubClient({
-    cache: new ccc.ClientCacheMemory(),
-    cells: (query): readonly StubCell[] => [
-      query.script_type === "lock" ? order : master,
-    ],
-    getTransaction: async (): ReturnType<ccc.Client["getTransaction"]> => {
-      await Promise.resolve();
-      return committedTransactionResponse(mint);
-    },
-  });
-  const groups = await findOrders(client);
-  const group = groups[0];
-  if (group === undefined || groups.length !== 1) {
-    throw new Error("Expected one resolver-produced order fixture");
-  }
-  return group;
 }
 
 export type L1AccountState = Awaited<ReturnType<typeof readRawState>>;

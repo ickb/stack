@@ -66,15 +66,6 @@ export function successfulPlan(overrides: Partial<SuccessfulPlan> = {}): Success
   };
 }
 
-export function collectionPlan(): ickb.ConversionTransactionResult {
-  return {
-    ok: true,
-    tx: txWithInput("aa"),
-    networkFee: 1n,
-    conversionKind: "collect-only",
-  };
-}
-
 export function failedPlan(
   reason:
     | "insufficient-ckb"

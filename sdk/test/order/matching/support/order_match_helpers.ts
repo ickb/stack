@@ -9,29 +9,6 @@ import { Ratio } from "../../../../src/order/ratio.ts";
 import { Relative } from "../../../../src/order/relative.ts";
 import { makeOrderCell } from "./order_order_helpers.ts";
 
-type ExactAdjustedConversionArgs = [
-  isCkb2Udt: boolean,
-  ratio: Ratio,
-  amount: ccc.FixedPoint,
-  fee: bigint,
-  feeBase: bigint,
-];
-
-export function exactAdjustedConversion(
-  ...[isCkb2Udt, ratio, amount, fee, feeBase]: ExactAdjustedConversionArgs
-): ccc.FixedPoint {
-  let { ckbScale: aScale, udtScale: bScale } = ratio;
-  if (!isCkb2Udt) {
-    [aScale, bScale] = [bScale, aScale];
-  }
-  aScale *= feeBase - fee;
-  bScale *= feeBase;
-  const divisor = ccc.gcd(aScale, bScale);
-  aScale /= divisor;
-  bScale /= divisor;
-  return (amount * aScale + bScale - 1n) / bScale;
-}
-
 export function fullMatchOutput(
   isCkb2Udt: boolean,
   info: Info,
@@ -93,9 +70,6 @@ export function makeUdtToCkbOrder(options?: {
       FRESH_BLOCK,
     ),
   );
-}
-export function resolvedOrderGroups(orders: OrderCell[]): OrderGroup[] {
-  return orders.map(resolvedOrderGroup);
 }
 
 export function resolvedOrderGroup(order: OrderCell): OrderGroup {

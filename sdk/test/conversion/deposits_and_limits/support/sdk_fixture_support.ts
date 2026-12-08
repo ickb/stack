@@ -9,7 +9,6 @@ import {
 } from "@ickb/testkit";
 import { expect } from "vitest";
 
-import { buildConversionTransaction } from "../../../../src/build.ts";
 import type {
   CompletedTransaction,
   CompleteTransactionResult,
@@ -19,16 +18,8 @@ import type { ConversionTransactionResult } from "../../../../src/conversion/typ
 import type { DepositCell } from "../../../../src/logic.ts";
 import { OrderCell } from "../../../../src/order/cells.ts";
 import type { Info } from "../../../../src/order/info.ts";
-import type { Ratio } from "../../../../src/order/ratio.ts";
 import type { WithdrawalGroup } from "../../../../src/owned_owner.ts";
-import { ICKB_DEPOSIT_CAP } from "../../../../src/udt.ts";
-import {
-  baseClient,
-  hash,
-  state,
-} from "../../../transaction/base/support/sdk_core_support.ts";
-
-const ICKB_TO_CKB = "ickb-to-ckb";
+import { baseClient, hash } from "../../../transaction/base/support/sdk_core_support.ts";
 const GENESIS_AR = 10000000000000000n;
 const DIRECT_PLUS_ORDER = "direct-plus-order";
 
@@ -132,26 +123,6 @@ export function mintedOrders(
         info: order.data.info,
       };
     });
-}
-
-export async function expectIckbToCkbDirectPlusOrder(options: {
-  deposits: DepositCell[];
-  withdrawn: DepositCell[];
-  exchangeRatio: ReturnType<typeof Ratio.from>;
-  order: object;
-}): Promise<void> {
-  const result = await buildConversionTransaction(
-    stubSigner,
-    state({
-      exchangeRatio: options.exchangeRatio,
-      poolDeposits: options.deposits,
-      ckbAvailable: 0n,
-      ickbAvailable: ICKB_DEPOSIT_CAP,
-    }),
-    ICKB_TO_CKB,
-    ICKB_DEPOSIT_CAP,
-  );
-  expectDirectPlusOrder(result, options.withdrawn, options.order);
 }
 
 /** A direct-plus-order conversion: it requests `withdrawn` and mints the one `order`. */
