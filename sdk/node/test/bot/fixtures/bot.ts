@@ -135,21 +135,24 @@ export function orderGroup({
   ckb,
   udt,
   info,
+  txHash = hash(byte),
 }: {
   byte: string;
   ckb: bigint;
   udt: bigint;
   info: Info;
+  /** The mint's hash, for a test needing more orders than one byte names. */
+  txHash?: ccc.Hex;
 }): OrderGroup | undefined {
   // A mint order: its master sits one output later in the same transaction.
-  const masterOutPoint = { txHash: hash(byte), index: 1n };
+  const masterOutPoint = { txHash, index: 1n };
   const outputData = OrderData.from({
     udtValue: udt,
     master: { type: "relative", value: { distance: 1n, padding: new Uint8Array(32) } },
     info,
   }).toBytes();
   const minimal = ccc.Cell.from({
-    outPoint: { txHash: hash(byte), index: 0n },
+    outPoint: { txHash, index: 0n },
     cellOutput: { lock: ORDER, type: ICKB_UDT },
     outputData,
   });
