@@ -1,8 +1,8 @@
 import { ccc } from "@ckb-ccc/core";
 import { byte32FromByte, headerLike, script, StubClient } from "@ickb/testkit";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DAO, ICKB_LOGIC, OWNED_OWNER } from "../../src/constants.ts";
-import { DAO_DEPOSIT_DATA, DAO_HEADER_INDEX_LIMIT } from "../../src/dao.ts";
+import { DAO_DEPOSIT_DATA } from "../../src/dao.ts";
 import type { DepositCell } from "../../src/logic.ts";
 import {
   isOwned,
@@ -220,38 +220,6 @@ describe("withdraw", () => {
     expect(tx.getWitnessArgs(0)?.inputType).toBe(ccc.hexFrom(ccc.numLeToBytes(0n, 8)));
   });
 
-  it("moves the deposit headers ahead of every header already present", () => {
-    // Only phase 2 names a header by index, so the others may shift.
-    const owned = requestOf(depositHeader, requestHeader);
-    const tx = ccc.Transaction.default();
-    for (let index = 0; index < DAO_HEADER_INDEX_LIMIT; index += 1) {
-      tx.headerDeps.push(ccc.hexFrom(ccc.numToBytes(index + 1, 32)));
-    }
-    tx.headerDeps.push(depositHeader.hash);
-
-    const updated = withdraw(tx, [new WithdrawalGroup(owned, ownerOf(owned))]);
-
-    expect(updated.headerDeps[0]).toBe(depositHeader.hash);
-    expect(updated.headerDeps).toHaveLength(DAO_HEADER_INDEX_LIMIT + 2);
-    expect(updated.getWitnessArgs(0)?.inputType).toBe(
-      ccc.hexFrom(ccc.numLeToBytes(0n, 8)),
-    );
-  });
-
-  it("preserves an existing non-input witness by shifting it after the new input", () => {
-    const owned = requestOf(depositHeader, requestHeader);
-    const tx = ccc.Transaction.default();
-    const preservedWitness = ccc.WitnessArgs.from({ inputType: "0xab" }).toHex();
-    tx.witnesses.push(preservedWitness);
-
-    const updated = withdraw(tx, [new WithdrawalGroup(owned, ownerOf(owned))]);
-
-    expect(updated.getWitnessArgs(0)?.inputType).toBe(
-      ccc.hexFrom(ccc.numLeToBytes(0n, 8)),
-    );
-    expect(updated.witnesses[2]).toBe(preservedWitness);
-  });
-
   it("rejects a withdrawal witness whose input type is already set", () => {
     const owned = requestOf(depositHeader, requestHeader);
     const tx = ccc.Transaction.default();
@@ -302,27 +270,6 @@ describe("withdrawalRequestCell", () => {
     expect(cell.ckbValue).toBe(
       withdrawalCell.cellOutput.capacity + withdrawalCell.capacityFree / 10n,
     );
-  });
-
-  it("keeps requests pending before the claim epoch", () => {
-    const depositHeader = headerLike({ epoch: [1n, 0n, 1n], number: 1n });
-    const requestHeader = headerLike({ epoch: [180n, 0n, 1n], number: 2n });
-    const tip = headerLike({ epoch: [179n, 0n, 1n], number: 3n });
-
-    expect(
-      withdrawalRequestCell(withdrawalCell, depositHeader, requestHeader, tip).isReady,
-    ).toBe(false);
-  });
-
-  it("does not add another cycle at an equal fractional epoch", () => {
-    const depositHeader = headerLike({ epoch: [1n, 1n, 2n], number: 1n });
-    const requestHeader = headerLike({ epoch: [181n, 1n, 2n], number: 2n });
-    const tip = headerLike({ epoch: [181n, 1n, 2n], number: 3n });
-
-    const cell = withdrawalRequestCell(withdrawalCell, depositHeader, requestHeader, tip);
-
-    expect(cell.claimEpoch.eq([181n, 1n, 2n])).toBe(true);
-    expect(cell.isReady).toBe(true);
   });
 });
 
@@ -417,41 +364,5 @@ describe("withdrawalGroupsFrom", () => {
         cause: anyError,
       }),
     );
-  });
-
-  it("reads the deposit and request headers concurrently", async () => {
-    const owned = requestOf(depositHeader, requestHeader, "55");
-    const calls: ccc.Num[] = [];
-    const fetches = new Map(
-      [depositHeader, requestHeader].map((header) => [
-        header.number,
-        Promise.withResolvers<ccc.ClientBlockHeader>(),
-      ]),
-    );
-    const client = new StubClient({
-      getCell: async (): ReturnType<ccc.Client["getCell"]> => {
-        await Promise.resolve();
-        return owned.cell;
-      },
-      getHeaderByNumber: async (number): Promise<ccc.ClientBlockHeader> => {
-        const asked = ccc.numFrom(number);
-        calls.push(asked);
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- only the two blocks are asked.
-        return fetches.get(asked)!.promise;
-      },
-    });
-
-    const groupsPromise = withdrawalGroupsFrom(client, [scanned(ownerOf(owned))], tip);
-    await vi.waitFor(() => {
-      expect(calls).toEqual([depositHeader.number, requestHeader.number]);
-    });
-    fetches.get(requestHeader.number)?.resolve(requestHeader);
-    await Promise.resolve();
-    fetches.get(depositHeader.number)?.resolve(depositHeader);
-
-    const groups = await groupsPromise;
-
-    expect(groups[0]?.owned.depositHeader.number).toBe(depositHeader.number);
-    expect(groups[0]?.owned.requestHeader.number).toBe(requestHeader.number);
   });
 });

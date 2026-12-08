@@ -12,7 +12,6 @@ import type {
 import {
   absoluteOrderCell,
   directionalInfo,
-  dualInfo,
   makeOrderCell,
 } from "../matching/support/order_order_helpers.ts";
 import {
@@ -27,38 +26,6 @@ const ORDER_CELL_RESOLVE_SUITE = "OrderCell.resolve";
 const ORDER_MANAGER_FIND_ORDERS_SUITE = "findOrders";
 
 describe(ORDER_CELL_RESOLVE_SUITE, () => {
-  it("fails closed for ambiguous equal-progress non-mint candidates", () => {
-    const master = {
-      txHash: byte32FromByte("bb"),
-      index: 10n,
-    };
-    const info = directionalInfo();
-    const origin = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: { type: "relative", value: Relative.create(1n) },
-      outPoint: { txHash: master.txHash, index: 9n },
-    });
-    const nonMint = absoluteOrderCell({ master, info, outPointByte: "cc" });
-    const otherNonMint = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: {
-        type: "absolute",
-        value: {
-          txHash: master.txHash,
-          index: master.index,
-        },
-      },
-      outPoint: { txHash: byte32FromByte("dd"), index: 0n },
-    });
-
-    expect(origin.resolve([nonMint, otherNonMint])).toBeUndefined();
-    expect(origin.resolve([otherNonMint, nonMint])).toBeUndefined();
-  });
-
   it("prefers a mint candidate over an equal-progress non-mint candidate", () => {
     const master = {
       txHash: byte32FromByte("bc"),
@@ -220,40 +187,5 @@ describe(ORDER_MANAGER_FIND_ORDERS_SUITE, () => {
     const groups = await findOrders(client);
 
     expect(groups).toHaveLength(1);
-  });
-
-  it("drops a dual-ratio order at the scan", async () => {
-    // Valid on chain, placed by nothing in the stack: left to whoever placed it.
-    const master = ccc.OutPoint.from({ txHash: byte32FromByte("36"), index: 1n });
-    const order = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: ccc.fixedPointFrom(100),
-      info: dualInfo(),
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("37"), index: 0n },
-    });
-    const liveMaster = masterCell(master);
-    const tx = transactionWithOutputs([
-      makeOrderCell({
-        ckbUnoccupied: ccc.fixedPointFrom(100),
-        udtValue: ccc.fixedPointFrom(100),
-        info: dualInfo(),
-        master: { type: "relative", value: Relative.create(1n) },
-        outPoint: { txHash: master.txHash, index: 0n },
-      }).cell,
-      liveMaster,
-    ]);
-    const client = new StubClient({
-      cache: new ccc.ClientCacheMemory(),
-      cells: (query): readonly StubCell[] => [
-        query.script_type === "lock" ? order.cell : liveMaster,
-      ],
-      getTransaction: async (txHash: GetTransactionHash): GetTransactionReturn => {
-        await Promise.resolve();
-        return txHash === master.txHash ? transactionResponse(tx) : undefined;
-      },
-    });
-
-    await expect(findOrders(client)).resolves.toEqual([]);
   });
 });

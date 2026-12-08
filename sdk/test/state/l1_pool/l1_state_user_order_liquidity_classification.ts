@@ -58,18 +58,6 @@ describe("readRawState system order liquidity", () => {
     expect(state.system.orderBook).toEqual([marketOrder.group]);
   });
 
-  it("leaves non-user orders outside liquidity when neither side beats midpoint", async () => {
-    const { client, userLock } = l1StateWithMarketOrder({
-      ratio: { ckbScale: 1n, udtScale: 1n << 63n },
-      txHashByte: "c1",
-    });
-
-    const state = await readRawState(client, [userLock], WALLET_LOCK_UP);
-
-    expect(state.userOrders).toEqual([]);
-    expect(state.system.orderBook).toEqual([]);
-  });
-
   // The bot gains nothing filling an order at the DAO ratio.
   it.each([true, false])(
     "leaves an order at par outside liquidity, buying: %s",

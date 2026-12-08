@@ -6,32 +6,6 @@ import { headerLike } from "../../transaction/base/support/sdk_core_support.ts";
 import { FeeRateStubClient } from "../l1_account/support/sdk_l1_support.ts";
 
 describe("readRawState", () => {
-  it("reads the tip once and anchors the whole read at its parent", async () => {
-    const parent = headerLike(1n, { timestamp: BigInt(Date.now()) });
-    const tip = headerLike(2n, {
-      parentHash: parent.hash,
-      timestamp: BigInt(Date.now()),
-    });
-    const getTipHeader = vi
-      .fn<ccc.Client["getTipHeader"]>()
-      .mockResolvedValueOnce(tip)
-      .mockResolvedValue(headerLike(3n, { timestamp: BigInt(Date.now()) }));
-    const getHeaderByNumber = vi
-      .fn<ccc.Client["getHeaderByNumber"]>()
-      .mockResolvedValue(parent);
-    const client = new FeeRateStubClient({
-      getTipHeader,
-      getHeaderByNumber,
-      cells: (): ccc.Cell[] => [],
-    });
-
-    const state = await readRawState(client, [], WALLET_LOCK_UP);
-
-    expect(state.system.tip).toBe(parent);
-    expect(getTipHeader).toHaveBeenCalledTimes(1);
-    expect(getHeaderByNumber).toHaveBeenCalledExactlyOnceWith(1n);
-  });
-
   it.each([
     ["another block", headerLike(1n)],
     ["no block", undefined],

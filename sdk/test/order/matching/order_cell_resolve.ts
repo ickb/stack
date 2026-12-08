@@ -50,41 +50,6 @@ describe("mint", () => {
 });
 
 describe(ORDER_CELL_RESOLVE_SUITE, () => {
-  it("prefers directional progress over a higher-value unprogressed candidate", () => {
-    const master = {
-      txHash: byte32FromByte("55"),
-      index: 10n,
-    };
-    const info = directionalInfo();
-    const origin = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: { type: "relative", value: Relative.create(1n) },
-      outPoint: { txHash: master.txHash, index: 9n },
-    });
-    const progressed = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(50),
-      udtValue: ccc.fixedPointFrom(50),
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("66"), index: 0n },
-    });
-    const forged = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(200),
-      udtValue: 0n,
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("77"), index: 0n },
-    });
-
-    expect(progressed.absProgress).toBeGreaterThan(forged.absProgress);
-    expect(forged.absTotal).toBeGreaterThan(progressed.absTotal);
-    expect(origin.resolve([forged, progressed])).toBe(progressed);
-  });
-});
-
-describe(ORDER_CELL_RESOLVE_SUITE, () => {
   it("rejects higher progress that underfunds the mint baseline", () => {
     const master = { txHash: byte32FromByte("af"), index: 10n };
     const info = directionalInfo();

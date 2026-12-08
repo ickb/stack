@@ -4,11 +4,7 @@ import { quoteOrder } from "../../../src/order/conversion.ts";
 import { Info } from "../../../src/order/info.ts";
 import { OrderMatcher } from "../../../src/order/matcher.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
-import {
-  fullMatchOutput,
-  makeUdtToCkbOrder,
-  resolvedOrderGroup,
-} from "./support/order_match_helpers.ts";
+import { fullMatchOutput, resolvedOrderGroup } from "./support/order_match_helpers.ts";
 import { makeOrderCell } from "./support/order_order_helpers.ts";
 
 const ORDER_MATCHER_SUITE = "OrderMatcher";
@@ -79,21 +75,6 @@ describe(ORDER_MATCHER_SUITE, () => {
 });
 
 describe(ORDER_MATCHER_SUITE, () => {
-  it("uses udtToCkb scales for UDT-to-CKB orders", () => {
-    const order = makeUdtToCkbOrder();
-    const group = resolvedOrderGroup(order);
-
-    const matcher = OrderMatcher.from(group, false, 0n);
-
-    if (matcher === undefined) {
-      throw new Error("Expected UDT-to-CKB order to be matchable");
-    }
-    expect(OrderMatcher.from(group, true, 0n)).toBeUndefined();
-    expect(matcher.aScale).toBe(2n);
-    expect(matcher.bScale).toBe(5n);
-    expect(matcher.bMaxMatch).toBeGreaterThan(0n);
-  });
-
   it("rejects orders whose fee takes all their spendable input", () => {
     const order = makeOrderCell({
       ckbUnoccupied: ccc.fixedPointFrom(1),

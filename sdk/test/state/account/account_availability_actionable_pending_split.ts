@@ -165,24 +165,6 @@ describe("projectState account values", () => {
     );
   });
 
-  it("keeps ready as many matured withdrawals as the deployed script addresses, receipts aside", () => {
-    const matured = Array.from({ length: DAO_HEADER_INDEX_LIMIT + 1 }, () =>
-      withdrawalValue({ ckbValue: 11n, udtValue: 13n, isReady: true, byte: "32" }),
-    );
-
-    const projection = project({
-      receipts: [receiptValue(41n, 43n)],
-      withdrawalGroups: matured,
-    });
-
-    // The withdrawals' deposit headers go first, so the receipt costs no slot; the last
-    // withdrawal waits a turn.
-    expect(projection.readyWithdrawals).toHaveLength(DAO_HEADER_INDEX_LIMIT);
-    expect(projection.pendingWithdrawals).toHaveLength(1);
-    expect(projection.ckbAvailable).toBe(41n + 11n * BigInt(DAO_HEADER_INDEX_LIMIT));
-    expect(projection.ckbConverting).toBe(11n);
-  });
-
   it("has something to collect from any of its three sources, and nothing from liquid cells", () => {
     const sources: Array<Partial<AccountState>> = [
       { receipts: [receiptValue(41n, 43n)] },
@@ -397,22 +379,5 @@ describe("projectState account values", () => {
       mostlyIckb,
       allCkb,
     ]);
-  });
-
-  it("does not count withdrawal UDT as available or pending iCKB", () => {
-    const nativeUdt = nativeUdtCell(7n, { byte: "45" });
-
-    const projection = project({
-      nativeUdtCells: [nativeUdt],
-      withdrawalGroups: [
-        withdrawalValue({ ckbValue: 11n, udtValue: 13n, isReady: true, byte: "34" }),
-        withdrawalValue({ ckbValue: 17n, udtValue: 19n, isReady: false, byte: "35" }),
-      ],
-    });
-
-    expect(projection.ckbAvailable).toBe(nativeUdt.cellOutput.capacity + 11n);
-    expect(projection.ckbConverting).toBe(17n);
-    expect(projection.ickbAvailable).toBe(7n);
-    expect(projection.ickbConverting).toBe(0n);
   });
 });

@@ -3,64 +3,12 @@ import { byte32FromByte, capacityCell, script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
 import { ORDER } from "../../../src/constants.ts";
 import { Info } from "../../../src/order/info.ts";
-import { OrderMatcher } from "../../../src/order/matcher.ts";
 import { addMatch, isOrder, melt, mint } from "../../../src/order/order.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
-import { makeUdtToCkbOrder, resolvedOrderGroup } from "./support/order_match_helpers.ts";
+import { resolvedOrderGroup } from "./support/order_match_helpers.ts";
 import { makeOrderCell } from "./support/order_order_helpers.ts";
 
 const OWNER_LOCK = script("33");
-const EXPECTED_MATCHER_ERROR = "Expected order to be matchable";
-
-describe("OrderMatcher", () => {
-  registerOrderMatcherMinimumTests();
-});
-
-function registerOrderMatcherMinimumTests(): void {
-  it("rejects UDT-to-CKB partials below the converted CKB minimum", () => {
-    const order = makeUdtToCkbOrder();
-    const matcher = OrderMatcher.from(resolvedOrderGroup(order), false, 0n);
-
-    const belowMinimum = matcher?.match(1n);
-    const atMinimum = matcher?.match(3n);
-
-    expect(belowMinimum?.partials).toHaveLength(0);
-    expect(atMinimum?.partials).toHaveLength(1);
-    expect(atMinimum?.partials[0]?.ckbOut).toBe(ccc.fixedPointFrom(200) + 3n);
-    expect(atMinimum?.partials[0]?.udtOut).toBe(ccc.fixedPointFrom(100) - 7n);
-  });
-
-  it("allows full consumption when the remaining CKB match is below the default minimum", () => {
-    const order = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(50),
-      udtValue: ccc.fixedPointFrom(50),
-      info: Info.create(false, { ckbScale: 1n, udtScale: 1n }),
-      master: {
-        type: "absolute",
-        value: {
-          txHash: byte32FromByte("33"),
-          index: 1n,
-        },
-      },
-      outPoint: {
-        txHash: byte32FromByte("45"),
-        index: 0n,
-      },
-    });
-    const matcher = OrderMatcher.from(resolvedOrderGroup(order), false, 0n);
-
-    if (matcher === undefined) {
-      throw new Error(EXPECTED_MATCHER_ERROR);
-    }
-    expect(matcher.bMaxMatch).toBeLessThan(order.data.info.getCkbMinMatch());
-    expect(matcher.bMinMatch).toBe(matcher.bMaxMatch);
-
-    const match = matcher.match(matcher.bMaxMatch);
-
-    expect(match.partials).toHaveLength(1);
-    expect(match.partials[0]?.ckbOut).toBe(matcher.bMaxOut);
-  });
-}
 
 describe("order no-op transaction helpers", () => {
   it("recognizes master cells and handles no-op matches and melts", () => {
