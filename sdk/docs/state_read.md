@@ -4,11 +4,26 @@
 
 ## The read
 
-Each call asks the signer for its locks again, the recommended one first, so the next read scans an address the wallet adds. The read is priced at the parent of the tip ([node trust](node_trust.md#the-tip-parent)).
+Each call asks the signer for its locks again, the recommended one first, so the next read scans an address the wallet adds. It keeps every lock but the [anyone-can-pay ones](#anyone-can-pay-addresses). The read is priced at the parent of the tip ([node trust](node_trust.md#the-tip-parent)).
 
 - **Complete:** there's no scan budget or page-size option. A large account or book costs a slower read, never a partial one.
 - **JSON-RPC only:** the SDK reads the raw indexer answer, since the typed CCC scan drops the block of each cell. So it needs a JSON-RPC client, as the status reads and the send proofs do. The CCC connector forwards the requestor.
 - **Dual-ratio orders:** valid on chain, but nothing in the stack places one. So the read drops them: they aren't matched, estimated, shown or collected here.
+
+## Anyone-can-pay addresses
+
+The account drops every anyone-can-pay address the signer reports, for every signer: a lock whose code hash and hash type are those of the client's known anyone-can-pay script, whatever its args. The recommended lock stays even so, since it receives every output. History reads the same locks.
+
+CCC 1.24's key signer (`SignerCkbPublicKey`, under `SignerCkbPrivateKey`) reports, besides its own lock, up to ten anyone-can-pay locks found by args prefix: any whose args start with its key hash, of any length ([ccc#659](https://github.com/ckb-devrel/ccc/issues/659); [ccc#661](https://github.com/ckb-devrel/ccc/issues/661) reports the same prefix match in other CCC scans). The anyone-can-pay script refuses args over 22 bytes. So anyone can create a cell of about 64 CKB under such a lock, the key's hash plus a few bytes. The read would take it as a plain cell of the account, the completion spends every cell offered, and every build and every bot turn would fail at the node. In CCC 1.24 only the key signer adds such addresses; the other signers report fixed derived ones. So this guards the bot, the generator and backends that sign with a key.
+
+Rejected:
+
+- **Dropping only args over 22 bytes:** copies the script's rule into the SDK; CCC owns it.
+- **Reading only the recommended address of every wallet:** would hide iCKB on the other legitimate addresses of a wallet.
+- **A key signer subclass for the bot and the generator:** leaves SDK integrators signing with a key exposed.
+- **A local patch of CCC:** doesn't ship with the published SDK ([dependency policy](../../pnpm-workspace.yaml)).
+
+Accepted: iCKB and CKB on a valid anyone-can-pay address of a wallet aren't seen. The SDK never sends there, since every output it makes goes to the recommended lock.
 
 ## Pass it back whole
 

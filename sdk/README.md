@@ -179,7 +179,7 @@ Their [words on screen](https://github.com/ickb/stack/blob/master/sdk/docs/termi
 
 ## Positions and history
 
-Every ongoing conversion is one position: its direction, the amount put in, an estimated progress and when it's ready. Each one leaves once all of it is collected. The history spans every address of the wallet, one entry per conversion:
+Every ongoing conversion is one position: its direction, the amount put in, an estimated progress and when it's ready. Each one leaves once all of it is collected. The history spans every address the [state read](https://github.com/ickb/stack/blob/master/sdk/docs/state_read.md#the-read) scans, one entry per conversion:
 
 ```ts
 import { ccc } from "@ckb-ccc/core";
@@ -194,7 +194,7 @@ export async function positionsAndHistory(signer: ccc.Signer): Promise<void> {
     console.log(direction, ccc.fixedPointToString(amount), done, readyText(position));
   }
 
-  // Newest first, across every address of the wallet; a break stops the reads.
+  // Newest first, across the account's addresses; a break stops the reads.
   for await (const { createdAt, direction, amount } of ickb.readHistory(signer)) {
     console.log(createdAt, direction, ccc.fixedPointToString(amount));
   }

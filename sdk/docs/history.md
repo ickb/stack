@@ -1,6 +1,6 @@
 # History
 
-`readHistory(signer)` lists the conversions of the account across every address of the wallet, newest first: one `{ txHash, createdAt, direction, amount }` per conversion. It's an async generator, so a `for await` that breaks stops the reads, and a page of history costs only that page.
+`readHistory(signer)` lists the conversions of the account across every address the [state read](state_read.md#the-read) scans, newest first: one `{ txHash, createdAt, direction, amount }` per conversion. It's an async generator, so a `for await` that breaks stops the reads, and a page of history costs only that page.
 
 - **`createdAt`:** when the conversion was requested, its block time.
 - **`amount`:** what the account put in, in the source unit, summed over the parts the transaction made: the direct deposits or withdrawal requests plus the order. It leaves out the [cell space](projection.md#cell-space).

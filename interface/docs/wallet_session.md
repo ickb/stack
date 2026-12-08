@@ -27,7 +27,7 @@ The connector offers every CCC signer, with install links for wallets the browse
 - from BTC wallets, through Omnilock in BTC mode;
 - from Nostr, through the Nostr lock.
 
-The account reads every lock the signer reports. The app still waits while the client of the signer is on another chain.
+The account reads every lock the signer reports but its [anyone-can-pay ones](../../sdk/docs/state_read.md#anyone-can-pay-addresses). The app still waits while the client of the signer is on another chain.
 
 The automated tests exercise only CKB signers. An EVM or BTC wallet is checked by hand with a real wallet.
 

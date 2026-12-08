@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { StubClient, type StubCell } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { SignerCombined } from "../../src/utils/signer.ts";
+import { SignerCombined, signerAccountLocks } from "../../src/utils/signer.ts";
 import { hash } from "../transaction/base/support/sdk_core_support.ts";
 
 const FIRST_KEY = `0x${"11".repeat(32)}`;
@@ -95,5 +95,34 @@ describe("SignerCombined", () => {
 
     expect(() => new SignerCombined([])).toThrow("need a primary");
     expect(() => new SignerCombined([first, elsewhere])).toThrow("share one client");
+  });
+});
+
+describe("signerAccountLocks", () => {
+  it("drops every anyone-can-pay lock CCC's key signer adopts", async () => {
+    const { script: secp256k1 } = await first.getRecommendedAddressObj();
+    const anyoneCanPay = async (args: string): Promise<ccc.Script> =>
+      ccc.Script.fromKnownScript(client, ccc.KnownScript.AnyoneCanPay, args);
+    // CCC adopts each served lock whose args start with the key hash: a lookalike whose
+    // args the script refuses, and the key's own valid anyone-can-pay lock.
+    const locks = [
+      await anyoneCanPay(`${secp256k1.args}abcdef`),
+      await anyoneCanPay(secp256k1.args),
+    ];
+    const adopting = new ccc.SignerCkbPrivateKey(
+      new StubClient({
+        cells: (): readonly StubCell[] =>
+          locks.map((lock, index) =>
+            ccc.Cell.from({
+              outPoint: { txHash: hash(`8${String(index)}`), index: 0n },
+              cellOutput: { capacity: ccc.fixedPointFrom(64), lock },
+              outputData: "0x",
+            }),
+          ),
+      }),
+      FIRST_KEY,
+    );
+
+    await expect(signerAccountLocks(adopting)).resolves.toEqual([secp256k1]);
   });
 });

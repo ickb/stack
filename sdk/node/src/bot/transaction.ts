@@ -67,9 +67,9 @@ export async function buildTransaction(
     depositCost: state.depositCapacity + receiptPhase2Capacity(state.changeLock),
     poolDeposits: state.poolDeposits,
   });
-  // A liquid cell at any lock but the primary one (the change lock), another key's or an
-  // anyone-can-pay lock's, is worth a transaction on its own: completion moves it there, where
-  // cells already there would only compact.
+  // A liquid cell at any lock but the primary one (the change lock), another key's, is worth
+  // a transaction on its own: completion moves it there, where cells already there would
+  // only compact.
   const hasMove = state.cells.some(
     ({ cellOutput }) => !cellOutput.lock.eq(state.changeLock),
   );
