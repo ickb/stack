@@ -37,7 +37,7 @@ The account leaves a block reward out until it matures. A reward is an output of
 
 Only plain cells are checked, since a reward carries no type or data. The read takes each reward's block header through the verified client and compares at the tip parent, which can only trail the epoch the node checks. The transaction index and the block are the node's claims: a lie hides a reward, or lets an immature one reach a build the node refuses, as a node that omits a cell or refuses a send already can.
 
-Rejected: leaving the refusal to the node, the former accepted case. It weighed only the operator's own miner.
+Rejected: leaving the refusal to the node, which assumed only the operator mines to the bot.
 
 Accepted: a reward counts nowhere, the balance included, until it matures.
 

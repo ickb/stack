@@ -172,7 +172,7 @@ An amount of zero collects what's ready without converting anything new: `state.
 Each balance comes in three parts, for CKB and iCKB alike:
 
 - `ckbNative` is in the wallet;
-- `ckbCollectable` is ready now, brought into the wallet by the next transaction or an amount of zero;
+- `ckbCollectable` is ready now, brought into the wallet by the next transactions or an amount of zero;
 - `ckbConverting` is still converting.
 
 Their [words on screen](https://github.com/ickb/stack/blob/master/sdk/docs/terminology.md) are "in wallet", "collectable" and "converting". The cells of a conversion hold some CKB beyond its amount, its [cell space](https://github.com/ickb/stack/blob/master/sdk/docs/projection.md#cell-space), which collecting returns. `cellSpaceCollectable` is that part of `ckbCollectable`, so a collect screen can show it apart. Max, `ckbConvertible` or `ickbConvertible`, is at most native plus collectable: one transaction takes its share of the cells. The CKB Max also sets aside its cells and fee and stops at what [the next buy takes](https://github.com/ickb/stack/blob/master/sdk/docs/transaction_completion.md#the-buy-limit); the iCKB Max doesn't, so a sale also needs [spare CKB](https://github.com/ickb/stack/blob/master/sdk/docs/projection.md#max).
@@ -223,7 +223,7 @@ To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points
 
 - **Nodes aren't trusted:** every header and transaction the SDK reads is checked against its hash. The send checks the inputs, the body and the fee before anything goes out.
 - **Throws are bugs:** a node that can't answer, an answer that fails a check, or misuse such as a negative amount.
-- **Every conversion has an order:** a limit order the bot fills, at a 0.01% fee. A buy is the order alone; a sale withdraws directly where it can and leaves at least part of the amount to the order.
+- **Every conversion has an order:** a limit order the bot fills, at the order fee. A buy is the order alone; a sale withdraws directly where it can and leaves at least part of the amount to the order.
 
 The [docs](https://github.com/ickb/stack/blob/master/sdk/docs/README.md) explain how each part works and why.
 

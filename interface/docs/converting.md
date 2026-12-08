@@ -16,16 +16,14 @@ The completed preview shows the actual plan: a standing order, alone or beside d
 
 ## Collection
 
-Every transaction also collects fulfilled orders, receipts and matured withdrawals, within the SDK batch limits. Setting the amount to zero collects what's ready without requesting a new conversion. The intent line of a collection says whether a withdrawal or order stays converting after it.
+Every transaction also collects fulfilled orders, receipts, matured withdrawals and the [orders no bot would fill](../../sdk/docs/projection.md#when-an-order-is-collected), within the SDK batch limits. Setting the amount to zero collects what's ready without requesting a new conversion. The intent line of a collection says whether a withdrawal or order stays converting after it.
 
-## Orders no bot would fill
+## The fee rate
 
-Live orders join that collection when the current whole-fill profitability rule of the bot refuses them in both directions. The rule is judged at the fee rate the wallet picker chose:
+The SDK judges which orders no bot would fill at the fee rate the wallet picker chose:
 
 - **Auto:** the sampled rate of the node.
 - **Economy:** the 1000 floor.
 - **Custom:** whatever the user typed.
 
-A bot that caps its rate lower than the chosen one may still fill an order this rule collects. The user gets the funds back less the fee, so the app doesn't guess at the cap of any bot. A fee spike refuses a sell as it refuses a buy.
-
-The SDK applies the rule when it projects the state, so the app and the generator can't disagree. Neither cancels an ordinary live conversion just because the user signs again or its estimated date passes: an outage mustn't make collection silently cancel every waiting order.
+A bot that caps its rate lower than the chosen one may still fill an order this rule collects. The user gets the funds back less the fee, so the app doesn't guess at the cap of any bot.

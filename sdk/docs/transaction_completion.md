@@ -13,7 +13,7 @@ Rejected:
 - **A cap on deposits, a size threshold or a forecast of the order book:** each keeps the deposit walk and adds a guess.
 - **A bot making several deposits per turn:** it bunches the maturities the same way.
 
-Accepted: a large buy waits for bot turns, about one deposit cap per turn beyond the iCKB the bot holds, and every buy needs a running, funded bot. The order fee, 0.01%, is under two days of DAO interest at mainnet's 2.0% a year (November 2026). A direct deposit would cost more: its 82 CKB of occupied capacity goes to whoever withdraws it, about 0.08% of a cap.
+Accepted: a large buy waits for bot turns, about one deposit cap per turn beyond the iCKB the bot holds, and every buy needs a running, funded bot. The order fee, 0.01%, is under two days of DAO interest. A direct deposit would cost more: its 82 CKB of occupied capacity goes to whoever withdraws it, about 0.08% of a cap.
 
 ### The buy limit
 
@@ -21,7 +21,7 @@ A buy past 10M CKB, counting first the CKB still unfilled in the wallet's own bu
 
 The wallet's own buys count because the bot fills the newer, better-priced buys first. Without them, Max offered 10M CKB again right after a Max buy, and three such buys in a row left the oldest unfilled past its margin. Only a buy the bot would still fill counts: one it wouldn't is collected back and takes none of the limit.
 
-The order's price is fixed when it's placed, at the exchange rate less the 0.01% order fee. iCKB gains on CKB at the DAO rate, 2.06% a year as mainnet measured over the 12.5 days to block 21,203,206, so after about 1.79 days the bot would lose filling the rest. The order then sits unfilled until the wallet collects it back. The bot deposits about one cap per turn, so at today's cap of about 121,000 CKB a 10M CKB buy takes about 83 turns, about 14 hours, and the bot still keeps about two thirds of the margin. A 10M CKB buy covers 99.45% of all mainnet NervosDAO deposit requests, and 98.45% of those in 2025 and 2026 (every DAO transaction to block 21,203,289). The largest iCKB buy so far was about 2.55M CKB.
+The order's price is fixed when it's placed, at the exchange rate less the order fee. iCKB gains on CKB at the DAO rate, 2.06% a year as mainnet measured over the 12.5 days to block 21,203,206, so after about 1.79 days the bot would lose filling the rest. The order then sits unfilled until the wallet collects it back. The bot deposits about one cap per turn, so at the current cap of about 121,000 CKB a 10M CKB buy takes about 83 turns, about 14 hours, and the bot still keeps about two thirds of the margin. A 10M CKB buy covers 99.45% of all mainnet NervosDAO deposit requests, and 98.45% of those in 2025 and 2026 (every DAO transaction to block 21,203,289). The largest iCKB buy so far was about 2.55M CKB.
 
 The limit is a fixed amount: it's simpler, it's the number users see, and it drifts in the safe direction. As iCKB gains on CKB, each deposit cap is worth more CKB, so 10M CKB takes slightly fewer bot turns each year.
 
@@ -52,7 +52,7 @@ Withdrawals pick ready deposits earliest claim first. They skip the [ring anchor
 
 Every conversion mints a limit order, beside its withdrawals or alone. Only a collection, amount zero, mints none.
 
-The bot fills from the CKB of the order, or the CKB its iCKB brings in. It's usually short of CKB, so a sale of withdrawals alone would give it nothing. So a plan that withdraws the whole amount directly leaves its last withdrawal to the order instead. The cost is the order fee, 0.01%, on that part.
+The bot fills from the CKB of the order, or the CKB its iCKB brings in. It's usually short of CKB, so a sale of withdrawals alone would give it nothing. So a plan that withdraws the whole amount directly leaves its last withdrawal to the order instead. The cost is the order fee on that part.
 
 ## Every transaction tidies up
 

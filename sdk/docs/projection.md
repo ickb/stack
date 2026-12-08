@@ -9,7 +9,7 @@ There's no call to cancel a live order the bot would still fill. Filling it is t
 Each asset comes in three parts, which add up to everything the account holds:
 
 - **Native** (`ckbNative`, `ickbNative`): in the wallet. The capacity of iCKB cells counts as CKB.
-- **Collectable** (`ckbCollectable`, `ickbCollectable`): ready now. The next transaction, or a build of amount zero, brings it into the wallet.
+- **Collectable** (`ckbCollectable`, `ickbCollectable`): ready now. The next transactions, or builds of amount zero, bring it into the wallet.
 - **Converting** (`ckbConverting`, `ickbConverting`): withdrawals not yet matured and orders still on the book.
 
 What one transaction can't take, matured withdrawals or ready orders past [its share](transaction_limits.md), counts as converting until a later one collects it. Receipts past the share still count as collectable.

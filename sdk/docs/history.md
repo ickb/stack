@@ -3,7 +3,7 @@
 `readHistory(signer)` lists the conversions of the account across every address the [state read](state_read.md#the-read) scans, newest first: one `{ txHash, createdAt, direction, amount }` per conversion. It's an async generator, so a `for await` that breaks stops the reads, and a page of history costs only that page.
 
 - **`createdAt`:** when the conversion was requested, its block time.
-- **`amount`:** what the account put in, in the source unit, summed over the parts the transaction made: the direct deposits or withdrawal requests plus the order. It leaves out the [cell space](projection.md#cell-space).
+- **`amount`:** what the account put in, in the source unit, summed over the parts the transaction made: the withdrawal requests, or the direct deposits of an older buy, plus the order. It leaves out the [cell space](projection.md#cell-space).
 
 A transaction holding parts of both directions is skipped: the SDK builds no such conversion, and an app couldn't label it.
 

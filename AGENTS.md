@@ -39,7 +39,7 @@ Judge every run below by its exit code. Each runs at its own point, not earlier:
 
 Keep each commit small and scoped to one concern. Its message explains the concern and what it prevents. Changes share a commit only when they share that reason to change.
 
-Every package keeps the same version. A release sets every workspace package's `version` to the new one in one commit, sized by [Epoch Semantic Versioning](https://antfu.me/posts/epoch-semver): a breaking change to the SDK takes the next major. Merging it to `master` publishes the SDK and deploys [ickb.org](https://ickb.org).
+Every package keeps the same version. A release sets every workspace package's `version` to the new one in one commit, sized by the [SDK versioning](sdk/docs/package.md#versioning). Merging it to `master` publishes the SDK and deploys [ickb.org](https://ickb.org).
 
 ## Running units
 
