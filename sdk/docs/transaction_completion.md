@@ -17,7 +17,7 @@ Accepted: a large buy waits for bot turns, about one deposit cap per turn beyond
 
 ## The buy limit
 
-A buy past 10M CKB, counting first the CKB still unfilled in buys of the same wallet that the bot would fill, is refused as `exceeds-buy-limit`. The CKB Max stops there too, so Max never offers an amount the build refuses. An app names Max as the most to enter. The read of the wallet, `readState`, sets the limit. The read of the bot sets none, since the limit protects a buyer waiting on the bot and the bot never buys: its matching budget, the same `ckbConvertible`, is what one transaction can spend.
+A buy past 10M CKB, counting first the CKB still unfilled in buys of the same wallet that the bot would fill, is refused as `exceeds-buy-limit`. The CKB Max stops there too, so Max never offers an amount the build refuses. An app names Max as the most to enter. The wallet read, `readState`, sets the limit. The bot read sets none, since the limit protects a buyer waiting on the bot and the bot never buys: its matching budget, the same `ckbConvertible`, is what one transaction can spend.
 
 Buys of the same wallet count because the bot fills the newer, better-priced buys first. Without them, Max offered 10M CKB again right after a Max buy. Three such buys in a row left the oldest unfilled past its margin. Only a buy the bot would still fill counts: one it wouldn't is collected back and takes none of the limit.
 
@@ -28,7 +28,7 @@ The limit is a fixed amount: it's simpler and it's the number users see. It also
 Rejected:
 
 - **No limit:** a large buy outlives the margin and comes back unfilled after about 1.8 days.
-- **A deadline on the estimated date of the buy:** it inverts the deposit rate formula of the bot for a number that barely moves.
+- **A deadline on the estimated date of the buy:** it inverts the bot deposit rate formula for a number that barely moves.
 - **A limit by pool size:** the size of the pool doesn't change how fast the bot fills a buy.
 - **1M CKB:** it covers only 88.5% of deposit requests in 2025 and 2026.
 - **20M to 30M CKB:** it spends most of the margin for a handful of holders.

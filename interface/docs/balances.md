@@ -28,4 +28,4 @@ The cells of a conversion hold their own cell space beside the amount it convert
 
 For iCKB-to-CKB requests below the normal order threshold, the SDK can build a discounted dust order when it finds actionable terms. When none exist, it asks for a larger amount. A dust order can help recover the CKB capacity backing a small iCKB cell.
 
-Its order fee is about ten times the fee rate in shannons, above the default fee. So the form quote overstates its output by that difference. The Fee of the preview counts it, as the conversion fee of the order.
+Its order fee is about ten times the fee rate in shannons, above the default fee. So the form quote overstates its output by that difference. The preview Fee counts it as the order conversion fee.

@@ -33,12 +33,12 @@ Apps that integrate iCKB show one vocabulary, so someone moving between them mee
 Notes on the concepts:
 
 - **A conversion:** Request, for short on a step.
-- **How a conversion converts:** Via: Bot converts when a bot fills it, `conversionKind: "order"`. Via: Fixed time + bot converts part at a fixed time, the rest when a bot fills it, `"direct-plus-order"`.
-- **When a conversion was requested:** `createdAt` of a position or a history entry.
-- **Funds still converting:** also `collectable: "none"` of a position.
-- **When funds come back:** Ready: any moment, once the date has passed; Ready: taking longer than usual, while late. `readyAt` is of a position or a conversion build, `isLate` of a position.
-- **Funds collectable now:** also `collectable: "all"` of a position.
-- **Part of a conversion collectable:** avoid Collectable while part still converts. `collectable: "some"` is of a position.
+- **How a conversion converts:** Via: Bot, when a bot fills it (`conversionKind: "order"`); Via: Fixed time + bot, when part converts at a fixed time and the rest when a bot fills it (`"direct-plus-order"`).
+- **When a conversion was requested:** `createdAt` on a position or a history entry.
+- **Funds still converting:** also `collectable: "none"` on a position.
+- **When funds come back:** Ready: any moment, once the date has passed; Ready: taking longer than usual, while late. `readyAt` is on a position or a conversion build, `isLate` on a position.
+- **Funds collectable now:** also `collectable: "all"` on a position.
+- **Part of a conversion collectable:** avoid Collectable while part still converts. `collectable: "some"` is on a position.
 - **Collecting those funds:** Collect, for short on a button or a step. In code it's a build of amount `0n`.
 - **What a conversion costs:** Fee is one figure, the conversion fee plus the network fee; a tooltip may split it.
 - **Total value locked:** the pool deposits with their compensation.
@@ -87,7 +87,7 @@ Notes on the outcomes:
 - **State being read:** Refreshing iCKB data... on a later read; Loading exchange rate... where the rate is read apart from the state, the header read before `exchangeRatioAt`.
 - **State that failed to load:** beside a button that reads again, a Retry button or the action itself. Where the app offers none and retries by itself: Unable to load iCKB data. Retrying... For the rate: Unable to load exchange rate, likewise, when that header read throws.
 - **The action while a commit runs:** Waiting for signature... until the wallet signs, then Confirming..., `commitTransaction` before its first step, then before its last. Also avoid Sign in your wallet... and Confirm the transaction in your wallet.
-- **Still confirming at the watch limit:** the limit is of the app.
+- **Still confirming at the watch limit:** each app sets the limit.
 - **Deadline reached while signing:** The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.
 - **Deadline reached before the network took it:** The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer.
 - **A transaction rejected:** with no cause, Transaction rejected: the network gave no reason.

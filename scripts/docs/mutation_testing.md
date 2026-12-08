@@ -15,8 +15,8 @@ Rejected:
 - **A full run on every push:** its cost doesn't follow the diff.
 - **A full run at release:** it lets master hold a survivor.
 - **A scheduled run:** it reports after the merge.
-- **A rule for people or agents alone:** it gets skipped, or run on every change.
-- **A diff-scoped run of only the lines a pull request adds, locally or on every push:** it can't see a pull request that changes only tests, though its tests may stop killing mutants of unchanged code. Nor can it see a deleted guard, since a deleted line makes no mutant, or a condition spanning an unchanged line, since Stryker mutates only code wholly inside a range. Its base, master or the parent commit, can also be picked wrong.
+- **A rule for people or agents alone:** they skip it, or run it on every change.
+- **A diff-scoped run of only the lines a pull request adds, locally or on every push:** it can't see a pull request that changes only tests, though those tests may stop killing mutants of unchanged code. Nor can it see a deleted guard, since a deleted line makes no mutant, or a condition spanning an unchanged line, since Stryker mutates only code wholly inside a range. Its base, master or the parent commit, can also be picked wrong.
 
 Accepted: the local run costs as much as the one in the queue, little here, where pull requests are large and merges few.
 

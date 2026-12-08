@@ -13,11 +13,11 @@ An invalid value fails with `Invalid env <NAME>`. The value itself never appears
 
 ## The RPC list
 
-List the node of the operator beside providers such as a free-tier Ankr or GetBlock endpoint. Each process shuffles the list. CCC moves to the next URL only when a request fails in transport or gets a non-2xx HTTP status, then stays there. A node that answers with a JSON-RPC error, which CKB sends under HTTP 200, or a stale tip doesn't move it: it fails the turn instead. With two nodes, a restart starts on the other one time in two, more often with more nodes.
+List the node the operator runs beside providers such as a free-tier Ankr or GetBlock endpoint. Each process shuffles the list. CCC moves to the next URL only when a request fails in transport or gets a non-2xx HTTP status, then stays there. A node that answers with a JSON-RPC error, which CKB sends under HTTP 200, or a stale tip doesn't move it: it fails the turn instead. With two nodes, a restart starts on the other one time in two, more often with more nodes.
 
-The list is required, even with only public nodes: the public pool of CCC keeps a fixed order the shuffle can't reach. List one URL per node: two URLs of one node only make it the start more often.
+The list is required, even with only public nodes: the CCC public pool keeps a fixed order the shuffle can't reach. List one URL per node: two URLs of one node only make it the start more often.
 
-The shuffle keeps a node answering badly from failing every restart from the same first URL. The cost: the node of the operator no longer takes most of the load, so provider quotas are spent in proportion.
+The shuffle keeps a node answering badly from failing every restart from the same first URL. The cost: the node the operator runs no longer takes most of the load, so provider quotas are spent in proportion.
 
 The SDK verifies what it reads: every header against its hash. A tip whose parent is more than five minutes behind the host clock, the slack of the bot policy, fails the turn.
 

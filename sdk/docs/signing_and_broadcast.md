@@ -11,7 +11,7 @@ An app that integrates the SDK also sends through CCC. CCC marks a sent transact
 - **The commit:** `commitTransaction` marks its transaction once a node answer holds it, as CCC `sendTransaction` does.
 - **A rejection:** a `rejected` end clears the whole cache, since CCC has no call that takes back the marks of one send ([ccc#378](https://github.com/ckb-devrel/ccc/issues/378)). Otherwise its inputs would refuse every build until a reload.
 
-The check before signing assumes one wallet prompt at a time: a send signed while the prompt of the conversion is open can still spend the same cells. The conversion then ends `rejected` with the reason of the node.
+The check before signing assumes one wallet prompt at a time: a send signed while the prompt of the conversion is open can still spend the same cells. The conversion then ends `rejected` with the reason the node gives.
 
 A caller that rebuilds over its own pending send on purpose uses a cache that keeps no marks, as the bot does for its fee bump ([the warm cache](../node/docs/loop.md#the-warm-cache)). Rejected: exempting such a caller by a flag carried on the build result, a hidden second meaning on the result.
 

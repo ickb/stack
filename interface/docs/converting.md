@@ -10,7 +10,7 @@ One [estimated date](../../sdk/docs/pool_maturity_estimates.md) covers the conve
 
 Form quotes use the SDK [default order fee](../../sdk/src/order/conversion.ts), so every order from the app asks the same price, apart from a [dust order](balances.md#dust-orders). None can buy priority: a [bot fills by price](../../sdk/node/docs/matching.md), at equal price in an order of its choosing, only while it holds the other side. So no order is promised eventual service: the intent line says "when a bot fills it". An order the bot wouldn't take whole is collected back by the next transactions ([collection](#collection)).
 
-The Fee of the preview is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. The Fee of NervDAO is the same sum, so the word means one thing in both apps. A collection mints no order: its Fee is the network fee alone.
+The preview Fee is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. NervDAO shows the same sum as Fee, so the word means one thing in both apps. A collection mints no order: its Fee is the network fee alone.
 
 The completed preview shows the actual plan: a standing order, alone or beside direct withdrawals. Every conversion mints one ([always an order](../../sdk/docs/transaction_completion.md#always-an-order)). Its rounded output can differ from the form quote. The SDK chooses the [first fundable direct-first plan](../../sdk/docs/transaction_completion.md#direct-first), not the plan with the earliest estimated completion.
 

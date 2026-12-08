@@ -49,6 +49,6 @@ A transaction built outside the SDK can hold parts of both directions. It shows 
 
 `state.ckbConvertible` is the most CKB a CKB-to-iCKB conversion can always take: the amount for a Max button. It's the CKB the next transaction is offered, less the cells and a fee bound for its order, the one shape a buy takes ([buys are orders](transaction_completion.md#buys-are-orders)). It's at most what the next buy takes ([the buy limit](transaction_completion.md#the-buy-limit)). It's never negative.
 
-`state.ickbConvertible` is the iCKB Max: the most iCKB one transaction can sell. A sale needs no iCKB beyond the amount. It does need CKB for its own cells, such as the order, its master and the change. It also needs CKB for the fee. The iCKB Max sets none of that aside. So a wallet without that much spendable CKB gets `insufficient-capacity` even at the iCKB Max; the fix is to collect or add CKB first.
+`state.ickbConvertible` is the iCKB Max: the most iCKB one transaction can sell. A sale needs no iCKB beyond the amount. It does need CKB for its own cells (the order, its master, the change) and for the fee, none of which the iCKB Max sets aside. So a wallet without that much spendable CKB gets `insufficient-capacity` even at the iCKB Max; the fix is to collect or add CKB first.
 
 For an account with thousands of cells, a Max can be well below the balance ([limits of one transaction](transaction_limits.md)).

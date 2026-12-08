@@ -18,7 +18,7 @@ The process keeps the CCC cache across turns, so a turn rescans the cells but ta
 
 One case remains. A header one endpoint invented under its own hash passes the check. The bot reads it again every turn. It can make the bot skip a ready withdrawal until the process ends. That's the price of a warm cache.
 
-The cache of the bot keeps no pending marks ([`BotCache`](../src/bot/cache.ts)). Its next turn rebuilds over the inputs of a send still pending, its fee bump. The commit refuses inputs the cache marks pending ([the client cache](../../docs/signing_and_broadcast.md#the-client-cache)).
+The bot cache keeps no pending marks ([`BotCache`](../src/bot/cache.ts)). Its next turn rebuilds over the inputs of a send still pending, its fee bump. The commit refuses inputs the cache marks pending ([the client cache](../../docs/signing_and_broadcast.md#the-client-cache)).
 
 The accepted cost: CCC no longer skips the pending inputs of the bot. The bot reads its cells through the SDK scans; spending them again is the bump.
 

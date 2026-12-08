@@ -2,7 +2,7 @@
 
 The SDK trusts no node answer. Whatever it can check against a hash, it checks.
 
-One value a lying node can still change reaches a build: the fee rate, sampled from the node unless the [picker](../../interface/docs/converting.md#the-fee-rate) of the wallet sets it. It's capped at the default CCC ceiling of 10,000,000 shannons per kB, or at the [fee cap](../node/docs/runtime_config.md#the-fee-cap) of the bot. Every build reads it. A wallet shows the fee it prices as the [network fee](build_result.md#the-result) before signing.
+One value a lying node can still change reaches a build: the fee rate, sampled from the node unless a wallet [fee rate picker](../../interface/docs/converting.md#the-fee-rate) sets it. It's capped at the default CCC ceiling of 10,000,000 shannons per kB, or at the [fee cap](../node/docs/runtime_config.md#the-fee-cap) of the bot. Every build reads it. A wallet shows the fee it prices as the [network fee](build_result.md#the-result) before signing.
 
 A node can also hide cells: that changes what a build chooses, never what any cell is worth. The [rebalancing](../node/docs/rebalancing.md#the-rules) of the bot is the case where that choice costs.
 

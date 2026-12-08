@@ -1,6 +1,6 @@
 # Confirmation
 
-A commit is a sequence of steps, one per `next()`. After `sent`, each step waits what's left of 10 seconds since the previous one, then reads the status once. `committed` and every `ok: false` step are last. The commit holds no timer between steps, so a `break` of the caller stops watching, never the transaction.
+A commit is a sequence of steps, one per `next()`. After `sent`, each step waits what's left of 10 seconds since the previous one, then reads the status once. `committed` and every `ok: false` step are last. The commit holds no timer between steps, so a `break` in the caller stops watching, never the transaction.
 
 ## Each step
 
@@ -13,7 +13,7 @@ Until a node acknowledges the transaction, the commit sends the same signed byte
 
 ## When it ends
 
-Under the default CKB configuration, an acknowledged transaction ends committed or recorded rejected: the node records one it expires, evicts or sees spent by a conflict. A `break` of the caller bounds the cases that don't end:
+Under the default CKB configuration, an acknowledged transaction ends committed or recorded rejected: the node records one it expires, evicts or sees spent by a conflict. A `break` in the caller bounds the cases that don't end:
 
 - a node that keeps answering pending;
 - an acknowledged transaction lost without a record;

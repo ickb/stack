@@ -4,7 +4,7 @@ Each network gets one hand-edited systemd user unit, running from an ordinary gi
 
 ## The host and its node
 
-The bot requests the withdrawal of a pool deposit only while its claim is twenty to sixty minutes out ([`BOT_LOCK_UP`](../../src/dao.ts)). Every deposit whose window passes while the bot or its node is down waits a full cycle, about thirty days. The sellers it would have served wait with it. A suspended laptop, a reboot of forty minutes or a node outage that long costs exactly that. The availability of the node bounds the one of the bot.
+The bot requests the withdrawal of a pool deposit only while its claim is twenty to sixty minutes out ([`BOT_LOCK_UP`](../../src/dao.ts)). Every deposit whose window passes while the bot or its node is down waits a full cycle, about thirty days. The sellers it would have served wait with it. A suspended laptop, a reboot of forty minutes or a node outage that long costs exactly that. The bot is only as available as its node.
 
 A user unit can't order itself after the network target of the system. So the first turn after boot can fail on DNS, then retries ten minutes later.
 
