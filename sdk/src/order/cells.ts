@@ -137,62 +137,38 @@ export class OrderCell implements ValueComponents {
   }
 
   /**
-   * Resolves the best valid descendant order.
+   * Resolves the best valid descendant order: greatest progress, then greatest total
+   * value, then lowest out point.
    *
    * @remarks
-   * The genuine mint origin is the immutable validation baseline. Resolution
-   * prefers greater progress and then greater total value; candidate identity is
-   * irrelevant. Equal-score non-mint candidates are ambiguous, while the mint
-   * origin wins an equal-score tie when it is still live.
+   * The genuine mint origin is the immutable validation baseline. A tie picks one rather
+   * than hiding the group (sdk/docs/state_read.md#several-orders-of-one-master).
    */
   public resolve(descendants: OrderCell[]): OrderCell | undefined {
-    let resolution: OrderResolution | undefined;
+    let best: OrderCell | undefined;
     for (const descendant of descendants) {
-      if (!this.isValid(descendant)) {
-        continue;
+      if (
+        this.isValid(descendant) &&
+        (best === undefined || outranks(descendant, best))
+      ) {
+        best = descendant;
       }
-
-      resolution = betterOrderResolution(resolution, descendant);
     }
-
-    if (resolution?.isAmbiguous === true) {
-      return undefined;
-    }
-
-    return resolution?.order;
+    return best;
   }
 }
 
-interface OrderResolution {
-  isAmbiguous: boolean;
-  order: OrderCell;
-}
-
-function betterOrderResolution(
-  current: OrderResolution | undefined,
-  candidate: OrderCell,
-): OrderResolution {
-  if (current === undefined || compareOrderScore(current.order, candidate) < 0) {
-    return { isAmbiguous: false, order: candidate };
-  }
-  if (compareOrderScore(current.order, candidate) > 0) {
-    return current;
-  }
-  if (current.order.cell.outPoint.eq(candidate.cell.outPoint)) {
-    return current;
-  }
-  if (candidate.data.isMint() && !current.order.data.isMint()) {
-    return { isAmbiguous: false, order: candidate };
-  }
-  if (!candidate.data.isMint() && current.order.data.isMint()) {
-    return current;
-  }
-  return { ...current, isAmbiguous: true };
-}
-
-function compareOrderScore(left: OrderCell, right: OrderCell): number {
+function outranks(left: OrderCell, right: OrderCell): boolean {
   const byProgress = compareBigInt(left.absProgress, right.absProgress);
-  return byProgress === 0 ? compareBigInt(left.absTotal, right.absTotal) : byProgress;
+  if (byProgress !== 0) {
+    return byProgress > 0;
+  }
+  const byTotal = compareBigInt(left.absTotal, right.absTotal);
+  if (byTotal !== 0) {
+    return byTotal > 0;
+  }
+  // Any fixed order would do; the encoded out point is one.
+  return left.cell.outPoint.toHex() < right.cell.outPoint.toHex();
 }
 
 /**

@@ -47,6 +47,32 @@ describe("findOrders provenance", () => {
     await expect(findOrders(client)).resolves.toEqual([]);
   });
 
+  it("skips a master whose mint validates none of its orders", async () => {
+    const originMaster = { txHash: byte32FromByte("71"), index: 1n };
+    const origin = makeOrderCell({
+      ckbUnoccupied: ccc.fixedPointFrom(100),
+      udtValue: 0n,
+      info: directionalInfo(),
+      master: { type: "relative", value: Relative.create(1n) },
+      outPoint: { txHash: originMaster.txHash, index: 0n },
+    });
+    const liveMaster = masterCell(originMaster);
+    const client = originLookupClient({
+      liveOrder: makeOrderCell({
+        ckbUnoccupied: ccc.fixedPointFrom(50),
+        udtValue: 0n,
+        info: directionalInfo(),
+        master: { type: "absolute", value: originMaster },
+        outPoint: { txHash: byte32FromByte("72"), index: 0n },
+      }).cell,
+      liveMaster,
+      originMasterTxHash: originMaster.txHash,
+      originTransaction: transactionWithOutputs([origin.cell, liveMaster]),
+    });
+
+    await expect(findOrders(client)).resolves.toEqual([]);
+  });
+
   it("finds no mint for a master past the transaction's outputs", () => {
     const tx = transactionWithOutputs([
       masterCell({ txHash: byte32FromByte("70"), index: 0n }),

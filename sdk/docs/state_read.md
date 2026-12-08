@@ -10,6 +10,12 @@ Each call asks the signer for its locks again, the recommended one first, so the
 - **JSON-RPC only:** the SDK reads the raw indexer answer, since the typed CCC scan drops the block of each cell. So it needs a JSON-RPC client, as the status reads and the send proofs do. The CCC connector forwards the requestor.
 - **Dual-ratio orders:** valid on chain, but nothing in the stack places one. So the read drops them: they aren't matched, estimated, shown or collected here.
 
+## Several orders of one master
+
+Anyone can create a cell under the order lock naming any master, since an output lock doesn't run. So a master can have several live orders, and every one its genuine mint origin validates is an order of that master, its owner's. The order script spends at most one order per master in a transaction, so a master is [melted with one of them](https://github.com/ickb/contracts/blob/567e95c96883b3daa69ba6ad41f89b4df4f1cd46/scripts/contracts/limit_order/src/entry.rs#L48-L79), and an order is filled alone. The read keeps the one with the most progress, then the most total value, then the lowest out point: those that tie are worth the same, so any one serves. Collecting it leaves the others where they are: with the master gone, nothing can melt them.
+
+Rejected: dropping the master when two tie. Anyone could hide an owner's order that way, from its position, balances, collection and the bot's fills, by paying a cell of equal value under that master.
+
 ## Anyone-can-pay addresses
 
 The account drops every anyone-can-pay address the signer reports, for every signer: a lock whose code hash and hash type are those of the client's known anyone-can-pay script, whatever its args. The recommended lock stays even so, since it receives every output. History reads the same locks.

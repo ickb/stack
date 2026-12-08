@@ -87,7 +87,7 @@ describe(ORDER_MANAGER_FIND_ORDERS_SUITE, () => {
     expect(groups).toHaveLength(0);
   });
 
-  it("reports ambiguous descendant orders separately from missing descendants", async () => {
+  it("keeps a master whose descendant orders tie", async () => {
     const originMaster = { txHash: byte32FromByte("63"), index: 1n };
     const origin = makeOrderCell({
       ckbUnoccupied: ccc.fixedPointFrom(100),
@@ -124,6 +124,8 @@ describe(ORDER_MANAGER_FIND_ORDERS_SUITE, () => {
 
     const groups = await findOrders(client);
 
-    expect(groups).toHaveLength(0);
+    expect(groups.map(({ order }) => order.cell.outPoint)).toEqual([
+      firstOrder.cell.outPoint,
+    ]);
   });
 });

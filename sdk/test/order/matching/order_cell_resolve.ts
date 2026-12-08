@@ -105,7 +105,7 @@ describe(ORDER_CELL_RESOLVE_SUITE, () => {
     expect(origin.resolve([lowerValue, higherValue])).toBe(higherValue);
   });
 
-  it("accepts a distinct better descendant after an equal-score ambiguity", () => {
+  it("takes the lowest out point of equal-score descendants, a better one first", () => {
     const master = { txHash: byte32FromByte("ae"), index: 10n };
     const info = directionalInfo();
     const origin = makeOrderCell({
@@ -127,7 +127,9 @@ describe(ORDER_CELL_RESOLVE_SUITE, () => {
     const equalB = descendant("b1", ccc.fixedPointFrom(90), ccc.fixedPointFrom(10));
     const better = descendant("b2", ccc.fixedPointFrom(80), ccc.fixedPointFrom(20));
 
-    expect(origin.resolve([equalA, equalB])).toBeUndefined();
+    // A tie mustn't hide the group: either cell is an order of the master.
+    expect(origin.resolve([equalA, equalB])).toBe(equalA);
+    expect(origin.resolve([equalB, equalA])).toBe(equalA);
     expect(origin.resolve([equalA, equalB, better])).toBe(better);
   });
 });
