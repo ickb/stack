@@ -21,7 +21,7 @@ A buy past 10M CKB, counting first the CKB still unfilled in buys of the same wa
 
 Buys of the same wallet count because the bot fills the newer, better-priced buys first. Without them, Max offered 10M CKB again right after a Max buy. Three such buys in a row left the oldest unfilled past its margin. Only a buy the bot would still fill counts: one it wouldn't is collected back and takes none of the limit.
 
-The price of the order is fixed when it's placed, at the exchange rate less the order fee. iCKB gains on CKB at the DAO rate, 2.06% a year as mainnet measured over the 12.5 days to block 21,203,206, so after about 1.79 days the bot would lose filling the rest. The order then sits unfilled until the wallet collects it back. The bot deposits about one cap per turn, so at the current cap of about 121,000 CKB a 10M CKB buy takes about 83 turns, about 14 hours. The bot still keeps about two thirds of the margin. A 10M CKB buy covers 99.45% of all mainnet Nervos DAO deposit requests. It covers 98.45% of those in 2025 and 2026 (every DAO transaction to block 21,203,289). The largest iCKB buy so far was about 2.55M CKB.
+The price of the order is fixed when it's placed, at the exchange rate less the order fee. iCKB gains on CKB at the DAO rate, 2.06% a year as mainnet measured over the 12.5 days to block 21,203,206, so after about 1.8 days the bot would lose filling the rest. The order then sits unfilled until the wallet collects it back. The bot deposits about one cap per turn, so at the cap of about 121,000 CKB at block 21,203,206 a 10M CKB buy takes about 83 turns, about 14 hours. The bot still keeps about two thirds of the margin. A 10M CKB buy covers 99.45% of all mainnet Nervos DAO deposit requests. It covers 98.45% of those in 2025 and 2026 (every DAO transaction to block 21,203,289). The largest iCKB buy up to block 21,203,289 was about 2.55M CKB.
 
 The limit is a fixed amount: it's simpler and it's the number users see. It also drifts in the safe direction: as iCKB gains on CKB, each deposit cap is worth more CKB, so 10M CKB takes slightly fewer bot turns each year.
 
@@ -30,7 +30,7 @@ Rejected:
 - **No limit:** a large buy outlives the margin and comes back unfilled after about 1.8 days.
 - **A deadline on the estimated date of the buy:** it inverts the deposit rate formula of the bot for a number that barely moves.
 - **A limit by pool size:** the size of the pool doesn't change how fast the bot fills a buy.
-- **1M CKB:** it covers only 88.5% of recent deposit requests.
+- **1M CKB:** it covers only 88.5% of deposit requests in 2025 and 2026.
 - **20M to 30M CKB:** it spends most of the margin for a handful of holders.
 - **Every buy on the book:** it's closer to the shared throughput of the bot, but anyone could lower the limit of every buyer by keeping a large buy open: a 10M CKB buy blocks every SDK buy for about 14 hours, for about 1,700 CKB a day in order fees.
 - **A limit per buy only:** back-to-back buys from one wallet outlive the margin as one large buy would.

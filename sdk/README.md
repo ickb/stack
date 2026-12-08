@@ -14,7 +14,7 @@ iCKB is CKB locked in the Nervos DAO, as a token you can hold and move. It keeps
 
 ## How it works
 
-A conversion never pays out in its own transaction. It converts first, then a later transaction collects what's ready. It goes one or both of two ways:
+A conversion never pays out in its own transaction. It converts first, then a later transaction collects what's ready. Every conversion places an order. A sale also withdraws directly where it can:
 
 - **Direct:** iCKB to CKB withdraws a pool deposit close to its claim, so the CKB arrives at that claim date. CKB to iCKB never goes direct: the bot deposits for it, one cap per turn, keeping the pool maturities spread out ([buys are orders](https://github.com/ickb/stack/blob/master/sdk/docs/transaction_completion.md#buys-are-orders)).
 - **Order:** a limit order the bot fills, often within minutes, as long as it holds the other side. The [bot](https://github.com/ickb/stack/blob/master/sdk/node/README.md) fills orders from its own inventory, keeping iCKB liquid. A buy is an order alone, so it needs a running bot; a direct withdrawal doesn't.
@@ -163,7 +163,7 @@ function unhandled(outcome: never): never {
 }
 ```
 
-Every call takes what it reads from first, the signer then the state. A quote fails only as `unrepresentable`, an amount no order can express (zero included). [What a build returns](https://github.com/ickb/stack/blob/master/sdk/docs/build_result.md#failures) lists the build failures. Of the commit steps, [before the send](https://github.com/ickb/stack/blob/master/sdk/docs/signing_and_broadcast.md#before-the-send) lists `inputs-pending`, `not-signed` and `expired`, [after the send](https://github.com/ickb/stack/blob/master/sdk/docs/signing_and_broadcast.md#after-the-send) `sent`, [confirmation](https://github.com/ickb/stack/blob/master/sdk/docs/confirmation.md#each-step) the rest.
+Every call takes what it reads from first, the signer then the state. A quote fails only as `unrepresentable`, an amount no order can express (zero included). [What a build returns](https://github.com/ickb/stack/blob/master/sdk/docs/build_result.md#failures) lists the build failures. Of the commit steps, [before the send](https://github.com/ickb/stack/blob/master/sdk/docs/signing_and_broadcast.md#before-the-send) lists `inputs-pending`, `not-signed` and `expired`, [after the send](https://github.com/ickb/stack/blob/master/sdk/docs/signing_and_broadcast.md#after-the-send) `sent` and [confirmation](https://github.com/ickb/stack/blob/master/sdk/docs/confirmation.md#each-step) the rest.
 
 An amount of zero collects what's ready without converting anything new: `state.hasCollectable` says whether there's anything. A collect skips the quote, which has nothing to convert. It builds with amount `0n` directly.
 

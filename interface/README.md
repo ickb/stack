@@ -1,4 +1,4 @@
-# iCKB Interface
+# iCKB DApp
 
 The iCKB DApp behind [ickb.org](https://ickb.org): turn CKB into iCKB and back from any CCC wallet, right in the browser!!
 

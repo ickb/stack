@@ -8,7 +8,7 @@ One [estimated date](../../sdk/docs/pool_maturity_estimates.md) covers the conve
 
 ## Quotes and order price
 
-Form quotes use the SDK [default order fee](../../sdk/src/order/conversion.ts), so every order from the app asks the same price, apart from a [dust order](balances.md#dust-orders). None can buy priority: a [bot fills by price](../../sdk/node/docs/matching.md), at equal price in an order of its choosing, only while it holds the other side. So no order is promised eventual service: the intent line says "when a bot fills it". An order the bot wouldn't take whole comes back with the next transaction ([collection](#collection)).
+Form quotes use the SDK [default order fee](../../sdk/src/order/conversion.ts), so every order from the app asks the same price, apart from a [dust order](balances.md#dust-orders). None can buy priority: a [bot fills by price](../../sdk/node/docs/matching.md), at equal price in an order of its choosing, only while it holds the other side. So no order is promised eventual service: the intent line says "when a bot fills it". An order the bot wouldn't take whole is collected back by the next transactions ([collection](#collection)).
 
 The Fee of the preview is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. The Fee of NervDAO is the same sum, so the word means one thing in both apps. A collection mints no order: its Fee is the network fee alone.
 
