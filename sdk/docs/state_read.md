@@ -20,7 +20,11 @@ Rejected: dropping the master when two tie. Anyone could hide an owner's order t
 
 The account drops every anyone-can-pay address the signer reports, for every signer: a lock whose code hash and hash type are those of the client's known anyone-can-pay script, whatever its args. The recommended lock stays even so, since it receives every output. History reads the same locks.
 
-CCC 1.24's key signer (`SignerCkbPublicKey`, under `SignerCkbPrivateKey`) reports, besides its own lock, up to ten anyone-can-pay locks found by args prefix: any whose args start with its key hash, of any length ([ccc#659](https://github.com/ckb-devrel/ccc/issues/659); [ccc#661](https://github.com/ckb-devrel/ccc/issues/661) reports the same prefix match in other CCC scans). The anyone-can-pay script refuses args over 22 bytes. So anyone can create a cell of about 64 CKB under such a lock, the key's hash plus a few bytes. The read would take it as a plain cell of the account, the completion spends every cell offered, and every build and every bot turn would fail at the node. In CCC 1.24 only the key signer adds such addresses; the other signers report fixed derived ones. So this guards the bot, the generator and backends that sign with a key.
+CCC 1.24's key signer (`SignerCkbPublicKey`, under `SignerCkbPrivateKey`) reports, besides its own lock, up to ten anyone-can-pay locks found by args prefix: any whose args start with its key hash, of any length ([ccc#659](https://github.com/ckb-devrel/ccc/issues/659); [ccc#661](https://github.com/ckb-devrel/ccc/issues/661) reports the same prefix match in other CCC scans).
+
+The anyone-can-pay script refuses args over 22 bytes. So anyone can create a cell of about 64 CKB under such a lock, the key's hash plus a few bytes. The read would take it as a plain cell of the account, the completion spends every cell offered, and every build and every bot turn would fail at the node.
+
+In CCC 1.24 only the key signer adds such addresses; the other signers report fixed derived ones. So this guards the bot, the generator and backends that sign with a key.
 
 Rejected:
 

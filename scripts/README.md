@@ -19,10 +19,7 @@ When each one runs is a rule of the [working agreement](../AGENTS.md#the-gate).
 
 The custom ESLint rules sit beside their reasons in [`eslint.config.mts`](../eslint.config.mts). [`dependency-cruiser`](../.dependency-cruiser.jsonc) holds the import boundaries. A [dead-member check](tooling/dead-members.ts) finds the class members knip can't see.
 
-## Coverage
+## Docs
 
-The SDK and the Node actors need 100% [coverage](docs/coverage.md).
-
-## Mutation testing
-
-The [mutation testing](docs/mutation_testing.md) page covers the full run, its gaps and how to mark an equivalent mutant.
+- [Coverage](docs/coverage.md): the SDK and the Node actors need 100%.
+- [Mutation testing](docs/mutation_testing.md): the full run, its gaps and how to mark an equivalent mutant.

@@ -10,7 +10,15 @@ A full run takes far longer than the gate, so it runs outside `pnpm check`. It r
 
 The queue is a setting of the repository's ruleset "base", outside the tree: merge method merge, one pull request per group, a check timeout above the cap. One per group keeps the release rule in [`ci.yaml`](../../.github/workflows/ci.yaml) right, since it compares each commit on master with its first parent.
 
-Rejected: a full run on every push, whose cost doesn't follow the diff; a full run at release, which lets master hold a survivor; a scheduled run, which reports after the merge; a rule for people or agents alone, since one was once skipped and once run on every change; a diff-scoped run of only the lines a pull request adds, locally or on every push. A diff-scoped run can't see a pull request that changes only tests, though its tests may stop killing mutants of unchanged code, nor a deleted guard, since a deleted line makes no mutant, nor a condition spanning an unchanged line, since Stryker mutates only code wholly inside a range; its base, master or the parent commit, was also once picked wrong. Accepted: the local run costs as much as the queue's, little here, where pull requests are large and merges few.
+Rejected:
+
+- **A full run on every push:** its cost doesn't follow the diff.
+- **A full run at release:** it lets master hold a survivor.
+- **A scheduled run:** it reports after the merge.
+- **A rule for people or agents alone:** it gets skipped, or run on every change.
+- **A diff-scoped run of only the lines a pull request adds, locally or on every push:** it can't see a pull request that changes only tests, though its tests may stop killing mutants of unchanged code. Nor can it see a deleted guard, since a deleted line makes no mutant, or a condition spanning an unchanged line, since Stryker mutates only code wholly inside a range. Its base, master or the parent commit, can also be picked wrong.
+
+Accepted: the local run costs as much as the queue's, little here, where pull requests are large and merges few.
 
 `--incremental` retests only what changed. After an edit to the tests alone it can keep a stale survivor, such as a module-level constant the new test now pins. Final numbers come from a run without it or with `--force`. So `--incremental` is for local iteration only.
 

@@ -223,7 +223,6 @@ To chart why iCKB is worth holding, `ickb.worthCurve("mainnet")` gives 36 points
 
 - **Nodes aren't trusted:** every header and transaction the SDK reads is checked against its hash. The send checks the inputs, the body and the fee before anything goes out.
 - **Throws are bugs:** a node that can't answer, an answer that fails a check, or misuse such as a negative amount.
-- **Every conversion has an order:** a limit order the bot fills, at the order fee. A buy is the order alone; a sale withdraws directly where it can and leaves at least part of the amount to the order.
 
 The [docs](https://github.com/ickb/stack/blob/master/sdk/docs/README.md) explain how each part works and why.
 
