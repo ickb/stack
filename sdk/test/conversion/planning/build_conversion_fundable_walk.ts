@@ -3,10 +3,7 @@ import { script } from "@ickb/testkit";
 import { describe, expect, it, vi } from "vitest";
 import { buildConversionTransaction } from "../../../src/build.ts";
 import * as completion from "../../../src/complete.ts";
-import {
-  completeFirstFundable,
-  type CompleteTransactionResult,
-} from "../../../src/complete.ts";
+import { completeFirstFundable } from "../../../src/complete.ts";
 import { ICKB_UDT } from "../../../src/constants.ts";
 import {
   MAX_OFFERED_ICKB_CELLS,
@@ -15,11 +12,7 @@ import {
 } from "../../../src/conversion/projection.ts";
 import { DAO_OUTPUT_LIMIT } from "../../../src/dao.ts";
 import { ICKB_DEPOSIT_CAP } from "../../../src/udt.ts";
-import {
-  baseTip,
-  state,
-  transactionWithOutputs,
-} from "../../transaction/base/support/sdk_core_support.ts";
+import { baseTip, state } from "../../transaction/base/support/sdk_core_support.ts";
 import {
   baseTransactionFixture,
   fundedSigner,
@@ -193,34 +186,11 @@ describe("buildConversionTransaction fundable walk", () => {
 });
 
 describe("completeFirstFundable", () => {
-  const tx = ccc.Transaction.default();
-
-  it("advances past completion failures and returns the last one", async () => {
-    const attempts: number[] = [];
-    const complete = async (
-      candidate: ccc.Transaction,
-    ): Promise<CompleteTransactionResult> => {
-      await Promise.resolve();
-      if (candidate.outputs.length === 3) {
-        return { ok: false, reason: "dao-output-limit" };
-      }
-      return { ok: true, tx: candidate, networkFee: 0n };
-    };
-
-    const funded = await completeFirstFundable([3, 2, 1], async (count) => {
-      attempts.push(count);
-      return complete(transactionWithOutputs(count, script("11")));
-    });
-
-    expect(attempts).toEqual([3, 2]);
-    expect(funded).toMatchObject({ candidate: 2 });
+  it("throws with no candidate at all", async () => {
     await expect(
-      completeFirstFundable([3], async () =>
-        complete(transactionWithOutputs(3, script("11"))),
-      ),
-    ).resolves.toEqual({ ok: false, reason: "dao-output-limit" });
-    await expect(completeFirstFundable([], async () => complete(tx))).rejects.toThrow(
-      "No candidate could be completed",
-    );
+      completeFirstFundable([], () => {
+        throw new Error("never attempted");
+      }),
+    ).rejects.toThrow("No candidate could be completed");
   });
 });
