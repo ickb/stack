@@ -9,7 +9,7 @@ The SDK dates an order by modeling the [bot](../node/docs/policy.md) that fills 
 
 ## Where the date shows up
 
-Each built conversion carries its own `readyAt`: its direct claims and its order estimate. Each position dates what the wallet already has converting, withdrawals at their claims, orders at their estimates. The stack interface shows one "Ready:" date, the later of the two. An app that lists conversions apart shows each on its own.
+Each built conversion carries its own `readyAt`: its direct claims and its order estimate. Each position dates what the wallet already has converting, withdrawals at their claims, orders at their estimates. The [iCKB DApp](../../interface/README.md) shows one "Ready:" date, the later of the two. An app that lists conversions apart shows each on its own.
 
 ## A buyer (CKB to iCKB)
 

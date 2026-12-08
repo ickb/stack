@@ -12,23 +12,23 @@ Each call asks the signer for its locks again, the recommended one first, so the
 
 ## Several orders of one master
 
-Anyone can create a cell under the order lock naming any master, since an output lock doesn't run. So a master can have several live orders, and every one its genuine mint origin validates is an order of that master, its owner's. The order script spends at most one order per master in a transaction, so a master is [melted with one of them](https://github.com/ickb/contracts/blob/567e95c96883b3daa69ba6ad41f89b4df4f1cd46/scripts/contracts/limit_order/src/entry.rs#L48-L79), and an order is filled alone. The read keeps the one with the most progress, then the most total value, then the lowest out point: those that tie are worth the same, so any one serves. Collecting it leaves the others where they are: with the master gone, nothing can melt them.
+Anyone can create a cell under the order lock naming any master, since an output lock doesn't run. So a master can have several live orders. Every one its genuine mint origin validates is an order of that master and of its owner. The order script spends at most one order per master in a transaction, so a master is [melted with one of them](https://github.com/ickb/contracts/blob/567e95c96883b3daa69ba6ad41f89b4df4f1cd46/scripts/contracts/limit_order/src/entry.rs#L48-L79) and an order is filled alone. The read keeps the one with the most progress, then the most total value, then the lowest out point: those that tie are worth the same, so any one serves. Collecting it leaves the others where they are: with the master gone, nothing can melt them.
 
-Rejected: dropping the master when two tie. Anyone could hide an owner's order that way, from its position, balances, collection and the bot's fills, by paying a cell of equal value under that master.
+Rejected: dropping the master when two tie. Anyone could hide the order of an owner that way, from its position, balances, collection and the fills of the bot, by paying a cell of equal value under that master.
 
 ## Anyone-can-pay addresses
 
-The account drops every anyone-can-pay address the signer reports, for every signer: a lock whose code hash and hash type are those of the client's known anyone-can-pay script, whatever its args. The recommended lock stays even so, since it receives every output. History reads the same locks.
+The account drops every anyone-can-pay address the signer reports, for every signer: a lock whose code hash and hash type are those of the known anyone-can-pay script of the client, whatever its args. The recommended lock stays even so, since it receives every output. History reads the same locks.
 
-CCC 1.24's key signer (`SignerCkbPublicKey`, under `SignerCkbPrivateKey`) reports, besides its own lock, up to ten anyone-can-pay locks found by args prefix: any whose args start with its key hash, of any length ([ccc#659](https://github.com/ckb-devrel/ccc/issues/659); [ccc#661](https://github.com/ckb-devrel/ccc/issues/661) reports the same prefix match in other CCC scans).
+The key signer of CCC 1.24 (`SignerCkbPublicKey`, under `SignerCkbPrivateKey`) reports, besides its own lock, up to ten anyone-can-pay locks found by args prefix: any whose args start with its key hash, of any length ([ccc#659](https://github.com/ckb-devrel/ccc/issues/659); [ccc#661](https://github.com/ckb-devrel/ccc/issues/661) reports the same prefix match in other CCC scans).
 
-The anyone-can-pay script refuses args over 22 bytes. So anyone can create a cell of about 64 CKB under such a lock, the key's hash plus a few bytes. The read would take it as a plain cell of the account, the completion spends every cell offered, and every build and every bot turn would fail at the node.
+The anyone-can-pay script refuses args over 22 bytes. So anyone can create a cell of about 64 CKB under such a lock, the key hash plus a few bytes. The read would take it as a plain cell of the account. The completion spends every cell offered, so every build and every bot turn would fail at the node.
 
 In CCC 1.24 only the key signer adds such addresses; the other signers report fixed derived ones. So this guards the bot, the generator and backends that sign with a key.
 
 Rejected:
 
-- **Dropping only args over 22 bytes:** copies the script's rule into the SDK; CCC owns it.
+- **Dropping only args over 22 bytes:** copies the rule of the script into the SDK; CCC owns it.
 - **Reading only the recommended address of every wallet:** would hide iCKB on the other legitimate addresses of a wallet.
 - **A key signer subclass for the bot and the generator:** leaves SDK integrators signing with a key exposed.
 - **A local patch of CCC:** doesn't ship with the published SDK ([dependency policy](../../pnpm-workspace.yaml)).
@@ -37,9 +37,9 @@ Accepted: iCKB and CKB on a valid anyone-can-pay address of a wallet aren't seen
 
 ## Block rewards
 
-The account leaves a block reward out until it matures. A reward is an output of its block's first transaction. Consensus refuses it as an input until the tip's epoch reaches its block's epoch plus four, about 16 hours ([`CELLBASE_MATURITY`](https://github.com/nervosnetwork/ckb/blob/bcb6eee06a9458578aa34a5c65df0c79894264ac/spec/src/consensus.rs#L49-L53), [`MaturityVerifier`](https://github.com/nervosnetwork/ckb/blob/bcb6eee06a9458578aa34a5c65df0c79894264ac/verification/src/transaction_verifier.rs#L432-L444)). Whoever mines a block names its reward's lock, so an outside miner can pay a reward to any address, the bot's included. Completion spends every cell the state offers ([every transaction tidies up](transaction_completion.md#every-transaction-tidies-up)), so an immature reward would get every build and every bot turn refused until it matured, longer than the [bot loop](../node/docs/loop.md) accepts a stall.
+The account leaves a block reward out until it matures. A reward is an output of the first transaction of its block. Consensus refuses it as an input until the epoch of the tip reaches the epoch of its block plus four, about 16 hours ([`CELLBASE_MATURITY`](https://github.com/nervosnetwork/ckb/blob/bcb6eee06a9458578aa34a5c65df0c79894264ac/spec/src/consensus.rs#L49-L53), [`MaturityVerifier`](https://github.com/nervosnetwork/ckb/blob/bcb6eee06a9458578aa34a5c65df0c79894264ac/verification/src/transaction_verifier.rs#L432-L444)). Whoever mines a block names the lock of its reward, so an outside miner can pay a reward to any address, the bot included. Completion spends every cell the state offers ([every transaction tidies up](transaction_completion.md#every-transaction-tidies-up)), so an immature reward would get every build and every bot turn refused until it matured, longer than the [bot loop](../node/docs/loop.md) accepts a stall.
 
-Only plain cells are checked, since a reward carries no type or data. The read takes each reward's block header through the verified client and compares at the tip parent, which can only trail the epoch the node checks. The transaction index and the block are the node's claims: a lie hides a reward, or lets an immature one reach a build the node refuses, as a node that omits a cell or refuses a send already can.
+Only plain cells are checked, since a reward carries no type or data. The read takes the block header of each reward through the verified client and compares at the tip parent, which can only trail the epoch the node checks. The transaction index and the block are claims of the node: a lie hides a reward, or lets an immature one reach a build the node refuses, as a node that omits a cell or refuses a send already can.
 
 Rejected: leaving the refusal to the node, which assumed only the operator mines to the bot.
 
@@ -70,10 +70,10 @@ A wallet must send a direct withdrawal before its claim gets too close: as littl
 
 ## Pool and APY
 
-`state.poolCkb` is the CKB the pool deposits hold, interest included: apps show it as the TVL. `state.apyPercent` is the nominal yearly DAO rate, not compounded. It's one block of growth of the DAO accumulated rate, from the parent to the tip, scaled to a year of blocks:
+`state.poolCkb` is the CKB the pool deposits hold, compensation included: apps show it as the TVL. `state.apyPercent` is the nominal yearly DAO rate, not compounded. It's one block of growth of the DAO accumulated rate, from the parent to the tip, scaled to a year of blocks:
 
 ```text
-(ar_tip - ar_parent) / ar_parent × epoch_length × 6 × 365 × 100
+(ar_tip - ar_parent) / ar_parent * epoch_length × 6 × 365 × 100
 ```
 
 Both are for display ([node trust](node_trust.md#what-stays-display-only)).

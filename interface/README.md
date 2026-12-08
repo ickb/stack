@@ -1,6 +1,6 @@
 # iCKB Interface
 
-The app behind [ickb.org](https://ickb.org): turn CKB into iCKB and back from any CCC wallet, right in the browser!!
+The iCKB DApp behind [ickb.org](https://ickb.org): turn CKB into iCKB and back from any CCC wallet, right in the browser!!
 
 CCC connects the wallet. [`@ickb/sdk`](../sdk/README.md) plans, completes and sends each conversion. The app names everything with the SDK [words to show users](../sdk/docs/terminology.md), so users meet the same terms in every app.
 

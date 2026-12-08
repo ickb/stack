@@ -1,6 +1,6 @@
 # Bot Events
 
-The journal is the only record the bot keeps: one JSON event per stdout line, a `bot.*` type each. One `runId` is one turn, so grouping by it replays what each turn saw, decided and sent. There's no second store to reconcile, and a failed turn leaves nothing to clean up.
+The journal is the only record the bot keeps: one JSON event per stdout line, a `bot.*` type each. One `runId` is one turn, so grouping by it replays what each turn saw, decided and sent. There's no second store to reconcile. A failed turn leaves nothing to clean up.
 
 Each event carries `chain`, `runId`, an ISO `timestamp` and its `type`. `runId` is the start time and pid of the process, then the number of the turn. Balance and fee amounts are decimal strings, so large on-chain values keep their precision. The contract is this stream of records, not a file path: under systemd it's the journal of the unit, elsewhere wherever stdout goes.
 
@@ -52,7 +52,7 @@ The `reason` of the event explains a skip: `no_actions` (no match, collection, f
 
 ## Sends and commits
 
-`bot.transaction.sent` carries the local hash, the elapsed time and `outcome`: `broadcasted`, or `broadcast_ambiguous` with the failure of the first broadcast as `error`, an answer that was unclear or a refusal. Either way the bot follows that hash, one step every 10 seconds, until the first step past two minutes. A commit ends the turn at once, as does any failure, with `bot.turn.failed`. `bot.transaction.committed` carries the hash and the elapsed time. `bot.transaction.unresolved` carries the hash of a transaction still pending with no failure at two minutes: the turn ends normally, and the next one rebuilds on schedule.
+`bot.transaction.sent` carries the local hash, the elapsed time and `outcome`: `broadcasted`, or `broadcast_ambiguous` with the failure of the first broadcast as `error`, an answer that was unclear or a refusal. Either way the bot follows that hash, one step every 10 seconds, until the first step past two minutes. A commit ends the turn at once, as does any failure, with `bot.turn.failed`. `bot.transaction.committed` carries the hash and the elapsed time. `bot.transaction.unresolved` carries the hash of a transaction still pending with no failure at two minutes: the turn ends normally. The next one rebuilds on schedule.
 
 `bot.turn.failed` carries the name, message, stack, cause chain and public enumerable fields of the error. Send evidence includes fields such as `code`, `data`, `outPoint`, `currentFee` and `leastFee`. Any other step fails the turn with `Transaction <hash> <status or reason>`, the step as its cause: `inputs-pending`, `not-signed` or `expired` (nothing sent), `rejected` (the reason the node recorded, or its refusal, as the cause of the step), `abandoned`, or `pending` with the read that failed. Transaction, script and cell data that holds no secret may be logged when useful.
 

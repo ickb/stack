@@ -16,9 +16,17 @@ Ten minutes leaves four turns in each forty-minute window in which the bot can r
 
 The process keeps the CCC cache across turns, so a turn rescans the cells but takes headers and transaction bodies from the cache. Every entry is checked against its hash, so a wrong one can only refuse or skip.
 
-One case remains. A header one endpoint invented under its own hash passes the check, and the bot reads it again every turn. It can make the bot skip a ready withdrawal until the process ends. That's the price of a warm cache.
+One case remains. A header one endpoint invented under its own hash passes the check. The bot reads it again every turn. It can make the bot skip a ready withdrawal until the process ends. That's the price of a warm cache.
 
-The bot's cache keeps no pending marks ([`BotCache`](../src/bot/cache.ts)). Its next turn rebuilds over the inputs of a send still pending, its fee bump, and the commit refuses inputs the cache marks pending ([the client cache](../../docs/signing_and_broadcast.md#the-client-cache)). The accepted cost: CCC no longer skips the bot's own pending inputs. The bot reads its cells through the SDK's scans, and spending them again is the bump. Rejected: clearing the cache after an unresolved send or every turn, which drops the cached transaction bodies, so more node reads; marking the bump's own inputs usable before each commit, precise but a step to remember; replacing the method on the instance at runtime.
+The cache of the bot keeps no pending marks ([`BotCache`](../src/bot/cache.ts)). Its next turn rebuilds over the inputs of a send still pending, its fee bump. The commit refuses inputs the cache marks pending ([the client cache](../../docs/signing_and_broadcast.md#the-client-cache)).
+
+The accepted cost: CCC no longer skips the pending inputs of the bot. The bot reads its cells through the SDK scans; spending them again is the bump.
+
+Rejected:
+
+- clearing the cache after an unresolved send or every turn, which drops the cached transaction bodies, so more node reads;
+- marking the inputs of the bump usable before each commit, precise but a step to remember;
+- replacing the method on the instance at runtime.
 
 ## Why six hours
 
@@ -30,6 +38,6 @@ The unit also sets `RuntimeMaxSec=7h`, a backstop for a turn that never ends, su
 
 The bot selects deposits whose claim is 20 to 60 minutes out, then sends while 15 minutes remain. A fresh tip read after signing refuses a request that's too late, since committing after the claim locks the deposit for another cycle.
 
-The bot follows each commit for two minutes after the send, so its journal joins a send to its commit. A transaction still pending at the first step past that ends the turn as `unresolved`. The budget is checked per step, not by a timer: a read in flight waits at most [`RPC_TIMEOUT_MS`](../src/shared/chain.ts) per endpoint, and a failed one ends the turn. The next turn rebuilds from committed state in any case, which can repair a dropped request or replace a pending one that pays enough more.
+The bot follows each commit for two minutes after the send, so its journal joins a send to its commit. A transaction still pending at the first step past that ends the turn as `unresolved`. The budget is checked per step, not by a timer: a read in flight waits at most [`RPC_TIMEOUT_MS`](../src/shared/chain.ts) per endpoint; a failed one ends the turn. The next turn rebuilds from committed state in any case, which can repair a dropped request or replace a pending one that pays enough more.
 
 A failure exits, then the next turn starts 10 to 12 minutes after the send. So a request selected with its claim less than about half an hour out can't be requested again after a failure. That deposit waits a cycle: the accepted cost of the restart cadence.

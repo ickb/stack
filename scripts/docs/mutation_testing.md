@@ -6,9 +6,9 @@ The `break` threshold of 100 fails a run on any mutant that survives or that no 
 
 ## Full run
 
-A full run takes far longer than the gate, so it runs outside `pnpm check`. It runs once locally, right before the owner merges ([the gate](../../AGENTS.md#the-gate)), and it gates the merge: the merge queue runs it in the required `build` job on the commit that lands, capped at two hours, and a survivor removes the pull request from the queue. `--mutate <globs>` narrows a local run while iterating.
+A full run takes far longer than the gate, so it runs outside `pnpm check`. It runs once locally, right before the owner merges ([the gate](../../AGENTS.md#the-gate)). It also gates the merge: the merge queue runs it in the required `build` job on the commit that lands, capped at two hours. A survivor removes the pull request from the queue. `--mutate <globs>` narrows a local run while iterating.
 
-The queue is a setting of the repository's ruleset "base", outside the tree: merge method merge, one pull request per group, a check timeout above the cap. One per group keeps the release rule in [`ci.yaml`](../../.github/workflows/ci.yaml) right, since it compares each commit on master with its first parent.
+The queue is a setting of the repository ruleset "base", outside the tree: merge method merge, one pull request per group, a check timeout above the cap. One per group keeps the release rule in [`ci.yaml`](../../.github/workflows/ci.yaml) right, since it compares each commit on master with its first parent.
 
 Rejected:
 
@@ -18,7 +18,7 @@ Rejected:
 - **A rule for people or agents alone:** it gets skipped, or run on every change.
 - **A diff-scoped run of only the lines a pull request adds, locally or on every push:** it can't see a pull request that changes only tests, though its tests may stop killing mutants of unchanged code. Nor can it see a deleted guard, since a deleted line makes no mutant, or a condition spanning an unchanged line, since Stryker mutates only code wholly inside a range. Its base, master or the parent commit, can also be picked wrong.
 
-Accepted: the local run costs as much as the queue's, little here, where pull requests are large and merges few.
+Accepted: the local run costs as much as the one in the queue, little here, where pull requests are large and merges few.
 
 `--incremental` retests only what changed. After an edit to the tests alone it can keep a stale survivor, such as a module-level constant the new test now pins. Final numbers come from a run without it or with `--force`. So `--incremental` is for local iteration only.
 

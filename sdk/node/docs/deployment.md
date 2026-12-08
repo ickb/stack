@@ -43,7 +43,7 @@ Things the unit file needs:
 - **Linger:** it keeps the user manager running without a login session, so the unit survives logout and starts at boot.
 - **Mainnet:** a mainnet bot unit is the same file with `mainnet` values, its own key file and `Environment=BOT_MAX_FEE_RATE=1000` ([the fee cap](runtime_config.md#the-fee-cap)). The generator refuses any chain but testnet.
 
-### The key
+## The key
 
 The install writes a new random key straight into its file, never to the screen. `set -C` refuses to overwrite an existing one. To check the file, printing only how many well-formed keys it holds:
 
@@ -51,7 +51,7 @@ The install writes a new random key straight into its file, never to the screen.
 grep -cE '^0x[0-9a-f]{64}$' ~/.config/ickb-bot/testnet.key
 ```
 
-Back the key up before funding it. A lost key file loses everything at its lock, and nothing here can recover it. For paper, copy it in eight groups of eight. `less` draws on the alternate screen by default, so quitting it leaves no key in the scrollback:
+Back the key up before funding it. A lost key file loses everything at its lock. Nothing here can recover it. For paper, copy it in eight groups of eight. `less` draws on the alternate screen by default, so quitting it leaves no key in the scrollback:
 
 ```bash
 head -n1 ~/.config/ickb-bot/testnet.key | cut -c3- | fold -w8 | less

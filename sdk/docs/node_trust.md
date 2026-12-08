@@ -2,9 +2,9 @@
 
 The SDK trusts no node answer. Whatever it can check against a hash, it checks.
 
-One value a lying node can still change reaches a build: the fee rate, sampled from the node unless the wallet's [picker](../../interface/docs/converting.md#the-fee-rate) sets it, and capped at CCC's default ceiling of 10,000,000 shannons per kB, or at the bot's [fee cap](../node/docs/runtime_config.md#the-fee-cap). Every build reads it, and a wallet shows the fee it prices as the [network fee](build_result.md#the-result) before signing.
+One value a lying node can still change reaches a build: the fee rate, sampled from the node unless the [picker](../../interface/docs/converting.md#the-fee-rate) of the wallet sets it. It's capped at the default CCC ceiling of 10,000,000 shannons per kB, or at the [fee cap](../node/docs/runtime_config.md#the-fee-cap) of the bot. Every build reads it. A wallet shows the fee it prices as the [network fee](build_result.md#the-result) before signing.
 
-A node can also hide cells: that changes what a build chooses, never what any cell is worth. The bot's [rebalancing](../node/docs/rebalancing.md#the-rules) is the case where that choice costs.
+A node can also hide cells: that changes what a build chooses, never what any cell is worth. The [rebalancing](../node/docs/rebalancing.md#the-rules) of the bot is the case where that choice costs.
 
 Whatever else a lying node can still change is for display only. The send adds its own checks ([signing and broadcast](signing_and_broadcast.md#before-the-send)).
 
@@ -20,7 +20,7 @@ Cached entries are checked again too. So a wrong cache entry, even one a reorg l
 
 ## The tip parent
 
-The state is priced at the parent of the tip, not the tip: a tip can still lose a one-block race, and a transaction naming it is then refused after signing. The parent is bound two ways:
+The state is priced at the parent of the tip, not the tip: a tip can still lose a one-block race. A transaction naming it is then refused after signing. The parent is bound two ways:
 
 - **Age:** it can't trail the local clock by more than five minutes for the bot, thirty for a wallet. That catches an honest node that has fallen behind.
 - **Chain:** completion names it as a header dep. So a header a node invented prices nothing the chain accepts.

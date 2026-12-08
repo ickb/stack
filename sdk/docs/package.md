@@ -16,13 +16,13 @@ Besides the workflow, the namespace holds the types its signatures need. The scr
 
 ## CCC as a peer
 
-The package has one dependency, `@ckb-ccc/core`, declared as a peer. So every CCC object passed in or out comes from the copy the integrator installed. As a regular dependency, two version ranges that resolve apart would install a second copy, and a CCC object from one copy then fails `instanceof` against the other.
+The package has one dependency, `@ckb-ccc/core`, declared as a peer. So every CCC object passed in or out comes from the copy the integrator installed. As a regular dependency, two version ranges that resolve apart would install a second copy. A CCC object from one copy then fails `instanceof` against the other.
 
 A second copy can still arrive through a wallet connector. So the SDK recognizes the CCC requestor and the duplicate-send error by shape, not by class.
 
 ## Runtime
 
-The SDK targets ES2023: every supported Node, or Safari 16, Chrome 110, Firefox 115 and newer. TypeScript's `lib` holds that floor: [`tsconfig.build.json`](../tsconfig.build.json) checks the SDK source, and [`interface/tsconfig.json`](../../interface/tsconfig.json) the app and its tests, against the ES2023 library, so a newer built-in fails the typecheck. ES2024 would break the older Safari that bundlers still target by default.
+The SDK targets ES2023: every supported Node, or Safari 16, Chrome 110, Firefox 115 and newer. The TypeScript `lib` holds that floor: [`tsconfig.build.json`](../tsconfig.build.json) checks the SDK source against the ES2023 library, as [`interface/tsconfig.json`](../../interface/tsconfig.json) checks the [iCKB DApp](../../interface/README.md) and its tests, so a newer built-in fails the typecheck. ES2024 would break the older Safari that bundlers still target by default.
 
 A web app should list its browser targets, for example `"browserslist": ["baseline widely available"]`, instead of trusting a bundler default that may be older.
 

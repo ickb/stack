@@ -29,7 +29,7 @@ It runs from TypeScript source on the Node that `pnpm install` placed in `node_m
 
 ## Read the output
 
-Each line is one `bot.*` event, and one `runId` is one turn ([events](docs/events.md)). Single failures are noise. Silence or a run of failures is worth an alert ([monitoring](docs/monitoring.md)).
+Each line is one `bot.*` event; one `runId` is one turn ([events](docs/events.md)). Single failures are noise. Silence or a run of failures is worth an alert ([monitoring](docs/monitoring.md)).
 
 ## Deploy
 
@@ -37,4 +37,4 @@ Each network gets one hand-edited systemd user unit, running from a git checkout
 
 ## Docs
 
-The [docs](docs/README.md) explain each part of the bot and the generator, and why.
+The [docs](docs/README.md) explain how each part of the bot and the generator works and why.

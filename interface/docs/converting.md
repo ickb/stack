@@ -4,13 +4,13 @@ The funds of a conversion come back on a date: an order once a bot fills it, a d
 
 ## Dates
 
-One [estimated date](../../sdk/docs/pool_maturity_estimates.md) covers the converting funds of the wallet plus the new request: the latest `readyAt` of the SDK positions still converting and the preview's date. It counts from the device clock, since the SDK keeps the chain's time to itself; a clock that's off moves the label by as much. Once that date has passed, the label reads "any moment", or "taking longer than usual" while a position `isLate`. With nothing converting and a collection previewed, it reads "collectable".
+One [estimated date](../../sdk/docs/pool_maturity_estimates.md) covers the converting funds of the wallet plus the new request: the latest `readyAt` of the SDK positions still converting and the date of the preview. It counts from the device clock, since the SDK keeps the chain time to itself; a clock that's off moves the label by as much. Once that date has passed, the label reads "any moment", or "taking longer than usual" while a position `isLate`. With nothing converting and a collection previewed, it reads "collectable".
 
 ## Quotes and order price
 
 Form quotes use the SDK [default order fee](../../sdk/src/order/conversion.ts), so every order from the app asks the same price, apart from a [dust order](balances.md#dust-orders). None can buy priority: a [bot fills by price](../../sdk/node/docs/matching.md), at equal price in an order of its choosing, only while it holds the other side. So no order is promised eventual service: the intent line says "when a bot fills it". An order the bot wouldn't take whole comes back with the next transaction ([collection](#collection)).
 
-The preview's Fee is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. NervDAO's Fee is the same sum, so the word means one thing in both apps. A collection mints no order: its Fee is the network fee alone.
+The Fee of the preview is everything the conversion costs: the SDK `conversionFee`, what the minted order gives up to a bot, plus the network fee. The Fee of NervDAO is the same sum, so the word means one thing in both apps. A collection mints no order: its Fee is the network fee alone.
 
 The completed preview shows the actual plan: a standing order, alone or beside direct withdrawals. Every conversion mints one ([always an order](../../sdk/docs/transaction_completion.md#always-an-order)). Its rounded output can differ from the form quote. The SDK chooses the [first fundable direct-first plan](../../sdk/docs/transaction_completion.md#direct-first), not the plan with the earliest estimated completion.
 

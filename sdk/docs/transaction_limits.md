@@ -1,6 +1,6 @@
 # Limits of One Transaction
 
-The deployed scripts bound what one transaction can carry. So the SDK offers each transaction a fixed share of the account, largest first, and leaves the rest to later transactions. That's why a Max can sit below the balance.
+The deployed scripts bound what one transaction can carry. So the SDK offers each transaction a fixed share of the account, largest first. It leaves the rest to later transactions. That's why a Max can sit below the balance.
 
 ## The bounds
 
@@ -15,7 +15,7 @@ The DAO limits come from the deployed script, not from a consensus cap. Cycles d
 
 Each kind of input gets a fixed share, which add up to the 2,048 inputs: plain cells, iCKB cells, receipts, ready withdrawals, collected orders, plus room for what a plan withdraws or matches. Each share takes the largest first. Anyone can send cells, or place orders under the lock of a user, so dust sorts last and can't crowd value out.
 
-The balances still count everything the account owns. Only the two Maxes, `ckbConvertible` and `ickbConvertible`, count the shares alone. So for an account with thousands of cells a Max can be well below the balance, and each conversion compacts its share. Between the Max and the balance:
+The balances still count everything the account owns. Only the two Maxes, `ckbConvertible` and `ickbConvertible`, count the shares alone. So for an account with thousands of cells a Max can be well below the balance. Each conversion compacts its share. Between the Max and the balance:
 
 - an iCKB amount is `exceeds-one-transaction`, since every plan spends the whole amount in iCKB;
 - a CKB amount fails at completion as `insufficient-capacity`, since the CKB Max also sets aside the cells and fee, or as `exceeds-buy-limit` past what the next buy takes ([the buy limit](transaction_completion.md#the-buy-limit)).

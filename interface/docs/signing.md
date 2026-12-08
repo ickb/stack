@@ -17,20 +17,20 @@ After signing, a user doesn't cancel a transfer halfway, as with a bank transfer
 Each step:
 
 - **sent or pending:** the message says it waits for confirmation and ends on the hash. A cause on either step is logged, not shown ([words to show users](../../sdk/docs/terminology.md)): the message says confirmation is retried.
-- **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction confirmed" with the hash stays as the last attempt's outcome.
+- **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction confirmed" with the hash stays as the outcome of the last attempt.
 - **another transaction confirming:** a send through the same client spent an input after the rebuild, so the SDK stopped before the wallet asked. Nothing was signed; "Another transaction is confirming" shows and the preview is released to rebuild once that send settles.
-- **declined signature:** the preview is released and the draft returns as it was; nothing was sent. "Not signed: {cause}" shows the cause as it came, the innermost message where one error wraps another, and logs it ([words to show users](../../sdk/docs/terminology.md)).
-- **expired:** the conversion's deadline passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
-- **abandoned:** the conversion's deadline passed before the network took the transaction, so it won't be sent again. It may still confirm: check it on the explorer.
+- **declined signature:** the preview is released and the draft returns as it was; nothing was sent. "Not signed: {cause}" shows the cause as it came, the innermost message where one error wraps another. It also logs it ([words to show users](../../sdk/docs/terminology.md)).
+- **expired:** the deadline of the conversion passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
+- **abandoned:** the deadline of the conversion passed before the network took the transaction, so it won't be sent again. It may still confirm: check it on the explorer.
 - **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
 
-Rejected: matching the wallet's message text to tell a decline from a failed connector, which breaks when a wallet rewords or translates it; CCC has no shared code for a decline.
+Rejected: matching the message text of the wallet to tell a decline from a failed connector, which breaks when a wallet rewords or translates it; CCC has no shared code for a decline.
 
-The hash shows once the transaction is sent and on every outcome after, at the end of the message, linked to the explorer of the wallet's network. Only that trailing hash links: a node's rejection reason can name other hashes, such as an out point's.
+The hash shows once the transaction is sent and on every outcome after, at the end of the message, linked to the explorer of the wallet network. Only that trailing hash links: the rejection reason of a node can name other hashes, such as the one of an out point.
 
 ## Outcome messages
 
-The last attempt's outcome, a failure or a confirmation, stays visible until another attempt starts or the draft changes; a confirmation belongs to the draft the reset leaves, so it stays until the next edit. A confirmation shows without the warning sign. The status uses one reserved line, not a second failure row that would move the form.
+The outcome of the last attempt, a failure or a confirmation, stays visible until another attempt starts or the draft changes; a confirmation belongs to the draft the reset leaves, so it stays until the next edit. A confirmation shows without the warning sign. The status uses one reserved line, not a second failure row that would move the form.
 
 ## Unverified
 

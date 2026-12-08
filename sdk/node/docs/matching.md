@@ -14,15 +14,15 @@ The ten-fee margin pays for the rebalancing a fill commits the bot to. The loop 
 
 There's no second profit gate on the whole transaction: housekeeping fees don't veto a match that already passed its own gate.
 
-Every order in the transaction stays its owner's to spend. If an owner melts or replaces one first, or another bot fills it, the node rejects the whole transaction, the other fills with it, and the turn fails ([the bot loop](loop.md)). This is accepted: the next turn rebuilds from the chain, and an owner who repeats it pays a fee and risks a fill past par each time.
+Every order in the transaction stays for its owner to spend. If an owner melts or replaces one first, or another bot fills it, the node rejects the whole transaction with the other fills in it. The turn fails ([the bot loop](loop.md)). This is accepted: the next turn rebuilds from the chain. An owner who repeats it pays a fee and risks a fill past par each time.
 
 ## Sizing and rounding
 
 Each fill is sized to the largest payment the remaining balances cover: the whole order when they cover it, else the largest partial that leaves the minimum match. Only that payment is probed.
 
-The contract rounds each take down to whole units, so the value of a fill doesn't grow with every unit paid. Now and then the largest payment nets zero after the ten-fee cost while a smaller one gains, and the bot skips the order that turn. The gain skipped is less than one base unit of the asset that rounds: under one shannon when the CKB side rounds, under one iCKB base unit when the iCKB side does. An iCKB base unit is worth at least one shannon, and more as the DAO accrues, so that bound can sit a little above one shannon.
+The contract rounds each take down to whole units, so the value of a fill doesn't grow with every unit paid. Now and then the largest payment nets zero after the ten-fee cost while a smaller one gains. The bot then skips the order that turn. The gain skipped is less than one base unit of the asset that rounds: under one shannon when the CKB side rounds, under one iCKB base unit when the iCKB side does. An iCKB base unit is worth at least one shannon, more as the DAO accrues, so that bound can sit a little above one shannon.
 
-This is accepted. iCKB's value changes over time relative to CKB, so no order stalls indefinitely: the exchange ratio moves a skipped sell into profit at a later turn, and a skipped buy out of it until the wallet collects it back as an [order no bot would fill](../../docs/projection.md#when-an-order-is-collected). Probing every payment would recover a gain of less than one base unit, at the cost of a scan of payments for every order at every step. The [match property](../test/bot/match_properties.ts) allows exactly this skip and fails on any other gaining fill left on the book.
+This is accepted. The value of iCKB changes over time relative to CKB, so no order stalls indefinitely: the exchange ratio moves a skipped sell into profit at a later turn. It moves a skipped buy out of it until the wallet collects it back as an [order no bot would fill](../../docs/projection.md#when-an-order-is-collected). Probing every payment would recover a gain of less than one base unit, at the cost of a scan of payments for every order at every step. The [match property](../test/bot/match_properties.ts) allows exactly this skip and fails on any other gaining fill left on the book.
 
 ## Why not search the book
 

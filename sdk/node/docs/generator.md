@@ -35,7 +35,7 @@ Each knob pins one draw, leaving the rest random:
 
 A pinned amount is used as drawn, even past the budget: the refusal of the completer is then the evidence. `max` on a side with nothing to spend skips the draw as `nothing-to-spend`, as an unpinned amount does.
 
-Collection follows the [collect rule of the SDK](../../docs/projection.md#when-an-order-is-collected), the one the bot and the interface use. Dust and low-fee draws stay, because seeing the bot skip them is part of the test.
+Collection follows the [collect rule of the SDK](../../docs/projection.md#when-an-order-is-collected), the one the bot and the [iCKB DApp](../../../interface/README.md) use. Dust and low-fee draws stay, because seeing the bot skip them is part of the test.
 
 ## The cadence
 
