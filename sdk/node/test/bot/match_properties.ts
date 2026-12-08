@@ -129,6 +129,8 @@ function skip(
 }
 
 describe("matchTurn versus brute force over the contract", () => {
+  // About 1.2 s alone, yet up to 5.7 s under a busy host, past Vitest's 5 s default. The
+  // timeout only guards against a hang, at about twice the worst seen.
   it("takes only admissible gaining fills and stops only when none is left but a rounding skip", () => {
     fc.assert(
       fc.property(turnArb, (turn) => {
@@ -136,7 +138,7 @@ describe("matchTurn versus brute force over the contract", () => {
       }),
       { ...runs, examples: SKIPS },
     );
-  });
+  }, 10_000);
 });
 
 /**

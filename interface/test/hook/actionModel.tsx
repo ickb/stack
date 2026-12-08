@@ -1109,9 +1109,10 @@ it("shows what the documented rules say after any sequence of user and network e
       }
     },
   );
-  // Forty runs of up to forty events take 1 to 3 s in the gate; a hundred of fifty overran
-  // its 5 s test timeout under the parallel coverage run. Each revert the commit names
-  // still fails on every seed tried.
+  // Forty runs of up to forty events take 1 to 3 s in the gate, yet reached 5.7 s under a
+  // busy host, past Vitest's 5 s default; a hundred of fifty overran it under the parallel
+  // coverage run. The 10 s timeout below only guards against a hang, at about twice the
+  // worst seen. Each revert the commit names still fails on every seed tried.
   await expect(
     fc.assert(property, {
       numRuns: 40,
@@ -1119,4 +1120,4 @@ it("shows what the documented rules say after any sequence of user and network e
     }),
   ).resolves.toBeUndefined();
   log.mockRestore();
-});
+}, 10_000);
