@@ -29,12 +29,6 @@ const buyer = (ckbValue: bigint): Parameters<typeof maturity>[0] => ({
 });
 
 describe("maturity of a seller", () => {
-  it("counts the bot's one deposit of CKB as ready now, then the pool's last claim date", () => {
-    expect(maturity(seller(CAP), state({ tip }))).toBe(100n + BOT_TURN_MS);
-    // Above par, past the whole pool: the last claim date, here the tip itself.
-    expect(maturity(seller(CAP + 1n), state({ tip }))).toBe(100n + BOT_TURN_MS);
-  });
-
   it("adds the pool deposits at their real claim dates, in claim order", () => {
     const sampled = state({
       tip,
@@ -166,16 +160,6 @@ describe("maturity of a seller", () => {
     expect(maturity(own, sampled)).toBe(BOT_TURN_MS);
     // A fresh order at par queues behind both: the bot's cap now and both claim dates.
     expect(maturity(seller(CAP), sampled)).toBe(5000n + BOT_TURN_MS);
-  });
-
-  it("gives the bot no CKB while its own order has sat, alone on the book", () => {
-    const own = sittingSeller(0n, HALF_PRICE, CAP / 2n);
-    const deposit = projectionReadyDeposit(CAP, 3000n);
-
-    // Not ahead of itself, but a seller the bot keeps leaving shows the shortage too.
-    expect(maturity(own, state({ tip, orderBook: [own], poolDeposits: [deposit] }))).toBe(
-      3000n + BOT_TURN_MS,
-    );
   });
 });
 

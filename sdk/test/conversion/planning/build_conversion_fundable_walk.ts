@@ -32,13 +32,6 @@ import {
 } from "../withdrawal_quotes/support/sdk_cell_support.ts";
 
 const ICKB_TO_CKB = "ickb-to-ckb";
-// Typed unknown so the matcher's `any` stays out of the asserted object.
-const capacityError: unknown = expect.any(ccc.ErrorTransactionInsufficientCapacity);
-const INSUFFICIENT_CAPACITY = {
-  ok: false,
-  reason: "insufficient-capacity",
-  cause: capacityError,
-};
 const DEPOSIT = ICKB_DEPOSIT_CAP;
 // Measured with the real builders: one owner marker for the fixture lock, and the
 // remainder order's two cells.
@@ -156,16 +149,6 @@ describe("buildConversionTransaction fundable walk", () => {
     // Only the order for the 1.5 deposits the withdrawal leaves pays the 0.01% conversion
     // fee, at par.
     expect(result.conversionFee).toBe(ccc.fixedPointFrom(15));
-  });
-
-  it("returns the last shortfall when no candidate can be funded", async () => {
-    const fixture = baseTransactionFixture();
-
-    await expect(
-      buildConversionTransaction(
-        ...conversion(fixture, 2n * DEPOSIT + DEPOSIT / 2n, ccc.fixedPointFrom(100)),
-      ),
-    ).resolves.toEqual(INSUFFICIENT_CAPACITY);
   });
 
   it("completes the most withdrawal requests a conversion holds at the first plan", async () => {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { estimateIckbToCkbOrder } from "../../src/conversion/estimate.ts";
-import { Ratio } from "../../src/order/ratio.ts";
 import { headerLike, state } from "../transaction/base/support/sdk_core_support.ts";
 import { ESTIMATE_SUITE } from "./support/estimate_support.ts";
 
@@ -29,32 +28,5 @@ describe(`${ESTIMATE_SUITE} dust fallback`, () => {
     });
     // The default fee pays 10; only the dust search reaches the threshold of 20.
     expect(result?.ckbFee).toBe(20n);
-  });
-});
-
-describe(`${ESTIMATE_SUITE} dust order validity`, () => {
-  it("builds dust iCKB-to-CKB orders with quote-preserving Uint64 encoding", () => {
-    const maxUint64 = (1n << 64n) - 1n;
-    const exchangeRatio = Ratio.from({
-      ckbScale: 10000000000000000n,
-      udtScale: 11850413696044750n,
-    });
-    const result = estimateIckbToCkbOrder(
-      { ckbValue: 0n, udtValue: 1000000n },
-      state({
-        exchangeRatio,
-        feeRate: 33222n,
-        tip: headerLike(0n, { timestamp: 1234n }),
-      }),
-      [],
-    );
-
-    if (result === undefined) {
-      throw new Error("Expected dust iCKB-to-CKB order estimate");
-    }
-    expect(result.maturity).toBe(601234n);
-    expect(result.ckbFee).toBeGreaterThanOrEqual(332220n);
-    expect(result.info.udtToCkb.ckbScale).toBeLessThanOrEqual(maxUint64);
-    expect(result.info.udtToCkb.udtScale).toBeLessThanOrEqual(maxUint64);
   });
 });

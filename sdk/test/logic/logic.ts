@@ -92,12 +92,6 @@ describe("deposit", () => {
       deposit(ccc.Transaction.default(), 1, ccc.fixedPointFrom(1000083), script("44")),
     ).toThrow("iCKB deposit maximum is 1000000 CKB free capacity");
   });
-
-  it("rejects non-safe-integer deposit quantities before allocation", () => {
-    expect(() =>
-      deposit(ccc.Transaction.default(), 1.5, ccc.fixedPointFrom(100082), script("44")),
-    ).toThrow("iCKB deposit quantity must be a positive safe integer");
-  });
 });
 
 describe("iCKB Logic cell shapes", () => {

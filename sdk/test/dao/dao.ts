@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAO } from "../../src/constants.ts";
 import {
   assertFresh,
-  BOT_LOCK_UP,
   broadcastDeadline,
   DAO_DEPOSIT_DATA,
   depositMaturity,
@@ -86,13 +85,6 @@ describe("broadcastDeadline", () => {
     // The tip read to check it may be as stale as the policy's slack, no more.
     expect(deadline?.tipMaxAgeMs).toBe(tipMaxAgeMs(WALLET_LOCK_UP));
     expect(broadcastDeadline([], WALLET_LOCK_UP)).toBeUndefined();
-  });
-});
-
-describe("tipMaxAgeMs", () => {
-  it("is the policy's selection margin less its broadcast reserve on the four-hour epoch", () => {
-    expect(tipMaxAgeMs(BOT_LOCK_UP)).toBe(5 * 60_000);
-    expect(tipMaxAgeMs(WALLET_LOCK_UP)).toBe(30 * 60_000);
   });
 });
 

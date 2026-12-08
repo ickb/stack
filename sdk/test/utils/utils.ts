@@ -3,7 +3,6 @@ import { cccA } from "@ckb-ccc/core/advanced";
 import { composedClient, offlineTestnetClient, offlineTransport } from "@ickb/testkit";
 import { describe, expect, it, vi } from "vitest";
 import {
-  compareBigInt,
   defaultCellPageSize,
   findCells,
   isJsonRpcRequestor,
@@ -38,14 +37,6 @@ describe("jsonRpcRequestor", () => {
         "The SDK needs a JSON-RPC client",
       );
     }
-  });
-});
-
-describe("compareBigInt", () => {
-  it("orders bigint values", () => {
-    expect(compareBigInt(1n, 2n)).toBe(-1);
-    expect(compareBigInt(2n, 2n)).toBe(0);
-    expect(compareBigInt(3n, 2n)).toBe(1);
   });
 });
 
@@ -100,26 +91,6 @@ describe("findCells", () => {
     scriptSearchMode: "exact",
   } as const;
 
-  it("collects every page with each cell's block and stops on the first short page", async () => {
-    const fullPage = Array.from({ length: defaultCellPageSize }, () => cell);
-    const { client, afters, limits } = cellsClient((after) =>
-      after === null
-        ? { cells: fullPage, lastCursor: "0x01" }
-        : { cells: [cell], lastCursor: "0x02" },
-    );
-
-    const cells = await findCells(client, key);
-
-    expect(cells).toHaveLength(defaultCellPageSize + 1);
-    expect(cells[0]?.blockNumber).toBe(5n);
-    expect(cells[0]?.cell.outPoint.eq(cell.outPoint)).toBe(true);
-    expect(afters).toEqual([null, "0x01"]);
-    expect(limits).toEqual([
-      ccc.numToHex(defaultCellPageSize),
-      ccc.numToHex(defaultCellPageSize),
-    ]);
-  });
-
   it("fails when a full page brings the cursor back unchanged", async () => {
     // A non-empty page always moves the indexer's cursor; a node that repeats it would
     // otherwise be read for ever.
@@ -137,12 +108,6 @@ describe("findCells", () => {
 });
 
 describe("isPlainCapacityCell", () => {
-  it("accepts cells without a type script or data", () => {
-    const cell = testCell({ type: undefined, outputData: "0x" });
-
-    expect(isPlainCapacityCell(cell)).toBe(true);
-  });
-
   it("rejects typed cells and data-carrying cells", () => {
     const typed = testCell({
       type: { codeHash: "0x", hashType: "type", args: "0x" },

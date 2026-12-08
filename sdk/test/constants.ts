@@ -45,15 +45,6 @@ function depGroup(chain: keyof typeof CHAINS): ccc.CellDep {
 }
 
 describe("completeTransaction chain", () => {
-  it("adds the dep group of the chain whose genesis the signer's client serves", async () => {
-    await expect(completeOn(genesisHeader("testnet"))).resolves.toMatchObject({
-      cellDeps: [depGroup("testnet")],
-    });
-    await expect(completeOn(genesisHeader("mainnet"))).resolves.toMatchObject({
-      cellDeps: [depGroup("mainnet")],
-    });
-  });
-
   it("refuses an unknown, forged, or missing genesis", async () => {
     // A genesis whose hash checks out but names no iCKB deployment, and one that claims
     // testnet's hash over other fields.

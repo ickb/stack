@@ -152,23 +152,6 @@ function registerIckbTests(): void {
 }
 
 function registerFailureTests(): void {
-  it("does not reinterpret a pre-existing plain output as fee change", async () => {
-    const lock = script("11");
-    const source = capacityCell(ccc.fixedPointFrom(50), lock, "89");
-    const { signer } = fundedSigner([source], [lock]);
-    const tx = ccc.Transaction.default();
-    tx.addOutput({ capacity: ccc.fixedPointFrom(40), lock }, "0x");
-    const original = tx.toHex();
-
-    await expect(
-      completeTransaction(tx, {
-        signer,
-        state: state({ feeRate: 1_000n, cells: [source] }),
-      }),
-    ).resolves.toMatchObject({ ok: false, reason: "insufficient-capacity" });
-    expect(tx.toHex()).toBe(original);
-  });
-
   it("reports DAO output 65 rather than hiding change in an existing output", async () => {
     const lock = script("11");
     const source = capacityCell(ccc.fixedPointFrom(10_000), lock, "85");

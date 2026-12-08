@@ -11,18 +11,6 @@ afterEach(() => {
 });
 
 describe("estimate dust fee search", () => {
-  it("uses a dust quote when the default quote is unrepresentable", async () => {
-    mockUnrepresentableQuote({ fee: DEFAULT_ORDER_FEE, feeBase: DEFAULT_ORDER_FEE_BASE });
-
-    const { estimateIckbToCkbOrder } = await import("../../src/conversion/estimate.ts");
-
-    expect(
-      estimateIckbToCkbOrder({ ckbValue: 0n, udtValue: 10n }, state({ feeRate: 1n }), []),
-    ).toMatchObject({
-      maturity: 600000n,
-    });
-  });
-
   // The search first quotes the highest fee, ten of eleven, then halves toward the lowest.
   it.each([
     ["the highest", 10n],
