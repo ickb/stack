@@ -48,23 +48,11 @@ export function replacedQuickly(
 const run = (command: string, args: string[]): string =>
   execFileSync(command, args, { encoding: "utf8" });
 
-async function releaseTimes(
-  name: string,
-  dependencyType: string,
-): Promise<Map<string, number>> {
+// pnpm view also serves the Node pin: for node it answers with the Node release index,
+// dated by day only.
+function releaseTimes(name: string, dependencyType: string): Map<string, number> {
   if (dependencyType === "githubAction") {
     return tagTimes(name);
-  }
-  // The workspace depends on no npm package named node, so this row is the runtime pin.
-  if (name === "node") {
-    // nodejs.org dates a release by day only, so the window is exact to a day.
-    const response = await fetch("https://nodejs.org/download/release/index.json");
-    if (!response.ok) {
-      throw new Error(`nodejs.org answered ${String(response.status)}`);
-    }
-    // eslint-disable-next-line no-restricted-syntax, @typescript-eslint/no-unsafe-type-assertion -- The release index nodejs.org publishes; a missing date fails as a missing publish time.
-    const releases = (await response.json()) as Array<{ version: string; date: string }>;
-    return new Map(releases.map((r) => [r.version.slice(1), Date.parse(r.date)]));
   }
   // eslint-disable-next-line no-restricted-syntax, @typescript-eslint/no-unsafe-type-assertion -- The registry's time field, version to ISO date.
   const time = JSON.parse(run("pnpm", ["view", name, "time", "--json"])) as Record<
@@ -126,7 +114,7 @@ if (import.meta.main) {
   let remaining = 0;
   for (const [name, { current, latest, dependencyType }] of Object.entries(rows)) {
     const update = `${name} ${current} -> ${latest}`;
-    if (replacedQuickly(latest, await releaseTimes(name, dependencyType), windowMs)) {
+    if (replacedQuickly(latest, releaseTimes(name, dependencyType), windowMs)) {
       process.stdout.write(`${update}: skipped, a newer release replaced it quickly\n`);
     } else {
       process.stdout.write(`${update}\n`);
