@@ -48,6 +48,14 @@ export function replacedQuickly(
 const run = (command: string, args: string[]): string =>
   execFileSync(command, args, { encoding: "utf8" });
 
+/**
+ * The name in a key of pnpm outdated: a package or action pinned at two versions gets a
+ * key like `actions/checkout@5.0.1 (github action)`.
+ */
+export function rowName(key: string): string {
+  return key.split(" ", 1)[0]?.replace(/(?<!^)@.*/u, "") ?? key;
+}
+
 // pnpm view also serves the Node pin: for node it answers with the Node release index,
 // dated by day only.
 function releaseTimes(name: string, dependencyType: string): Map<string, number> {
@@ -112,9 +120,9 @@ if (import.meta.main) {
     { current: string; latest: string; dependencyType: string }
   >;
   let remaining = 0;
-  for (const [name, { current, latest, dependencyType }] of Object.entries(rows)) {
-    const update = `${name} ${current} -> ${latest}`;
-    if (replacedQuickly(latest, releaseTimes(name, dependencyType), windowMs)) {
+  for (const [key, { current, latest, dependencyType }] of Object.entries(rows)) {
+    const update = `${key} ${current} -> ${latest}`;
+    if (replacedQuickly(latest, releaseTimes(rowName(key), dependencyType), windowMs)) {
       process.stdout.write(`${update}: skipped, a newer release replaced it quickly\n`);
     } else {
       process.stdout.write(`${update}\n`);

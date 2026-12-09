@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { replacedQuickly } from "../tooling/fresh.ts";
+import { replacedQuickly, rowName } from "../tooling/fresh.ts";
 
 const day = 86_400_000;
 const window = 3 * day;
@@ -37,4 +37,10 @@ void test("other releases leave the target standing", () => {
 
 void test("a target without a publish time is a defect", () => {
   assert.throws(() => quick("1.2.0", { "1.2.1": 0 }), /No publish time for 1\.2\.0/u);
+});
+
+void test("a row key names its package or action without the version pnpm adds", () => {
+  assert.equal(rowName("actions/checkout@5.0.1 (github action)"), "actions/checkout");
+  assert.equal(rowName("@scope/pkg@1.0.0 (dev)"), "@scope/pkg");
+  assert.equal(rowName("@scope/pkg"), "@scope/pkg");
 });
