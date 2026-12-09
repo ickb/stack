@@ -65,6 +65,11 @@ minimumReleaseAge: 4320
 # dependencies' stable releases over two years were ever deprecated, so pnpm's own skip of
 # deprecated versions misses it. The cost: a fast mover like pnpm can lag about 26 days.
 # The check only drops updates, so a dependency never moves back to an older version.
+#
+# Security fixes go first: pnpm audit, which pnpm fresh runs before anything else, flags
+# advisories regardless of these rules, and we patch them right away. A fix younger than
+# this floor gets a minimumReleaseAgeExclude entry for that package and version, approved
+# by the owner and removed once the version ages out.
 minimumReleaseAgeStrict: true
 # A package whose registry metadata has no publish time fails resolution instead of
 # skipping the age check, which pnpm has done by default since 11.
