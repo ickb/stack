@@ -23,6 +23,10 @@ export function replacedQuickly(
   if (t === null || targetTime === undefined) {
     throw new Error(`No publish time for ${target}`);
   }
+  // Unlike ===, includes finds NaN, which Date.parse returns for a date it cannot read.
+  if ([...published.values()].includes(NaN)) {
+    throw new TypeError(`Unparsable publish time in the release list of ${target}`);
+  }
   const [, major, minor, patch, pre] = t;
   for (const [version, time] of published) {
     const n = versionPattern.exec(version);

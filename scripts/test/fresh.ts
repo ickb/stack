@@ -36,8 +36,9 @@ void test("other releases leave the target standing", () => {
   assert.equal(quick("0.5.1", { "0.5.1": 0, "0.6.0": 1 }), false);
 });
 
-void test("a target without a publish time is a defect", () => {
+void test("a missing or unparsable publish time is a defect", () => {
   assert.throws(() => quick("1.2.0", { "1.2.1": 0 }), /No publish time for 1\.2\.0/u);
+  assert.throws(() => quick("1.2.0", { "1.2.0": 0, "1.2.1": NaN }), /Unparsable/u);
 });
 
 void test("a row key names its package or action without the version pnpm adds", () => {
