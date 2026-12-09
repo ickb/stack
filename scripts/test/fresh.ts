@@ -27,6 +27,7 @@ void test("other releases leave the target standing", () => {
       "1.1.9": 1, // older line, a backport
       "1.2.0": 0,
       "1.2.1": 3, // after the window
+      "1.2.2": -1, // before the target
       "1.3.0-beta.0": 1, // prerelease
       "2.0.0": 1, // next major
     }),

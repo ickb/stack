@@ -10,7 +10,7 @@ const versionPattern = /^(\d+)\.(\d+)\.(\d+)(-)?/u;
 
 /**
  * Whether a newer stable release on the line of `target` (its major, or its minor for
- * 0.x) was published within `windowMs` of it. A prerelease doesn't count, or a nightly
+ * 0.x) was published within `windowMs` after it. A prerelease doesn't count, or a nightly
  * would hold its own line forever.
  */
 export function replacedQuickly(
@@ -31,7 +31,8 @@ export function replacedQuickly(
       n[4] === undefined &&
       n[1] === major &&
       (major !== "0" || n[2] === minor);
-    if (sameLine && time - targetTime < windowMs) {
+    // Day-precise dates, as Node's, can give a same-day replacement the target's time.
+    if (sameLine && time >= targetTime && time - targetTime < windowMs) {
       const order = [
         Number(n[2]) - Number(minor),
         Number(n[3]) - Number(patch),
