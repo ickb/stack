@@ -4,7 +4,7 @@
   "scripts": {
     "build": "pnpm --filter @ickb/sdk build",
     "check": "CI=true pnpm lint && CI=true pnpm --filter ./interface build",
-    "fresh": "CI=true pnpm audit && pnpm -r outdated --include-github-actions",
+    "fresh": "CI=true pnpm audit && node scripts/tooling/fresh.ts",
     "lint": "pnpm run \"/^lint:(typecheck|format|duplication|knip|architecture|eslint)$/\" && pnpm lint:coverage && pnpm lint:api && pnpm lint:publish",
     "lint:typecheck": "tsgo --noEmit -p tsconfig.json",
     "lint:format": "prettier --check .",

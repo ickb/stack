@@ -48,13 +48,23 @@ catalog:
 # Three days. A freshly published release cannot be installed until it matures, so a
 # compromised one has time to be caught; the wait is also how long a fix stays
 # unadopted, and three days is what a pulled or regressed release needs to show (user
-# decision 2026-10-25, back from the seven days chosen on 2026-09-14).
+# decision 2026-10-25, back from the seven days chosen on 2026-09-14). Seven days would
+# block only a few percent more compromised releases, and would delay a broken release
+# rather than skip it.
 minimumReleaseAge: 4320
-# The pnpm and Node pins, packageManager and devEngines.runtime, stay as current as every
-# other dependency past this floor (user decision 2026-12-06): the pnpm pin had fallen
-# three releases behind unnoticed, missing a security fix, and Node had moved only for
-# security releases. pnpm outdated, which pnpm fresh runs, reports both since pnpm 12.17
-# and applies this age to them, so no script of our own audits either.
+# Past this floor we take every update pnpm fresh reports, the pnpm and Node pins
+# (packageManager and devEngines.runtime) included (user decision 2026-12-06): the pnpm
+# pin had fallen three releases behind unnoticed, missing a security fix, and Node had
+# moved only for security releases. pnpm outdated reports both pins since pnpm 12.17 and
+# applies this age to them.
+#
+# pnpm fresh skips an update whose release got a newer stable release in the same major
+# (for 0.x, the same minor) within this same window, so we take the release that settled
+# (user decision 2026-12-09, scripts/tooling/fresh.ts). A patch soon after a release means
+# something was wrong, and maintainers seldom mark the broken one: about 0.3% of our
+# dependencies' stable releases over two years were ever deprecated, so pnpm's own skip of
+# deprecated versions misses it. The cost: a fast mover like pnpm can lag about 26 days.
+# The check only drops updates, so a dependency never moves back to an older version.
 minimumReleaseAgeStrict: true
 # A package whose registry metadata has no publish time fails resolution instead of
 # skipping the age check, which pnpm has done by default since 11.
