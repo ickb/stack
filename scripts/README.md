@@ -10,7 +10,7 @@ Everything here runs from the root `package.json` scripts. Nothing here ships in
 
 Two more runs sit outside it:
 
-- **`pnpm fresh`:** the checks that depend on the date. It runs `pnpm audit`, then [lists outdated dependencies](tooling/fresh.ts) and GitHub Actions, the pnpm and Node pins included, except an update that a newer release quickly replaced. It fails while any update remains. The dependency policy lives in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml).
+- **`pnpm fresh`:** the checks that depend on the date. It runs `pnpm audit`, then [lists outdated dependencies](tooling/fresh.ts) and GitHub Actions, the pnpm and Node pins included. It marks an update that a newer release quickly replaced as skipped, and fails while any other update remains. The dependency policy lives in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml).
 - **`pnpm mutate`:** the full mutation run.
 
 When each one runs is a rule of the [working agreement](../AGENTS.md#the-gate).

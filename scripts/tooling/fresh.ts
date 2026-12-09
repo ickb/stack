@@ -75,7 +75,9 @@ function releaseTimes(name: string, dependencyType: string): Map<string, number>
   return new Map(Object.entries(time).map(([v, t]) => [v, Date.parse(t)]));
 }
 
-// Tag creation dates, the source pnpm itself ages actions by; it needs no GitHub token.
+// The dates git gives the tags: a lightweight tag, as most action tags are, has the date
+// of its commit, an annotated one that of its tagger. pnpm itself ages actions by them,
+// and they need no GitHub token.
 function tagTimes(action: string): Map<string, number> {
   const repo = action.split("/").slice(0, 2).join("/");
   const dir = mkdtempSync(path.join(tmpdir(), "fresh-tags-"));
