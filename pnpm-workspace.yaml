@@ -50,22 +50,20 @@ catalog:
 # unadopted, and three days is what a pulled or regressed release needs to show (user
 # decision 2026-10-25, back from the seven days chosen on 2026-09-14). Seven days would
 # catch few more compromised releases: of 1,336 hijacked npm releases in a 2026 study of
-# OSV data, 81% were flagged within three days and 85% within seven. It would also only
-# delay a broken release, not skip it.
+# OSV data, 81% were flagged within three days and 85% within seven.
 minimumReleaseAge: 4320
-# Past this floor we take every update pnpm fresh reports, the pnpm and Node pins
-# (packageManager and devEngines.runtime) included (user decision 2026-12-06): the pnpm
-# pin had fallen three releases behind unnoticed, missing a security fix, and Node had
-# moved only for security releases. pnpm outdated reports both pins since pnpm 12.17 and
-# applies this age to them.
+# The pnpm and Node pins, packageManager and devEngines.runtime, stay as current as every
+# other dependency past this floor (user decision 2026-12-06): the pnpm pin had fallen
+# three releases behind unnoticed, missing a security fix, and Node had moved only for
+# security releases. pnpm outdated, which pnpm fresh runs, reports both since pnpm 12.17
+# and applies this age to them, so no script of our own audits either.
 #
-# pnpm fresh skips an update whose release got a newer stable release in the same major
-# (for 0.x, the same minor) within this same window, so we take the release that settled
-# (user decision 2026-12-09, scripts/tooling/fresh.ts). A patch soon after a release means
-# something was wrong, and maintainers seldom mark the broken one: over two years, 7 of
-# the 2,431 stable releases of our dependencies were ever deprecated, leaving out eslint's
-# 31 end-of-life marks, so pnpm's own skip of deprecated versions misses it. The cost: a fast mover like pnpm can lag about 26 days.
-# The check only drops updates, so a dependency never moves back to an older version.
+# Rejected (user decision 2026-12-09): pnpm fresh skipping a release that a newer one
+# replaced within this window. That measures release cadence, not breakage: over two
+# years, 35% of the stable releases of our dependencies were replaced within three days,
+# and only 6 were ever known broken, all dev tools the gate catches. It also only filtered
+# the report, since pnpm update would still take the skipped release, and it held the
+# pnpm pin up to about 26 days behind.
 #
 # Security fixes go first: pnpm audit, which pnpm fresh runs before anything else, flags
 # advisories regardless of these rules, and we patch them right away. A fix younger than
