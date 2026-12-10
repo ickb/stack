@@ -33,7 +33,6 @@ describe("order entity validation", () => {
     expect(() => {
       data.validate();
     }).not.toThrow();
-    expect(data.isMint()).toBe(true);
     // An entity normalizes to itself.
     expect(OrderData.from(data)).toBe(data);
     expect(Relative.from(relative)).toBe(relative);

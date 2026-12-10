@@ -66,11 +66,6 @@ export class OrderData extends ccc.Entity.Base<OrderDataLike, OrderData>() {
     this.info.validate();
   }
 
-  /** Returns true when the master pointer is relative to the current output. */
-  public isMint(): boolean {
-    return this.master.type === "relative";
-  }
-
   /** Resolves the master out point relative to the current order out point. */
   public getMaster(current: ccc.OutPoint): ccc.OutPoint {
     const { type, value } = this.master;

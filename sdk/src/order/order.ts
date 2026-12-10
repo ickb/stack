@@ -225,12 +225,9 @@ export function mintOrderOf(
     });
     // The mint shares the master's transaction, so the master's block dates it.
     const order = OrderCell.tryFrom(cell, blockNumber);
-    if (
-      order === undefined ||
-      !isOrder(cell) ||
-      !order.data.isMint() ||
-      !order.getMaster().eq(master)
-    ) {
+    // Only a relative pointer can name the master: an absolute one would hold the hash
+    // of its own transaction, which the caller has checked the body against.
+    if (order === undefined || !isOrder(cell) || !order.getMaster().eq(master)) {
       continue;
     }
     if (origin !== undefined) {

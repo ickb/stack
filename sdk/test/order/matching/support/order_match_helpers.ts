@@ -75,19 +75,20 @@ export function makeUdtToCkbOrder(options?: {
 export function resolvedOrderGroup(order: OrderCell): OrderGroup {
   const masterOutPoint = order.getMaster();
   const originIndex = masterOutPoint.index === 0n ? 1n : masterOutPoint.index - 1n;
-  const origin = order.data.isMint()
-    ? order
-    : makeOrderCell({
-        ckbUnoccupied: order.ckbUnoccupied,
-        udtValue: order.udtValue,
-        info: order.data.info,
-        lock: order.cell.cellOutput.lock,
-        master: {
-          type: "relative",
-          value: Relative.create(masterOutPoint.index - originIndex),
-        },
-        outPoint: { txHash: masterOutPoint.txHash, index: originIndex },
-      });
+  const origin =
+    order.data.master.type === "relative"
+      ? order
+      : makeOrderCell({
+          ckbUnoccupied: order.ckbUnoccupied,
+          udtValue: order.udtValue,
+          info: order.data.info,
+          lock: order.cell.cellOutput.lock,
+          master: {
+            type: "relative",
+            value: Relative.create(masterOutPoint.index - originIndex),
+          },
+          outPoint: { txHash: masterOutPoint.txHash, index: originIndex },
+        });
   const master = ccc.Cell.from({
     outPoint: masterOutPoint,
     cellOutput: {
