@@ -85,7 +85,7 @@ Notes on the outcomes:
 - **CKB amount past what the next buy takes:** at a Max of zero, Wait for a bot to fill your converting CKB. Max is `ckbConvertible`.
 - **Nothing to collect:** `hasCollectable` is false beforehand.
 - **State being read:** Refreshing... on a later read; Loading exchange rate... where the rate is read apart from the state, the header read before `exchangeRatioAt`.
-- **State that failed to load:** beside a button that reads again, a Retry button or the action itself. Where the app offers none and retries by itself: Couldn't load your balances. Retrying... For the rate: Unable to load exchange rate, likewise, when that header read throws.
+- **State that failed to load:** beside a button that reads again, a Retry button or the action itself. Where the app offers none and retries by itself: Couldn't load your balances. Retrying... For the rate: Couldn't load the exchange rate. Retrying..., likewise, when that header read throws.
 - **The action while a commit runs:** Waiting for signature... until the wallet signs, then Confirming..., `commitTransaction` before its first step, then before its last. Also avoid Sign in your wallet... and Confirm the transaction in your wallet.
 - **Still confirming at the watch limit:** each app sets the limit.
 - **Deadline reached while signing:** Signing took too long. No transaction was sent. Check the new figures and try again.

@@ -113,7 +113,7 @@ describe("hook-based wallet gate", () => {
     );
     await rerender({ ...props, quoteStateQuery: { data: undefined, isError: true } });
     expect(landingView(result.current).message).toMatch(
-      /^Unable to load exchange rate\. Retrying\.\.\. Estimate only\./u,
+      /^Couldn't load the exchange rate\. Retrying\.\.\. Estimate only\./u,
     );
 
     await inAct(() => {

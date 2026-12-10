@@ -75,7 +75,7 @@ export function LandingPage({
   let liveStatus = "";
   if (quoteStateQuery.data === undefined) {
     liveStatus = quoteStateQuery.isError
-      ? "Unable to load exchange rate. Retrying... "
+      ? "Couldn't load the exchange rate. Retrying... "
       : "Loading exchange rate... ";
   }
   return (
