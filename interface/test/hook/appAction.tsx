@@ -196,7 +196,7 @@ function registerActionPreviewTests(): void {
       message: "Preparing...",
       disabled: true,
     });
-    // An unfinished amount requests nothing, though the last preview is still shown.
+    // An invalid amount requests nothing, though the last preview is still shown.
     await rerender({ ...props, amount: undefined });
     expect(layout(result.current).disabled).toBe(true);
     await unmount();
@@ -234,7 +234,7 @@ function registerActionPreviewTests(): void {
 }
 
 function registerActionAlternativeTests(): void {
-  it("renders collect, intermediate, and converting action alternatives", async () => {
+  it("renders collect, invalid, and converting action alternatives", async () => {
     building({
       ok: true,
       tx: activeTxInfo().tx,
@@ -308,20 +308,20 @@ function registerActionAlternativeTests(): void {
     expect(loading.maturity).toBe("...");
 
     vi.mocked(ickb.buildConversionTransaction).mockClear();
-    const unfinished = await actionLayout({
+    const tooLarge = await actionLayout({
       ...actionProps(),
       amount: undefined,
-      amountError: "",
+      amountError: "Amount too large",
     });
-    expect(unfinished.action).toBe(requestConversion);
-    expect(unfinished.disabled).toBe(true);
-    expect(unfinished.message).toBe("Enter an amount");
+    expect(tooLarge.action).toBe(requestConversion);
+    expect(tooLarge.disabled).toBe(true);
+    expect(tooLarge.message).toBe("⚠\u{FE0E} Amount too large");
     expect(ickb.buildConversionTransaction).not.toHaveBeenCalled();
   });
 }
 
 function registerActionAttemptTests(): void {
-  it("starts the session's attempt on the drafted amount, and none on an unfinished one", async () => {
+  it("starts the session's attempt on the drafted amount, and none on an invalid one", async () => {
     const app = await renderApp(appProps({ isCkb2Udt: false, text: "2" }));
     const params = await startedAttempt(app.result.current);
 
@@ -329,10 +329,10 @@ function registerActionAttemptTests(): void {
     expect(params.walletConfig).toBe(actionOf(app.result.current).walletConfig);
     await app.unmount();
 
-    const unfinished = await renderApp(appProps({ text: "." }));
-    actionOf(unfinished.result.current).onAction();
+    const tooLarge = await renderApp(appProps({ text: "184467440737.09551616" }));
+    actionOf(tooLarge.result.current).onAction();
     expect(transactMock.transact).toHaveBeenCalledTimes(1);
-    await unfinished.unmount();
+    await tooLarge.unmount();
   });
 
   it("lets no read or build in flight at the click land during the attempt", async () => {

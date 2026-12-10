@@ -12,11 +12,10 @@ describe("amountQuoteText", () => {
     expect(amountQuoteText(true, parseAmountInput("0"), undefined)).toBe("0");
   });
 
-  it("distinguishes an editing intermediate from invalid input", () => {
-    expect(amountQuoteText(true, parseAmountInput("."), undefined)).toBe("...");
-    expect(amountQuoteText(true, parseAmountInput("1e2"), undefined)).toBe(
-      "Enter a decimal amount with up to 8 decimal places",
-    );
+  it("shows an invalid amount's error", () => {
+    expect(
+      amountQuoteText(true, parseAmountInput("184467440737.09551616"), undefined),
+    ).toBe("Amount too large");
   });
 
   it("uses live quote state for non-zero input", () => {
@@ -26,17 +25,12 @@ describe("amountQuoteText", () => {
 });
 
 describe("groupDigits", () => {
-  it("groups a typed or quoted decimal and leaves anything else alone", () => {
+  it("groups a typed or quoted decimal", () => {
     expect(groupDigits("")).toBe("");
     expect(groupDigits("999")).toBe("999");
     expect(groupDigits("1234567.12345678")).toBe("1,234,567.12345678");
     expect(groupDigits("1234.")).toBe("1,234.");
-    expect(groupDigits(".5")).toBe(".5");
-    expect(groupDigits("1e2")).toBe("1e2");
-    // Grouping an invalid entry would hide what was typed.
-    expect(groupDigits("1234e5")).toBe("1234e5");
-    expect(groupDigits("1234.5e")).toBe("1234.5e");
-    expect(groupDigits("1234.5.6")).toBe("1234.5.6");
+    expect(groupDigits("0.5")).toBe("0.5");
   });
 });
 

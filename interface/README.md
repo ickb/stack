@@ -29,6 +29,6 @@ Merging a version change of `interface/package.json` to `master` deploys ickb.or
 
 - [Wallet session](docs/wallet_session.md): chain choice, signers, the account address, who owns the attempt.
 - [Converting and collecting](docs/converting.md): dates, quotes, order price, what each transaction collects.
-- [Balances](docs/balances.md): what each figure counts, Max, rounding, dust orders.
+- [Balances](docs/balances.md): what each figure counts, Max, the amount field, rounding, dust orders.
 - [Signing and confirmation](docs/signing.md): preview, freeze, sign, watch.
 - [Layout](docs/layout.md): what goes where on screen, the snapshots that pin the look.

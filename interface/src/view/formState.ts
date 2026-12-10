@@ -46,7 +46,7 @@ export function amountQuoteText(
   exchangeRatio: ickb.ExchangeRatio | undefined,
 ): string {
   if (amount === undefined) {
-    return error === "" ? "..." : error;
+    return error;
   }
   if (amount === 0n) {
     return "0";

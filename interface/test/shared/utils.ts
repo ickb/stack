@@ -13,12 +13,7 @@ describe("amount utilities", () => {
     expect(parseAmountInput(text)).toEqual({ status: "valid", amount, error: "" });
   });
 
-  it("keeps editing intermediates distinct and rejects overflow", () => {
-    expect(parseAmountInput(".")).toEqual({
-      status: "intermediate",
-      amount: undefined,
-      error: "",
-    });
+  it("rejects overflow", () => {
     expect(parseAmountInput("184467440737.09551616")).toEqual({
       status: "invalid",
       amount: undefined,

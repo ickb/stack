@@ -44,15 +44,8 @@ export function figureText(shannons: bigint, compactFrom?: bigint): string {
     : compactBalanceFormat.format(decimal);
 }
 
-/**
- * Thousands separators for a plain decimal string, as typed or as quoted; anything else,
- * an intermediate like "." or an invalid entry like "1e2", comes back untouched.
- */
+/** Thousands separators for a plain decimal string, as the field keeps it or as quoted. */
 export function groupDigits(text: string): string {
-  // eslint-disable-next-line security/detect-unsafe-regex -- The optional group starts with a literal dot, so no input backtracks.
-  if (!/^\d*(?:\.\d*)?$/u.test(text)) {
-    return text;
-  }
   // The whole part ends at the dot, or at the end without one.
   const end = text.search(/\.|$/u);
   const whole = text.slice(0, end);

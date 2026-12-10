@@ -16,6 +16,10 @@ Past CKB Max the reason keeps its own message, since that gap is mostly the cell
 
 Past what the next buy takes, CKB Max stops and the amount fails as "Enter at most {Max} CKB", the SDK `exceeds-buy-limit` ([the buy limit](../../sdk/docs/transaction_completion.md#the-buy-limit)), Max rounded down to two significant digits so it still holds. When buys from the wallet that are still filling take the whole limit, Max is zero and the amount fails as "Wait for a bot to fill your converting CKB" instead.
 
+## The amount field
+
+The field keeps only what an amount can be, by the rule of NervDAO, so both apps take the same input: digits and the first dot, no leading zeros but the one before a dot, at most 8 decimals, and a zero before a leading dot. Anything else typed or pasted is dropped, the caret staying where it was, so the only amount error is "Amount too large", past what CKB can hold.
+
 ## Rounding
 
 Balances show two decimals, truncated so a figure never exceeds what the wallet holds. The accessible label keeps the exact value. Phones compact large figures ("123.45K") to fit a third of the card.

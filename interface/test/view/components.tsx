@@ -183,9 +183,22 @@ describe("view components", () => {
       elementProps<{ onClick?: () => void }>(button).onClick?.();
     }
 
-    // Commas in the box never reach the text; CKB Max set the SDK's convertible CKB.
-    elementProps<{ onChange: Change }>(input).onChange(typed("1,234,5", 7));
-    expect(setText.mock.calls).toEqual([[".25abc"], ["4"], ["12345"]]);
+    // Only an amount's characters reach the text, by NervDAO's rule: letters, commas, later
+    // dots and a 9th decimal never do, and a leading dot gains a zero. CKB Max set the SDK's
+    // convertible CKB.
+    const change = elementProps<{ onChange: Change }>(input).onChange;
+    change(typed("1,234,5", 7));
+    change(typed("1,234.5 CKB", 11));
+    change(typed("007.1.23456789", 14));
+    change(typed("0", 1));
+    expect(setText.mock.calls).toEqual([
+      ["0.25"],
+      ["4"],
+      ["12345"],
+      ["1234.5"],
+      ["7.12345678"],
+      ["0"],
+    ]);
     expect(setIsCkb2Udt.mock.calls).toEqual([[false]]);
     expect(
       renderToStaticMarkup(
@@ -196,9 +209,9 @@ describe("view components", () => {
     // Neither frozen nor moving, every control stays editable.
     expect(renderToStaticMarkup(element)).not.toContain('disabled=""');
     const invalidMarkup = renderToStaticMarkup(
-      <Form {...draft} text="1e2" chain="testnet" />,
+      <Form {...draft} text="184467440737.09551616" chain="testnet" />,
     );
-    expect(invalidMarkup).toContain("Enter a decimal amount with up to 8 decimal places");
+    expect(invalidMarkup).toContain("Amount too large");
     expect(invalidMarkup).toContain('aria-invalid="true"');
     expect(invalidMarkup).toMatch(/aria-describedby="([^"]+)"/u);
     const describedBy = /aria-describedby="([^"]+)"/u.exec(invalidMarkup)?.[1];
@@ -352,7 +365,7 @@ describe("view components", () => {
     }).toMatchSnapshot("form markup by state");
   });
 
-  it("puts the caret back after the digits it followed once commas regroup", async () => {
+  it("puts the caret back after the characters it followed once the box regroups", async () => {
     // Typing "9" after the "1,2" of "1,234": the box regroups to "12,934".
     const target = {
       value: "1,2934",
@@ -379,6 +392,19 @@ describe("view components", () => {
     await Promise.resolve();
 
     expect(target.setSelectionRange).toHaveBeenCalledWith(4, 4);
+
+    // A letter typed after the "1,2" of "1,234" is dropped: the caret stays after the "2".
+    target.value = "1,2a34";
+    target.selectionStart = 4;
+    elementProps<{ onChange: (event: { target: typeof target }) => void }>(
+      input,
+    ).onChange({
+      target,
+    });
+    await Promise.resolve();
+
+    expect(target.value).toBe("1,234");
+    expect(target.setSelectionRange).toHaveBeenLastCalledWith(3, 3);
   });
 
   it("renders the wallet page and the quote page around the caller's slots", () => {
@@ -416,7 +442,7 @@ describe("view components", () => {
     const quote = QuotePage({
       isCkb2Udt: false,
       setIsCkb2Udt: vi.fn<(value: boolean) => void>(),
-      text: ".",
+      text: "184467440737.09551616",
       setText: vi.fn<(value: string) => void>(),
       chain: "mainnet",
       header: undefined,

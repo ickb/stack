@@ -2,13 +2,18 @@ import { ccc } from "@ckb-ccc/ccc";
 import type { ickb } from "@ickb/sdk";
 import type { JSX } from "react";
 import { figureText, groupDigits, twoDecimals } from "../shared/figures.ts";
-import { CKB, parseAmountInput, type RootConfig } from "../shared/utils.ts";
+import {
+  CKB,
+  parseAmountInput,
+  sanitizeAmountText,
+  type RootConfig,
+} from "../shared/utils.ts";
 import {
   amountQuoteText,
-  type AssetDisplay,
   caretAfter,
   conversionQuote,
   formAssets,
+  type AssetDisplay,
 } from "./formState.ts";
 
 const amountErrorId = "conversion-amount-error";
@@ -86,17 +91,18 @@ export default function Form({
         disabled={isFrozen}
         autoFocus={true}
         value={groupDigits(text)}
-        // The box shows the digits grouped; the commas never reach the raw text. A comma
-        // appearing or vanishing mid-string would throw the caret to the end, so once the
-        // synchronous re-render has set the grouped value, the caret goes back after the
-        // same count of non-comma characters it followed. A microtask runs before paint.
+        // The box shows the digits grouped; only what sanitizeAmountText keeps reaches the
+        // raw text, the grouping commas never. A character appearing or vanishing mid-string
+        // would throw the caret to the end, so once the synchronous re-render has set the
+        // grouped value, the caret goes back after as many kept characters as it followed:
+        // a dropped letter leaves it where it was. A microtask runs before paint.
         onChange={(event) => {
           const { target } = event;
           const { value, selectionStart } = target;
-          const count = value
-            .slice(0, selectionStart ?? value.length)
-            .replaceAll(",", "").length;
-          setText(value.replaceAll(",", ""));
+          const count = sanitizeAmountText(
+            value.slice(0, selectionStart ?? value.length),
+          ).length;
+          setText(sanitizeAmountText(value));
           queueMicrotask(() => {
             const position = caretAfter(target.value, count);
             target.setSelectionRange(position, position);

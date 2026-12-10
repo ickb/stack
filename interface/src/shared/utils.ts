@@ -87,26 +87,27 @@ export const maxShannons = (1n << 64n) - 1n;
 
 export type AmountInput =
   | Readonly<{ status: "valid"; amount: bigint; error: "" }>
-  | Readonly<{ status: "intermediate"; amount: undefined; error: "" }>
   | Readonly<{ status: "invalid"; amount: undefined; error: string }>;
 
-/** Parses the exact fixed-point grammar accepted for CKB and iCKB amounts. */
-export function parseAmountInput(text: string): AmountInput {
-  // An empty field passes the grammar below as zero.
-  if (text === ".") {
-    return { status: "intermediate", amount: undefined, error: "" };
-  }
+/**
+ * The amount field's text as typed or pasted, kept to what an amount can be. NervDAO's rule
+ * (its sanitizeNumericInput), adopted so both apps' fields take the same input: only digits
+ * and the first dot stay, leading zeros go but the one before a dot, decimals past the 8th
+ * are cut, and a leading dot gains a zero.
+ */
+export function sanitizeAmountText(raw: string): string {
   // ASCII digits only: `\d` never matches other scripts' digits, with or without `u`.
-  // eslint-disable-next-line security/detect-unsafe-regex -- The optional group starts with a literal dot, so no input backtracks.
-  if (!/^\d*(?:\.\d{0,8})?$/u.test(text)) {
-    return {
-      status: "invalid",
-      amount: undefined,
-      error: "Enter a decimal amount with up to 8 decimal places",
-    };
+  const [whole = "", ...decimals] = raw.replaceAll(/[^\d.]/gu, "").split(".");
+  const digits = whole.replace(/^0+(?=\d)/u, "");
+  if (decimals.length === 0) {
+    return digits;
   }
+  return `${digits === "" ? "0" : digits}.${decimals.join("").slice(0, 8)}`;
+}
 
-  // CCC would drop a ninth decimal and take a sign; the grammar above refuses both first.
+/** The amount of a field text `sanitizeAmountText` kept; an empty field is zero. */
+export function parseAmountInput(text: string): AmountInput {
+  // CCC would drop a ninth decimal and take a sign; the field never keeps either.
   const amount = ccc.fixedPointFrom(text);
   if (amount > maxShannons) {
     return {

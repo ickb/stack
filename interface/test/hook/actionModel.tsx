@@ -88,11 +88,7 @@ const texts: Record<string, { amount: bigint | undefined; error: string }> = {
   "1.5": { amount: (3n * CKB) / 2n, error: "" },
   "2.5": { amount: (5n * CKB) / 2n, error: "" },
   "9": { amount: 9n * CKB, error: "" },
-  ".": { amount: undefined, error: "" },
-  "1e2": {
-    amount: undefined,
-    error: "Enter a decimal amount with up to 8 decimal places",
-  },
+  "184467440737.09551616": { amount: undefined, error: "Amount too large" },
 };
 
 /** A preview query's cache entry. */
@@ -647,8 +643,7 @@ function statusLine(
   }
   const amount = m.typed;
   if (amount === undefined) {
-    const error = texts[m.text]?.error ?? "";
-    return error === "" ? "Enter an amount" : warning(error);
+    return warning(texts[m.text]?.error ?? "");
   }
   if (isStateFetching) {
     return "Refreshing...";

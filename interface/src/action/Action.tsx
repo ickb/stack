@@ -117,7 +117,7 @@ export default function Action({
     isPreviewPreparing: txPreviewQuery.isFetching || isUnsettled,
     message,
   });
-  // A request needs a valid, settled preview and no attempt under way. An unfinished amount
+  // A request needs a valid, settled preview and no attempt under way. An invalid amount
   // settles to no preview.
   const isActionDisabled = isFrozen || isFetching || isUnsettled || !isValid;
   const isActionDone = !isFetching && !isFrozen;
