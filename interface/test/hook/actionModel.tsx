@@ -69,7 +69,6 @@ const warning = (text: string): string => `⚠\u{FE0E} ${text}`;
 const preparing = "Preparing preview...";
 const somethingWrong = "Something went wrong. Please try again later.";
 const commitFailures = {
-  "inputs-pending": "Another transaction is confirming",
   expired:
     "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",
   abandoned: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
@@ -326,6 +325,8 @@ class Model {
       this.failure = silentRejection;
     } else if (answer.reason === "not-signed") {
       this.failure = `Not signed: ${answer.cause?.message ?? ""}`;
+    } else if (answer.reason === "inputs-pending") {
+      // A refusal of the live state shows through the rebuilt preview, not as a failure.
     } else {
       this.failure = commitFailures[answer.reason];
     }
@@ -423,9 +424,8 @@ class Model {
       this.phase = "signing";
       this.commits.push(result);
       return;
-    } else {
-      this.failure = refusal(this, result);
     }
+    // A refused build leaves its refusal to the live preview.
     this.endAttempt();
   }
 

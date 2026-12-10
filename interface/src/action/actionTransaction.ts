@@ -4,7 +4,7 @@ import { queryClient } from "../app/interfaceConfig.ts";
 import { l1StateQueryKey } from "../app/queries.ts";
 import { errorMessageOf, type SendableTx, type WalletConfig } from "../shared/utils.ts";
 import { transactionIntentMessage } from "./actionStatus.ts";
-import { buildTransactionPreview, inputsPendingMessage } from "./transaction.ts";
+import { buildTransactionPreview } from "./transaction.ts";
 
 const expiredMessage =
   "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
@@ -64,7 +64,8 @@ export async function transact({
     }
     const txInfo = await buildTransactionPreview(state, isCkb2Udt, amount, walletConfig);
     if (!txInfo.ok) {
-      update({ failure: txInfo.error });
+      // Not the attempt's failure: the live preview shows the same refusal and drops it once
+      // a poll rebuilds past it, where a stored failure would outlive its cause.
       return;
     }
     update({
@@ -100,6 +101,10 @@ export async function transact({
           failure: `Not signed: ${errorMessageOf(step.cause)}`,
           frozenPreview: undefined,
         });
+      } else if (step.reason === "inputs-pending") {
+        // Not the attempt's failure, as a refused build: the released preview rebuilds and
+        // shows it until that send settles.
+        update({ frozenPreview: undefined });
       } else {
         // The preview is released and the next one rebuilds from a fresh state read.
         update({ failure: failureMessage(step.reason, step), frozenPreview: undefined });
@@ -131,13 +136,10 @@ function waitingMessage({ txHash, cause }: ickb.CommitStep): string {
 }
 
 function failureMessage(
-  reason: "inputs-pending" | "expired" | "abandoned" | "rejected",
+  reason: "expired" | "abandoned" | "rejected",
   { txHash, cause }: ickb.CommitStep,
 ): string {
   return {
-    // The build's words for the same cause: nothing was signed, and the released preview
-    // rebuilds once that send settles.
-    "inputs-pending": inputsPendingMessage,
     expired: expiredMessage,
     abandoned: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
     rejected: `Transaction rejected: ${cause?.message ?? "the network gave no reason"}. Hash: ${txHash}`,

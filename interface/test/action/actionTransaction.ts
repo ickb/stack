@@ -144,7 +144,8 @@ describe("transact fresh preview boundary", () => {
 
     await transact(calls);
 
-    expect(values(calls, "failure").at(-1)).toBe("More CKB than you have");
+    // The live preview reports the refusal and yields once a poll rebuilds it.
+    expect(values(calls, "failure").at(-1)).toBe("");
     expect(values(calls, "frozenPreview")).toEqual([]);
     expect(values(calls, "phase")).toEqual(["preparing", "idle"]);
     expect(commitTransaction).not.toHaveBeenCalled();
@@ -211,8 +212,9 @@ describe("transact commit steps", () => {
 
   it.each([
     {
+      // The live preview reports it, so it clears once that send settles.
       step: { ok: false, reason: "inputs-pending", txHash },
-      failure: "Another transaction is confirming",
+      failure: "",
     },
     {
       step: { ok: false, reason: "expired", txHash },
@@ -232,7 +234,7 @@ describe("transact commit steps", () => {
       failure: `Transaction rejected: the network gave no reason. Hash: ${txHash}`,
     },
   ] satisfies Array<{ step: ickb.CommitStep; failure: string }>)(
-    "releases the unchanged form with a message on $step.reason",
+    "releases the unchanged form on $step.reason",
     async ({ step, failure }) => {
       committing({ ok: true, status: "sent", txHash }, step);
       const calls = transactionCalls();

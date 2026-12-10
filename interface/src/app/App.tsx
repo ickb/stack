@@ -48,9 +48,9 @@ export default function App({
     frozenPreview: undefined,
   });
   // The last attempt's failure or confirmation, kept until the next attempt or an edit of
-  // the draft: React's pattern for state that depends on a prop, so a stale "enter a larger
-  // amount" never advises on a draft the user has already changed. Keyed to the sampled
-  // state instead, a rejection vanished at the next poll.
+  // the draft: React's pattern for state that depends on a prop, so an outcome never reports
+  // on a draft the user has already changed. Keyed to the sampled state instead, a rejection
+  // vanished at the next poll.
   if (attempt.draft !== draft) {
     setAttempt({ ...attempt, draft, failure: "", confirmation: "" });
   }
