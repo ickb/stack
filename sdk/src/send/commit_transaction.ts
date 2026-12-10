@@ -271,27 +271,25 @@ function asError(thrown: unknown): Error {
 /**
  * CCC's client error for the reason a node recorded for a rejection, as a refused broadcast
  * gets one. The node records CKB's `PoolTransactionReject` as a JSON object of a `type`,
- * its variant, and a `description` (util/jsonrpc-types/src/pool.rs); its description is the
- * message, any other reason the message as is, and `data` keeps the reason unchanged.
+ * its variant, and a `description` (util/jsonrpc-types/src/pool.rs); a string description
+ * is the message, any other reason the message as is, and `data` keeps the reason
+ * unchanged. The `type` changes nothing here, so it goes unchecked.
  */
 function recordedRejection(reason: string): ccc.ErrorClientBase {
-  let message = reason;
+  let record: unknown;
   try {
-    const record: unknown = JSON.parse(reason);
-    if (
-      typeof record === "object" &&
-      record !== null &&
-      "type" in record &&
-      typeof record.type === "string" &&
-      "description" in record &&
-      typeof record.description === "string"
-    ) {
-      message = record.description;
-    }
+    record = JSON.parse(reason);
   } catch {
-    // Not JSON: the reason itself is the message.
+    // Not JSON: no description, so the reason itself is the message.
   }
-  return new ccc.ErrorClientBase({ message, data: reason });
+  const description: unknown =
+    typeof record === "object" && record !== null
+      ? Reflect.get(record, "description")
+      : undefined;
+  return new ccc.ErrorClientBase({
+    message: typeof description === "string" ? description : reason,
+    data: reason,
+  });
 }
 
 /** Runs a cache call whose failure, a sync throw included, changes no outcome of the commit. */

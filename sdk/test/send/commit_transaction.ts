@@ -97,13 +97,7 @@ describe("commitTransaction steps", () => {
         new ccc.ErrorClientBase({ message: "Resolve failed Dead", data: recorded }),
       ],
       ["not json", new ccc.ErrorClientBase({ message: "not json", data: "not json" })],
-      [
-        '{"type":"Resolve"}',
-        new ccc.ErrorClientBase({
-          message: '{"type":"Resolve"}',
-          data: '{"type":"Resolve"}',
-        }),
-      ],
+      ["null", new ccc.ErrorClientBase({ message: "null", data: "null" })],
       [undefined, undefined],
     ] as const) {
       const { signer, node } = commitFixture();
