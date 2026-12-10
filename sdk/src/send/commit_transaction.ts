@@ -22,7 +22,7 @@ const STEP_INTERVAL_MS = 10_000;
  * `expired`: the tip reached the broadcast deadline first; nothing was sent. `abandoned`:
  * no node answer ever acknowledged the transaction and the tip reached the deadline, so it
  * isn't broadcast again; `cause` is the last broadcast failure. `rejected`: the node
- * rejected it, its recorded reason the `cause`, or refused its last broadcast and still
+ * rejected it, a CCC client error of its recorded reason the `cause`, or refused its last broadcast and still
  * doesn't know it, that refusal the `cause`.
  */
 export type CommitStep = { txHash: ccc.Hex; cause?: Error } & (
@@ -132,7 +132,7 @@ export async function* commitTransaction(
         return { ok: true, status, txHash };
       }
       if (status === "rejected") {
-        const cause = reason === undefined ? undefined : new Error(reason);
+        const cause = reason === undefined ? undefined : recordedRejection(reason);
         return { ok: false, reason: "rejected", txHash, cause };
       }
       if (status === "pending" || status === "proposed") {
@@ -266,6 +266,32 @@ function asError(thrown: unknown): Error {
       ? thrown.message
       : String(thrown);
   return new Error(message, { cause: thrown });
+}
+
+/**
+ * CCC's client error for the reason a node recorded for a rejection, as a refused broadcast
+ * gets one. The node records CKB's `PoolTransactionReject` as a JSON object of a `type`,
+ * its variant, and a `description` (util/jsonrpc-types/src/pool.rs); its description is the
+ * message, any other reason the message as is, and `data` keeps the reason unchanged.
+ */
+function recordedRejection(reason: string): ccc.ErrorClientBase {
+  let message = reason;
+  try {
+    const record: unknown = JSON.parse(reason);
+    if (
+      typeof record === "object" &&
+      record !== null &&
+      "type" in record &&
+      typeof record.type === "string" &&
+      "description" in record &&
+      typeof record.description === "string"
+    ) {
+      message = record.description;
+    }
+  } catch {
+    // Not JSON: the reason itself is the message.
+  }
+  return new ccc.ErrorClientBase({ message, data: reason });
 }
 
 /** Runs a cache call whose failure, a sync throw included, changes no outcome of the commit. */

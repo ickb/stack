@@ -86,10 +86,23 @@ describe("commitTransaction steps", () => {
   });
 
   it("ends rejected with the node's recorded reason, when it gives one", async () => {
+    // The node records CKB's PoolTransactionReject as JSON; its description is the message.
+    const recorded = JSON.stringify({
+      type: "Resolve",
+      description: "Resolve failed Dead",
+    });
     for (const [reason, cause] of [
       [
-        "Resolve failed Dead(OutPoint(...))",
-        new Error("Resolve failed Dead(OutPoint(...))"),
+        recorded,
+        new ccc.ErrorClientBase({ message: "Resolve failed Dead", data: recorded }),
+      ],
+      ["not json", new ccc.ErrorClientBase({ message: "not json", data: "not json" })],
+      [
+        '{"type":"Resolve"}',
+        new ccc.ErrorClientBase({
+          message: '{"type":"Resolve"}',
+          data: '{"type":"Resolve"}',
+        }),
       ],
       [undefined, undefined],
     ] as const) {
@@ -99,7 +112,8 @@ describe("commitTransaction steps", () => {
       const steps = commitTransaction(signer, built());
       await first(steps);
 
-      await expect(after(steps)).resolves.toEqual({
+      // Strict, so the cause's class counts too.
+      await expect(after(steps)).resolves.toStrictEqual({
         ok: false,
         reason: "rejected",
         txHash: TX_HASH,

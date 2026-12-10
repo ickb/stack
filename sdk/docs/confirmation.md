@@ -6,7 +6,7 @@ A commit is a sequence of steps, one per `next()`. After `sent`, each step waits
 
 - **`committed`:** on chain, at depth zero.
 - **`pending`:** the node holds the transaction, or doesn't know it yet. A `cause` is a read or a send that failed during this step: after the broadcast nothing throws, since the outcome exists on chain.
-- **`rejected`:** the node recorded a rejection, or refused the send and still doesn't know the transaction. Its `cause` says why.
+- **`rejected`:** the node recorded a rejection, or refused the send and still doesn't know the transaction. Its `cause` says why: the refusal, or CCC's `ErrorClientBase` of the recorded reason, the reason's description its message and the reason as the node gave it its `data`.
 - **`abandoned`:** no node acknowledged the transaction before a fresh tip reached the send deadline of its withdrawals. It's no longer sent, but it may still land.
 
 Until a node acknowledges the transaction, the commit sends the same signed bytes again at each step. Once acknowledged, it's only watched.

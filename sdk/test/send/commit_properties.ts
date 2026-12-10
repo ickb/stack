@@ -39,7 +39,16 @@ const DEADLINE: BroadcastDeadline = { epoch: TIP_EPOCH, tipMaxAgeMs: MAX_AGE_MS 
 const NO_STATUS = `The node gave no known status for transaction ${TX_HASH}`;
 const STALE = `Block is more than ${String(MAX_AGE_MS)} ms old`;
 const LOST = new TypeError("fetch failed");
-const REJECT_REASON = "Resolve failed Dead(OutPoint(...))";
+// The node records CKB's PoolTransactionReject as JSON; the cause is CCC's client error of
+// its description.
+const REJECT_REASON = JSON.stringify({
+  type: "Resolve",
+  description: "Resolve failed Dead(OutPoint(...))",
+});
+const REJECTED = new ccc.ErrorClientBase({
+  message: "Resolve failed Dead(OutPoint(...))",
+  data: REJECT_REASON,
+}).message;
 const REFUSALS = new Set([-301, -302, -1100, -1111, -1199]);
 
 type ValueOf<A> = A extends fc.Arbitrary<infer T> ? T : never;
@@ -348,7 +357,7 @@ class Watch {
     if (status === "rejected" || status === "rejected-bare") {
       return {
         outcome: "rejected",
-        cause: status === "rejected" ? REJECT_REASON : undefined,
+        cause: status === "rejected" ? REJECTED : undefined,
       };
     }
     if (status === "pending" || status === "proposed") {
