@@ -84,6 +84,10 @@ describe("order entity validation", () => {
     expect(dual.getCkbMinMatch()).toBe(4n);
     expect(dual.ckbToUdt.compare(Ratio.from({ ckbScale: 4n, udtScale: 1n }))).toBe(-1);
     expect(Ratio.from({ ckbScale: 2n, udtScale: 1n }).compare(dual.udtToCkb)).toBe(-1);
+    // 64 is the largest log the order accepts, 65 the smallest it refuses.
+    expect(() => {
+      Info.from({ ckbToUdt, udtToCkb, ckbMinMatchLog: 64 }).validate();
+    }).not.toThrow();
     expect(() => {
       Info.from({ ckbToUdt, udtToCkb, ckbMinMatchLog: 65 }).validate();
     }).toThrow("ckbMinMatchLog invalid");
