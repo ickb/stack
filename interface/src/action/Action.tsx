@@ -163,17 +163,18 @@ function costOf(preview: SendableTx): bigint {
 }
 
 /**
- * The status with the hash it ends on once sent linked to the explorer, shortened as NervDAO
- * shows it. Only that trailing hash: a node's rejection reason can name other hashes, an out
- * point's included.
+ * The status with the hash right after its leading "Transaction", a failure's warning sign
+ * before it, linked to the explorer, shortened as NervDAO shows it. Only that leading hash:
+ * a node's rejection reason can name other hashes, an out point's included.
  */
 function linkedHash(status: string, chain: WalletConfig["chain"]): ReactNode {
-  const [text, txHash] = status.split(/(?<=Hash: )(0x[\da-f]{64})$/u, 2);
+  const [, lead, txHash, rest] =
+    /^((?:⚠\u{FE0E} )?Transaction )(0x[\da-f]{64})( .*)$/su.exec(status) ?? [];
   return txHash === undefined ? (
     status
   ) : (
     <>
-      {text}
+      {lead}
       <a
         href={explorerUrl(chain, `transaction/${txHash}`)}
         target="_blank"
@@ -183,6 +184,7 @@ function linkedHash(status: string, chain: WalletConfig["chain"]): ReactNode {
       >
         {`${txHash.slice(0, 6)}…${txHash.slice(-4)}`} {"↗\u{FE0E}"}
       </a>
+      {rest}
     </>
   );
 }

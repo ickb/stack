@@ -49,7 +49,7 @@ In NervDAO, CKB in wallet carries a tooltip, Includes the CKB held in your iCKB 
 
 The outcomes an app shows, of a build, a commit or its own reads, follow the same rule. The checks of the typed amount stay with each app, as do wallet-connection and network words.
 
-The transaction hash, linked to the explorer, shows once the transaction is sent: on the waiting and retry messages, so a reload can still find it. It also shows on a final outcome: confirmed, rejected, abandoned, or still confirming at the watch limit of an app.
+The transaction hash, ‹hash› below, shows once the transaction is sent, right after the word Transaction that starts the message, shortened and linked to the explorer: on the waiting message, so a reload can still find it, and on a final outcome: confirmed, rejected, abandoned, or still confirming at the watch limit of an app.
 
 The cause of a sent or pending step is logged, not shown: the commit retries by itself and the transaction may still confirm, so the error would only read as a failure; the cause of an abandoned step repeats one already logged. The cause of a rejected outcome is shown, since the user acts on it. The cause of a not-signed outcome, a decline included, is both shown and logged, since a decline can't be told from a wallet that failed ([signing](../../interface/docs/signing.md)): whatever a user reports reaches a developer who can read it. Seeing "Not signed: User rejected" right after pressing Reject is harmless.
 
@@ -71,14 +71,14 @@ The cause of a sent or pending step is logged, not shown: the commit retries by 
 | State that failed to load                      | Unable to load iCKB data                                | the raw error: log it   | `readState` or `readHistory` throws               |
 | The action while a commit runs                 | Waiting for signature..., then Confirming...            | Confirm in wallet       | `commitTransaction` under way                     |
 | A commit that failed before sending            | Something went wrong. Please try again later.           | the raw error: log it   | `commitTransaction` throws                        |
-| Sent, not yet on chain                         | Transaction sent. Waiting for network confirmation...   | Pending                 | `"sent"`, `"pending"` without a `cause`           |
-| A send or read that failed                     | Transaction sent. Retrying network confirmation...      | the raw error: log it   | `cause` of `"sent"` or `"pending"`                |
+| Sent, not yet on chain                         | Transaction ‹hash› sent. Waiting for confirmation...    | Pending                 | `"sent"`, `"pending"` without a `cause`           |
+| A send or read that failed                     | The same as sent                                        | the raw error: log it   | `cause` of `"sent"` or `"pending"`                |
 | Still confirming at the watch limit            | Transaction still confirming. Check it on the explorer. | Pending                 | `"pending"` past the watch limit                  |
-| A transaction on chain                         | Transaction confirmed                                   | committed               | `"committed"`                                     |
+| A transaction on chain                         | Transaction ‹hash› confirmed. Converting.               | committed               | `"committed"`                                     |
 | A signature refused or failed                  | Not signed: {cause}                                     |                         | `"not-signed"`                                    |
 | Deadline reached while signing                 | See below                                               |                         | `"expired"`                                       |
 | Deadline reached before the network took it    | See below                                               |                         | `"abandoned"`                                     |
-| A transaction rejected                         | Transaction rejected: {cause}                           |                         | `"rejected"`                                      |
+| A transaction rejected                         | Transaction ‹hash› rejected: {cause}                    |                         | `"rejected"`                                      |
 
 Notes on the outcomes:
 
@@ -89,5 +89,6 @@ Notes on the outcomes:
 - **The action while a commit runs:** Waiting for signature... until the wallet signs, then Confirming..., `commitTransaction` before its first step, then before its last. Also avoid Sign in your wallet... and Confirm the transaction in your wallet.
 - **Still confirming at the watch limit:** each app sets the limit.
 - **Deadline reached while signing:** The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.
-- **Deadline reached before the network took it:** The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer.
-- **A transaction rejected:** with no cause, Transaction rejected: the network gave no reason.
+- **A transaction on chain:** after a collection, `conversionKind: "collect-only"`, Transaction ‹hash› confirmed. Collected.
+- **Deadline reached before the network took it:** Transaction ‹hash› wasn't accepted by the network in time. It may still confirm: check it before trying again.
+- **A transaction rejected:** with no cause, Transaction ‹hash› rejected: the network gave no reason.

@@ -394,12 +394,12 @@ function registerActionAttemptTests(): void {
       params.update({
         frozenPreview: preview,
         phase: "confirming",
-        message: "Transaction sent. Waiting for network confirmation...",
+        message: "Transaction 0xab sent. Waiting for confirmation...",
       });
     });
     expect(actionOf(view()).attempt).toMatchObject({
       phase: "confirming",
-      message: "Transaction sent. Waiting for network confirmation...",
+      message: "Transaction 0xab sent. Waiting for confirmation...",
       failure: "",
       confirmation: "",
       frozenPreview: preview,
@@ -408,7 +408,7 @@ function registerActionAttemptTests(): void {
     // The last step releases the preview and ends the attempt; only then does the form thaw.
     await inAct(() => {
       params.update({
-        failure: "Transaction rejected: dead input. Hash: 0xab",
+        failure: "Transaction 0xab rejected: dead input",
         frozenPreview: undefined,
       });
     });
@@ -421,14 +421,14 @@ function registerActionAttemptTests(): void {
     await flush();
     expect(ickb.readState).toHaveBeenCalledTimes(2);
     expect(actionOf(view()).attempt.failure).toBe(
-      "Transaction rejected: dead input. Hash: 0xab",
+      "Transaction 0xab rejected: dead input",
     );
     // The failure belongs to the draft it was built for: an edit clears it.
     await app.rerender({ ...props, text: "2" });
     expect(actionOf(view()).attempt.failure).toBe("");
 
     // A confirmation belongs to the draft the reset leaves: it stays until an edit.
-    const confirmation = "Transaction confirmed. Hash: 0xab";
+    const confirmation = "Transaction 0xab confirmed. Converting.";
     // The parent's text and the confirmation change in one batch; here the text first.
     await app.rerender({ ...props, text: "" });
     await inAct(() => {
@@ -484,7 +484,7 @@ function registerActionAttemptTests(): void {
       isDone: false,
     });
 
-    const retrying = "Transaction sent. Retrying network confirmation...";
+    const waiting = "Transaction 0xab sent. Waiting for confirmation...";
     vi.mocked(ickb.buildConversionTransaction).mockClear();
     // Dates count from the clock, here at zero.
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
@@ -492,7 +492,7 @@ function registerActionAttemptTests(): void {
       ...props,
       attempt: {
         phase: "confirming",
-        message: retrying,
+        message: waiting,
         failure: "",
         confirmation: "",
         frozenPreview: preview,
@@ -503,7 +503,7 @@ function registerActionAttemptTests(): void {
       action: "Confirming...",
       disabled: true,
       isDone: false,
-      message: retrying,
+      message: waiting,
       fee: "0.00000039 CKB",
       maturity: "in 3 minutes",
     });
@@ -516,17 +516,17 @@ function registerActionAttemptTests(): void {
       ...props,
       attempt: {
         ...props.attempt,
-        confirmation: `Transaction confirmed. Hash: ${confirmedHash}`,
+        confirmation: `Transaction ${confirmedHash} confirmed. Converting.`,
       },
     });
     expect(confirmed).toMatchObject({ action: requestConversion, disabled: false });
     const confirmedMarkup = renderToStaticMarkup(<>{confirmed.message}</>);
-    expect(confirmedMarkup).toMatch(/^Transaction confirmed\. Hash: <a /u);
+    expect(confirmedMarkup).toMatch(/^Transaction <a .*<\/a> confirmed\. Converting\.$/u);
     expect(confirmedMarkup).toContain(
       `href="https://testnet.explorer.nervos.org/transaction/${confirmedHash}"`,
     );
 
-    const failure = "Transaction rejected: dead input. Hash: 0xab";
+    const failure = "Transaction 0xab rejected: dead input";
     const failed = await actionLayout({
       ...props,
       attempt: { ...props.attempt, failure },
@@ -537,16 +537,26 @@ function registerActionAttemptTests(): void {
       message: `⚠\u{FE0E} ${failure}`,
     });
 
-    // Only the hash a final outcome ends on links, to the explorer of the wallet's chain.
+    // Only the hash right after a leading "Transaction" links, to the explorer of the wallet's
+    // chain.
     const txHash = byte32FromByte("1a");
     const link = `<a href="https://testnet.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noopener noreferrer" title="${txHash}" class="rounded whitespace-nowrap text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action">${txHash.slice(0, 6)}…${txHash.slice(-4)} ↗\u{FE0E}</a>`;
     const outPoint = `Resolve failed Dead(OutPoint(${txHash}${"00".repeat(4)}))`;
     const cases: Array<[string, string]> = [
-      [`dead input. Hash: ${txHash}`, `dead input. Hash: ${link}`],
-      [`${outPoint}. Hash: ${txHash}`, `${outPoint}. Hash: ${link}`],
-      [`dead input ${txHash}`, `dead input ${txHash}`],
-      [`Hash: ${txHash}.`, `Hash: ${txHash}.`],
-      [`Hash: ${txHash}00`, `Hash: ${txHash}00`],
+      [
+        `Transaction ${txHash} rejected: dead input`,
+        `Transaction ${link} rejected: dead input`,
+      ],
+      [
+        `Transaction ${txHash} rejected: ${outPoint}`,
+        `Transaction ${link} rejected: ${outPoint}`,
+      ],
+      [
+        `Not signed: Transaction ${txHash} rejected`,
+        `Not signed: Transaction ${txHash} rejected`,
+      ],
+      [`Transaction ${txHash}`, `Transaction ${txHash}`],
+      [`Transaction ${txHash}00 rejected`, `Transaction ${txHash}00 rejected`],
     ];
     for (const [status, markup] of cases) {
       const linked = await actionLayout({

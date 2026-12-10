@@ -87,7 +87,7 @@ export async function transact({
           queryKey: l1StateQueryKey(walletConfig),
           exact: true,
         });
-        formReset(`Transaction confirmed. Hash: ${step.txHash}`);
+        formReset(confirmationMessage(step.txHash, txInfo));
         update({ frozenPreview: undefined });
       } else if (step.ok) {
         // `sent`, the first of these, comes once the wallet has signed.
@@ -125,14 +125,19 @@ export async function transact({
 
 /**
  * A sent or pending step, with the hash so that a reload can still find the transaction. A
- * cause is logged, not shown: the commit retries by itself.
+ * cause is logged, not shown: the commit retries by itself, and the transaction may still
+ * confirm, so a retry reads as the send it follows.
  */
 function waitingMessage({ txHash, cause }: ickb.CommitStep): string {
-  if (cause === undefined) {
-    return `Transaction sent. Waiting for network confirmation... Hash: ${txHash}`;
+  if (cause !== undefined) {
+    console.error(cause);
   }
-  console.error(cause);
-  return `Transaction sent. Retrying network confirmation... Hash: ${txHash}`;
+  return `Transaction ${txHash} sent. Waiting for confirmation...`;
+}
+
+/** A collection is done once confirmed; a conversion request has only started converting. */
+function confirmationMessage(txHash: ccc.Hex, txInfo: SendableTx): string {
+  return `Transaction ${txHash} confirmed. ${txInfo.conversionKind === "collect-only" ? "Collected." : "Converting."}`;
 }
 
 function failureMessage(
@@ -141,7 +146,7 @@ function failureMessage(
 ): string {
   return {
     expired: expiredMessage,
-    abandoned: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
-    rejected: `Transaction rejected: ${cause?.message ?? "the network gave no reason"}. Hash: ${txHash}`,
+    abandoned: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
+    rejected: `Transaction ${txHash} rejected: ${cause?.message ?? "the network gave no reason"}`,
   }[reason];
 }

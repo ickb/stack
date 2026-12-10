@@ -16,8 +16,8 @@ After signing, a user doesn't cancel a transfer halfway, as with a bank transfer
 
 Each step:
 
-- **sent or pending:** the message says it waits for confirmation and ends on the hash. A cause on either step is logged, not shown ([words to show users](../../sdk/docs/terminology.md)): the message says confirmation is retried.
-- **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction confirmed" with the hash stays as the outcome of the last attempt.
+- **sent or pending:** the message names the hash and says it waits for confirmation. A cause on either step is logged, not shown ([words to show users](../../sdk/docs/terminology.md)): the commit retries by itself, so the message stays the one of the send.
+- **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction ‹hash› confirmed." stays as the outcome of the last attempt, followed by "Converting." after a conversion request or "Collected." after a collection.
 - **another transaction confirming:** a send through the same client spent an input after the rebuild, so the SDK stopped before the wallet asked. Nothing was signed; the preview is released, and the rebuilt preview shows "Another transaction is confirming" until that send settles.
 - **declined signature:** the preview is released and the draft returns as it was; nothing was sent. "Not signed: {cause}" shows the cause as it came, the innermost message where one error wraps another. The app also logs it ([words to show users](../../sdk/docs/terminology.md)).
 - **expired:** the deadline of the conversion passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
@@ -26,7 +26,7 @@ Each step:
 
 Rejected: matching wallet message text to tell a decline from a failed connector, which breaks when a wallet rewords or translates it; CCC has no shared code for a decline.
 
-The hash shows once the transaction is sent and on every outcome after, at the end of the message, linked to the explorer of the wallet network. It is shortened to its first 6 and last 4 characters (`0x696e…6029`), as in NervDAO, with the full hash in the link title. Only that trailing hash links: a node rejection reason can name other hashes, such as the transaction hash in an out point.
+The hash shows once the transaction is sent and on every outcome after, right after the word Transaction that starts the message, linked to the explorer of the wallet network. It is shortened to its first 6 and last 4 characters (`0x696e…6029`), as in NervDAO, with the full hash in the link title. Only that leading hash links: a node rejection reason can name other hashes, such as the transaction hash in an out point.
 
 ## Outcome messages
 

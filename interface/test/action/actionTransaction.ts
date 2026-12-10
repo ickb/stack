@@ -7,8 +7,7 @@ import type { WalletConfig } from "../../src/shared/utils.ts";
 import { activeTxInfo, state } from "./fixtures/transaction.ts";
 
 const txHash = `0x${"ab".repeat(32)}` as const;
-const waiting = `Transaction sent. Waiting for network confirmation... Hash: ${txHash}`;
-const retrying = `Transaction sent. Retrying network confirmation... Hash: ${txHash}`;
+const waiting = `Transaction ${txHash} sent. Waiting for confirmation...`;
 
 const { buildConversionTransaction, commitTransaction } = vi.hoisted(() => ({
   buildConversionTransaction: vi.fn<typeof ickb.buildConversionTransaction>(),
@@ -109,7 +108,7 @@ describe("transact fresh preview boundary", () => {
     expect(values(calls, "message")).toContain(waiting);
     // The confirmation outlives the attempt, kept with the reset draft.
     expect(calls.formReset).toHaveBeenCalledExactlyOnceWith(
-      `Transaction confirmed. Hash: ${txHash}`,
+      `Transaction ${txHash} confirmed. Converting.`,
     );
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: l1StateQueryKey(calls.walletConfig),
@@ -165,10 +164,13 @@ describe("transact commit steps", () => {
       await transact(calls);
 
       expect(values(calls, "message")[1]).toBe(intent);
+      expect(calls.formReset).toHaveBeenCalledExactlyOnceWith(
+        `Transaction ${txHash} confirmed. Collected.`,
+      );
     },
   );
 
-  it("logs a sent or pending step's cause and shows a retry with the hash", async () => {
+  it("logs a sent or pending step's cause and shows its retry as the send", async () => {
     committing(
       { ok: true, status: "sent", txHash, cause: new TypeError("fetch failed") },
       { ok: true, status: "pending", txHash },
@@ -186,9 +188,9 @@ describe("transact commit steps", () => {
     expect(values(calls, "message")).toEqual([
       "Preparing preview...",
       "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
-      retrying,
       waiting,
-      retrying,
+      waiting,
+      waiting,
     ]);
     expect(values(calls, "failure").at(-1)).toBe("");
     expect(calls.formReset).toHaveBeenCalledTimes(1);
@@ -223,15 +225,15 @@ describe("transact commit steps", () => {
     },
     {
       step: { ok: false, reason: "abandoned", txHash, cause: new Error("fetch failed") },
-      failure: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
+      failure: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
     },
     {
       step: { ok: false, reason: "rejected", txHash, cause: new Error("dead input") },
-      failure: `Transaction rejected: dead input. Hash: ${txHash}`,
+      failure: `Transaction ${txHash} rejected: dead input`,
     },
     {
       step: { ok: false, reason: "rejected", txHash },
-      failure: `Transaction rejected: the network gave no reason. Hash: ${txHash}`,
+      failure: `Transaction ${txHash} rejected: the network gave no reason`,
     },
   ] satisfies Array<{ step: ickb.CommitStep; failure: string }>)(
     "releases the unchanged form on $step.reason",

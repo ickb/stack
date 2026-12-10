@@ -71,10 +71,10 @@ const somethingWrong = "Something went wrong. Please try again later.";
 const commitFailures = {
   expired:
     "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",
-  abandoned: `The conversion's deadline passed before the network took the transaction, so it will not be sent again. It may still confirm: check it on the explorer. Hash: ${txHash}`,
-  rejected: `Transaction rejected: dead input. Hash: ${txHash}`,
+  abandoned: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
+  rejected: `Transaction ${txHash} rejected: dead input`,
 };
-const silentRejection = `Transaction rejected: the network gave no reason. Hash: ${txHash}`;
+const silentRejection = `Transaction ${txHash} rejected: the network gave no reason`;
 const commitLabels: Partial<Record<Phase, string>> = {
   signing: "Waiting for signature...",
   confirming: "Confirming...",
@@ -313,14 +313,14 @@ class Model {
       this.failure = somethingWrong;
     } else if (answer.ok && answer.status !== "committed") {
       this.phase = "confirming";
-      this.message =
-        answer.cause === undefined
-          ? `Transaction sent. Waiting for network confirmation... Hash: ${answer.txHash}`
-          : `Transaction sent. Retrying network confirmation... Hash: ${answer.txHash}`;
+      // A retry reads as the send it follows.
+      this.message = `Transaction ${answer.txHash} sent. Waiting for confirmation...`;
       return;
     } else if (answer.ok) {
+      const done =
+        this.frozen?.conversionKind === "collect-only" ? "Collected." : "Converting.";
       this.type("");
-      this.confirmation = `Transaction confirmed. Hash: ${answer.txHash}`;
+      this.confirmation = `Transaction ${answer.txHash} confirmed. ${done}`;
     } else if (answer.reason === "rejected" && answer.cause === undefined) {
       this.failure = silentRejection;
     } else if (answer.reason === "not-signed") {
