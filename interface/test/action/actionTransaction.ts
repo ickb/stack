@@ -153,7 +153,7 @@ describe("transact fresh preview boundary", () => {
 
 describe("transact commit steps", () => {
   it.each([
-    [0n, "Collects everything that was converting."],
+    [0n, "Collects all converted funds."],
     [1n, "Collects what is ready, the rest keeps converting."],
   ])(
     "names what stays converting after a collection, with %i CKB converting",
@@ -187,7 +187,7 @@ describe("transact commit steps", () => {
     ]);
     expect(values(calls, "message")).toEqual([
       "Preparing...",
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
+      "Part converts at a fixed time, the rest when a bot fills it. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
       waiting,
       waiting,
       waiting,

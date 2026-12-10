@@ -54,19 +54,19 @@ describe("action status", () => {
         { ...flags(), hasCollectable: true },
       ),
     ).toBe(
-      "Converts when a bot fills it, estimated below. Also sets aside 1,295 CKB of cell space, returned when you collect. Also collects converted funds.",
+      "Converts when a bot fills it. Also sets aside 1,295 CKB of cell space, returned when you collect. Also collects converted funds.",
     );
     // Nothing to collect adds no notice, not even its separator.
     expect(actionMessage(txInfo, flags())).toBe(
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Also sets aside 295 CKB of cell space, returned when you collect.",
+      "Part converts at a fixed time, the rest when a bot fills it. Also sets aside 295 CKB of cell space, returned when you collect.",
     );
     expect(actionMessage(txInfo, { ...flags(), hasCollectable: true })).toBe(
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
+      "Part converts at a fixed time, the rest when a bot fills it. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
     );
     const collectOnly = { ...txInfo, conversionKind: "collect-only" as const };
     expect(
       actionMessage(collectOnly, { ...flags(), amount: 0n, hasCollectable: true }),
-    ).toBe("Collects everything that was converting.");
+    ).toBe("Collects all converted funds.");
     // The button reads the same either way, so the line names what stays.
     expect(
       actionMessage(collectOnly, {
@@ -82,7 +82,7 @@ describe("action status", () => {
         { ...flags(), hasCollectable: true },
       ),
     ).toBe(
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
+      "Part converts at a fixed time, the rest when a bot fills it. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
     );
     expect(
       actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "Bad amount" }),

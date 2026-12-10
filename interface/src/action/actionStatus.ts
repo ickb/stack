@@ -81,7 +81,7 @@ export function transactionIntentMessage(
   if (txInfo.conversionKind === "collect-only") {
     return hasConverting
       ? "Collects what is ready, the rest keeps converting."
-      : "Collects everything that was converting.";
+      : "Collects all converted funds.";
   }
   return [
     conversionIntentText(txInfo.conversionKind),
@@ -119,18 +119,15 @@ function collectableNotice(hasCollectable: boolean): string {
 export function conversionIntentText(
   kind: Exclude<NonNullable<SendableTx["conversionKind"]>, "collect-only">,
 ): string {
-  // What the signed transaction does, in the user's terms. "Below" is the "Ready:" line,
-  // the latest of this conversion's estimate and the converting positions' dates, so the
-  // mixed case points at it for both parts and no sentence calls it one part's date.
+  // What the signed transaction does, in the user's terms. The "Ready:" line dates it.
   const intent: Record<
     Exclude<NonNullable<SendableTx["conversionKind"]>, "collect-only">,
     string
   > = {
     // A dust order reads like any order: for the tiny remainder of a large withdrawal,
     // naming its discounted terms spent a sentence on a negligible part.
-    order: "Converts when a bot fills it, estimated below.",
-    "direct-plus-order":
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below.",
+    order: "Converts when a bot fills it.",
+    "direct-plus-order": "Part converts at a fixed time, the rest when a bot fills it.",
   };
 
   return intent[kind];

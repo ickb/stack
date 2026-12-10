@@ -516,12 +516,12 @@ function intent(m: Model, plan: SendablePlan): string {
   if (plan.conversionKind === "collect-only") {
     return isConverting
       ? "Collects what is ready, the rest keeps converting."
-      : "Collects everything that was converting.";
+      : "Collects all converted funds.";
   }
   const how =
     plan.conversionKind === "order"
-      ? "Converts when a bot fills it, estimated below."
-      : "Part converts at a fixed time, the rest when a bot fills it, estimated below.";
+      ? "Converts when a bot fills it."
+      : "Part converts at a fixed time, the rest when a bot fills it.";
   const collects =
     m.state?.hasCollectable === true ? " Also collects converted funds." : "";
   return `${how} Also sets aside 295 CKB of cell space, returned when you collect.${collects}`;
