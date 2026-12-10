@@ -524,7 +524,7 @@ function intent(m: Model, plan: SendablePlan): string {
       : "Part converts at a fixed time, the rest when a bot fills it, estimated below.";
   const collects =
     m.state?.hasCollectable === true ? " Also collects converted funds." : "";
-  return `${how} Includes 295 CKB of cell space, returned when collected.${collects}`;
+  return `${how} Also sets aside 295 CKB of cell space, returned when you collect.${collects}`;
 }
 
 /** Everything a transaction costs: a collection only its network fee. */

@@ -35,7 +35,7 @@ export function previewText(built: Built): string {
     `Ready: ${readyAt.toLocaleString()}`,
     `conversion fee ${ccc.fixedPointToString(conversionFee)} CKB`,
     networkFee,
-    `cell space ${ccc.fixedPointToString(cellSpace)} CKB, returned when collected`,
+    `cell space ${ccc.fixedPointToString(cellSpace)} CKB, returned when you collect`,
   ].join(", ");
 }
 ```

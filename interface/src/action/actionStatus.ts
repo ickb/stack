@@ -105,7 +105,7 @@ export function failureMessage(failure: string): string {
  * 2,295 CKB converting and then 295 CKB collectable; this names that part before signing.
  */
 function cellSpaceText(cellSpace: bigint): string {
-  return `Includes ${groupDigits(ccc.fixedPointToString(cellSpace))} CKB of cell space, returned when collected.`;
+  return `Also sets aside ${groupDigits(ccc.fixedPointToString(cellSpace))} CKB of cell space, returned when you collect.`;
 }
 
 function collectableNotice(hasCollectable: boolean): string {

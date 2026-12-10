@@ -2,33 +2,33 @@
 
 Apps that integrate iCKB show one vocabulary, so someone moving between them meets the same words. Where two apps differ, such as the [iCKB DApp](../../interface/README.md) and [NervDAO](https://github.com/ckb-devrel/nervdao), the clearer word for a user who doesn't know the SDK wins. The SDK names are for code, not for the screen.
 
-| Concept                          | Show users                          | Avoid                          | SDK name                                              |
-| -------------------------------- | ----------------------------------- | ------------------------------ | ----------------------------------------------------- |
-| CKB into iCKB                    | CKB to iCKB                         | Deposit                        | `"ckb-to-ickb"`                                       |
-| iCKB back into CKB               | iCKB to CKB                         | Withdraw                       | `"ickb-to-ckb"`                                       |
-| A conversion                     | conversion; request conversion      | swap                           | `buildConversionTransaction`                          |
-| Exchange rate                    | exchange rate; Rate for short       |                                | `exchangeRatio`, `quoteConversion`                    |
-| Amount received                  | You'll receive                      |                                | `convertedAmount`                                     |
-| How a conversion converts        | Via: Bot; Via: Fixed time + bot     | order                          | `conversionKind`                                      |
-| When a conversion was requested  | Requested: 3 days ago               |                                | `createdAt`                                           |
-| Conversions not fully collected  | ongoing conversions                 | Active Orders                  | `positions`                                           |
-| Funds still converting           | converting                          | Pending                        | `ckbConverting`, `ickbConverting`                     |
-| When funds come back             | Ready: in 7 minutes                 |                                | `readyAt`, `isLate`                                   |
-| Funds collectable now            | collectable; converted funds        | Available, Ready (as a status) | `ckbCollectable`, `ickbCollectable`, `hasCollectable` |
-| Part of a conversion collectable | partially collectable               | Collectable                    | `collectable: "some"`                                 |
-| Collecting those funds           | collect converted funds             | Extract                        | `conversionKind: "collect-only"`                      |
-| Balance held                     | in wallet                           | Available                      | `ckbNative`, `ickbNative`                             |
-| Max                              | MAX                                 |                                | `ckbConvertible`, `ickbConvertible`                   |
-| Conversion fee                   | conversion fee                      | order fee, bot fee             | `conversionFee`                                       |
-| Network fee                      | network fee                         |                                | `networkFee`                                          |
-| What a conversion costs          | Fee                                 | separate fee rows              | `conversionFee + networkFee`                          |
-| Cell space of a conversion       | cell space, returned when collected |                                | `cellSpace`                                           |
-| Cell space collectable now       | cell space, back now                |                                | `cellSpaceCollectable`                                |
-| Total value locked               | TVL, in CKB                         | Total Liquidity, Pool Balance  | `poolCkb`                                             |
-| APY                              | APY                                 | interest, NervosDAO            | `apyPercent`                                          |
-| Value chart                      | {amount} {unit} worth over time     |                                | `worthCurve`                                          |
-| An approximate figure            | `≈`, `~`                            |                                |                                                       |
-| Conversions fully collected      | Completed                           |                                | `readHistory` entries not in `positions`              |
+| Concept                          | Show users                            | Avoid                          | SDK name                                              |
+| -------------------------------- | ------------------------------------- | ------------------------------ | ----------------------------------------------------- |
+| CKB into iCKB                    | CKB to iCKB                           | Deposit                        | `"ckb-to-ickb"`                                       |
+| iCKB back into CKB               | iCKB to CKB                           | Withdraw                       | `"ickb-to-ckb"`                                       |
+| A conversion                     | conversion; request conversion        | swap                           | `buildConversionTransaction`                          |
+| Exchange rate                    | exchange rate; Rate for short         |                                | `exchangeRatio`, `quoteConversion`                    |
+| Amount received                  | You'll receive                        |                                | `convertedAmount`                                     |
+| How a conversion converts        | Via: Bot; Via: Fixed time + bot       | order                          | `conversionKind`                                      |
+| When a conversion was requested  | Requested: 3 days ago                 |                                | `createdAt`                                           |
+| Conversions not fully collected  | ongoing conversions                   | Active Orders                  | `positions`                                           |
+| Funds still converting           | converting                            | Pending                        | `ckbConverting`, `ickbConverting`                     |
+| When funds come back             | Ready: in 7 minutes                   |                                | `readyAt`, `isLate`                                   |
+| Funds collectable now            | collectable; converted funds          | Available, Ready (as a status) | `ckbCollectable`, `ickbCollectable`, `hasCollectable` |
+| Part of a conversion collectable | partially collectable                 | Collectable                    | `collectable: "some"`                                 |
+| Collecting those funds           | collect converted funds               | Extract                        | `conversionKind: "collect-only"`                      |
+| Balance held                     | in wallet                             | Available                      | `ckbNative`, `ickbNative`                             |
+| Max                              | MAX                                   |                                | `ckbConvertible`, `ickbConvertible`                   |
+| Conversion fee                   | conversion fee                        | order fee, bot fee             | `conversionFee`                                       |
+| Network fee                      | network fee                           |                                | `networkFee`                                          |
+| What a conversion costs          | Fee                                   | separate fee rows              | `conversionFee + networkFee`                          |
+| Cell space of a conversion       | cell space, returned when you collect |                                | `cellSpace`                                           |
+| Cell space collectable now       | cell space, back now                  |                                | `cellSpaceCollectable`                                |
+| Total value locked               | TVL, in CKB                           | Total Liquidity, Pool Balance  | `poolCkb`                                             |
+| APY                              | APY                                   | interest, NervosDAO            | `apyPercent`                                          |
+| Value chart                      | {amount} {unit} worth over time       |                                | `worthCurve`                                          |
+| An approximate figure            | `≈`, `~`                              |                                |                                                       |
+| Conversions fully collected      | Completed                             |                                | `readHistory` entries not in `positions`              |
 
 Notes on the concepts:
 
