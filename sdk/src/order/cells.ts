@@ -160,15 +160,15 @@ export class OrderCell implements ValueComponents {
 
 function outranks(left: OrderCell, right: OrderCell): boolean {
   const byProgress = compareBigInt(left.absProgress, right.absProgress);
-  if (byProgress !== 0) {
-    return byProgress > 0;
-  }
-  const byTotal = compareBigInt(left.absTotal, right.absTotal);
-  if (byTotal !== 0) {
-    return byTotal > 0;
-  }
-  // Any fixed order would do; the encoded out point is one.
-  return left.cell.outPoint.toHex() < right.cell.outPoint.toHex();
+  const byScore =
+    byProgress === 0 ? compareBigInt(left.absTotal, right.absTotal) : byProgress;
+  return (
+    byScore > 0 ||
+    (byScore === 0 &&
+      // Any fixed order would do; the encoded out point is one.
+      // Stryker disable next-line EqualityOperator: equal encodings are one out point listed twice, a full tie either way.
+      left.cell.outPoint.toHex() < right.cell.outPoint.toHex())
+  );
 }
 
 /**

@@ -130,6 +130,6 @@ describe(ORDER_CELL_RESOLVE_SUITE, () => {
     // A tie mustn't hide the group: either cell is an order of the master.
     expect(origin.resolve([equalA, equalB])).toBe(equalA);
     expect(origin.resolve([equalB, equalA])).toBe(equalA);
-    expect(origin.resolve([equalA, equalB, better])).toBe(better);
+    expect(origin.resolve([better, equalA, equalB])).toBe(better);
   });
 });
