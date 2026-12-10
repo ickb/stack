@@ -79,6 +79,6 @@ Any failed check throws: it's a defect, a node or signer answer that can't be tr
 
 ## After the send
 
-The local hash names the transaction, whatever the node answers: the signature binds the bytes, so a node can only accept this exact transaction. The `sent` step carries it right after the first broadcast. When the node gives no clear answer, `sent` also carries that failure as `cause`, then the commit watches the hash and sends the same bytes again while the node doesn't know them.
+The local hash names the transaction, whatever the node answers: the signature binds the bytes, so a node can only accept this exact transaction. The `sent` step carries it right after the first broadcast. When the node gives no clear answer, `sent` also carries that failure as `cause`, then the commit watches the hash and sends the same bytes again while the node doesn't know them. A `sent` cause can also be a refusal: those bytes aren't sent again, and the next step ends `rejected` unless a node holds the transaction.
 
 The tip read for the deadline isn't a header dep, so a node can show a tip from before the deadline, within its age bound. An expired plan then gets through. The cost is a cycle of waiting, not CKB, which is accepted.
