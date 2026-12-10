@@ -97,7 +97,13 @@ export type AmountInput =
  */
 export function sanitizeAmountText(raw: string): string {
   // ASCII digits only: `\d` never matches other scripts' digits, with or without `u`.
-  const [whole = "", ...decimals] = raw.replaceAll(/[^\d.]/gu, "").split(".");
+  const kept = raw.replaceAll(/[^\d.]/gu, "");
+  const [
+    // A split always has a first part, so the default only types it.
+    // Stryker disable next-line StringLiteral: see above.
+    whole = "",
+    ...decimals
+  ] = kept.split(".");
   const digits = whole.replace(/^0+(?=\d)/u, "");
   if (decimals.length === 0) {
     return digits;

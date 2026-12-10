@@ -188,14 +188,14 @@ describe("view components", () => {
     // convertible CKB.
     const change = elementProps<{ onChange: Change }>(input).onChange;
     change(typed("1,234,5", 7));
-    change(typed("1,234.5 CKB", 11));
+    change(typed("1,034.5 CKB", 11));
     change(typed("007.1.23456789", 14));
     change(typed("0", 1));
     expect(setText.mock.calls).toEqual([
       ["0.25"],
       ["4"],
       ["12345"],
-      ["1234.5"],
+      ["1034.5"],
       ["7.12345678"],
       ["0"],
     ]);
