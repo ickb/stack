@@ -82,20 +82,20 @@ export default function WalletConfigGate({
             action="Connect wallet"
             disabled={true}
             isDone={false}
-            message={`${walletName} may ask you to authorize this connection.`}
+            message={`Approve the connection in ${walletName}.`}
             fee="..."
             maturity="..."
           />
         ) : (
           <ActionLayout
-            action="Retry wallet data"
+            action="Retry"
             disabled={false}
             isDone={true}
             onAction={() => {
               void walletConfigQuery.refetch();
             }}
             message={failureMessage(
-              `Unable to connect to ${walletName}: ${errorMessageOf(walletConfigQuery.error)}`,
+              `Couldn't connect to ${walletName}: ${errorMessageOf(walletConfigQuery.error)}`,
             )}
             fee="..."
             maturity="..."

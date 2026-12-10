@@ -89,7 +89,7 @@ export function LandingPage({
           disabled={isRestoring}
           isDone={!isRestoring}
           onAction={connect}
-          message={`${liveStatus}This is an estimate. Wallet balance, fee, and exact availability are checked after you connect.`}
+          message={`${liveStatus}Estimate only. Connect a wallet for your exact amount and fee.`}
           fee="..."
           maturity="..."
         />

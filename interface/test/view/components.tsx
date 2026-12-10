@@ -125,7 +125,7 @@ describe("view components", () => {
     ).onClick();
     expect(openWallet).toHaveBeenCalledTimes(2);
     expect(renderToStaticMarkup(pending)).toContain("JoyID on Mainnet");
-    expect(renderToStaticMarkup(pending)).toContain("Loading address");
+    expect(renderToStaticMarkup(pending)).toContain("Loading address...");
   });
 
   it("switches disconnected network tabs", () => {

@@ -108,7 +108,7 @@ export default function Form({
         aria-invalid={hasAmountError}
         aria-describedby={hasAmountError ? amountErrorId : undefined}
         className="col-span-3 w-full rounded border-0 bg-transparent text-center text-3xl text-ickb-action outline-none placeholder:text-ickb-action/35 focus:text-ickb-action disabled:cursor-default"
-        aria-label="Amount to be converted"
+        aria-label="Amount to convert"
       />
       {/* The whole rate row is the direction switch: the unit rate takes the balance
           columns, each figure under the balance above it, the arrows take the middle column,

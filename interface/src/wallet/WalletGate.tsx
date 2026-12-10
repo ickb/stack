@@ -63,7 +63,7 @@ export function SwitchingWalletNetwork({
           open();
         }}
       >
-        Open wallet connector
+        Open wallet
       </button>
     </div>
   );

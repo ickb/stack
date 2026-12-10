@@ -86,7 +86,7 @@ export function PendingDashboard({
   return (
     <HeaderGrid>
       <WalletButton {...{ walletName, chain, openWallet }} />
-      <span className="text-center text-ickb-muted">Loading address</span>
+      <span className="text-center text-ickb-muted">Loading address...</span>
     </HeaderGrid>
   );
 }

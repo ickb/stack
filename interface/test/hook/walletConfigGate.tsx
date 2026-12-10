@@ -33,7 +33,7 @@ describe("hook-based wallet config gate", () => {
       action: "Connect wallet",
       disabled: true,
       isDone: false,
-      message: "JoyID may ask you to authorize this connection.",
+      message: "Approve the connection in JoyID.",
     });
     expect(connecting.onAction).toBeUndefined();
     // The draft and the wallet button stay live while the wallet is read.
@@ -91,10 +91,10 @@ describe("hook-based wallet config gate", () => {
 
     const failed = pendingAction(result.current);
     expect(failed).toMatchObject({
-      action: "Retry wallet data",
+      action: "Retry",
       disabled: false,
       isDone: true,
-      message: "⚠\u{FE0E} Unable to connect to JoyID: denied",
+      message: "⚠\u{FE0E} Couldn't connect to JoyID: denied",
     });
 
     // The retry's read is pending: the gate shows the connect step, not the old error.

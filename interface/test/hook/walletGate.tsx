@@ -88,7 +88,7 @@ describe("hook-based wallet gate", () => {
     const { result, unmount } = await renderHook(LandingPage, props);
 
     expect(landingView(result.current)).toMatchObject({ action: "Connect wallet" });
-    expect(landingView(result.current).message).toMatch(/^This is an estimate\./u);
+    expect(landingView(result.current).message).toMatch(/^Estimate only\./u);
     expect(elementProps<LandingProps>(result.current)).toMatchObject({
       chain: "mainnet",
       isCkb2Udt: true,
@@ -109,11 +109,11 @@ describe("hook-based wallet gate", () => {
     const props = landingProps("testnet", { data: undefined, isError: false });
     const { result, rerender, unmount } = await renderHook(LandingPage, props);
     expect(landingView(result.current).message).toMatch(
-      /^Loading exchange rate\.\.\. This is an estimate\./u,
+      /^Loading exchange rate\.\.\. Estimate only\./u,
     );
     await rerender({ ...props, quoteStateQuery: { data: undefined, isError: true } });
     expect(landingView(result.current).message).toMatch(
-      /^Unable to load exchange rate\. Retrying\.\.\. This is an estimate\./u,
+      /^Unable to load exchange rate\. Retrying\.\.\. Estimate only\./u,
     );
 
     await inAct(() => {
