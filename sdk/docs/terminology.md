@@ -58,10 +58,10 @@ The cause of a sent or pending step is logged, not shown: the commit retries by 
 | Amount below the minimum                       | Enter at least {minimum} {unit}                                 |                         | `"amount-too-small"`, its `minimum`               |
 | Amount past the CKB held                       | More CKB than you have                                          |                         | `"insufficient-ckb"`                              |
 | Amount past the iCKB held                      | More iCKB than you have                                         |                         | `"insufficient-ickb"`                             |
-| iCKB amount past Max, within the balance       | More than one transaction can convert                           | More iCKB than you have | `"exceeds-one-transaction"`                       |
+| iCKB amount past Max, within the balance       | Too much for one transaction                                    | More iCKB than you have | `"exceeds-one-transaction"`                       |
 | CKB amount past what the next buy takes        | Enter at most {Max} CKB                                         | More CKB than you have  | `"exceeds-buy-limit"`                             |
-| No room for the cells and fee                  | Not enough spare CKB for the cells and the network fee          |                         | `"insufficient-capacity"`                         |
-| A build or commit over a send still confirming | Another transaction is confirming                               | Pending                 | `"inputs-pending"`                                |
+| No room for the cells and fee                  | Not enough CKB left for the fee and cell space                  |                         | `"insufficient-capacity"`                         |
+| A build or commit over a send still confirming | Waiting for your previous transaction...                        | Pending                 | `"inputs-pending"`                                |
 | A preview being built                          | Preparing preview...                                            |                         | `buildConversionTransaction` under way            |
 | A preview that failed                          | Preview unavailable                                             | the raw error: log it   | `buildConversionTransaction` throws               |
 | Nothing to collect                             | Nothing to collect yet                                          |                         | `"nothing-to-collect"`                            |

@@ -18,7 +18,7 @@ Each step:
 
 - **sent or pending:** the message names the hash and says it waits for confirmation. A cause on either step is logged, not shown ([words to show users](../../sdk/docs/terminology.md)): the commit retries by itself, so the message stays the one of the send.
 - **committed:** the app invalidates the account query, clears the draft and releases the preview at once, so the account refreshes and the form is free. "Transaction ‹hash› confirmed." stays as the outcome of the last attempt, followed by "Converting." after a conversion request or "Collected." after a collection.
-- **another transaction confirming:** a send through the same client spent an input after the rebuild, so the SDK stopped before the wallet asked. Nothing was signed; the preview is released, and the rebuilt preview shows "Another transaction is confirming" until that send settles.
+- **another transaction confirming:** a send through the same client spent an input after the rebuild, so the SDK stopped before the wallet asked. Nothing was signed; the preview is released, and the rebuilt preview shows "Waiting for your previous transaction..." until that send settles.
 - **declined signature:** the preview is released and the draft returns as it was; nothing was sent. "Not signed: {cause}" shows the cause as it came, the innermost message where one error wraps another. The app also logs it ([words to show users](../../sdk/docs/terminology.md)).
 - **expired:** the deadline of the conversion passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
 - **abandoned:** the deadline of the conversion passed before the network took the transaction, so it won't be sent again. It may still confirm: check it on the explorer.

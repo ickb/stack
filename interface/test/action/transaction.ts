@@ -29,9 +29,9 @@ describe("buildTransactionPreview failure messages", () => {
     const cases: Array<[Parameters<typeof failedPlan>[0], string]> = [
       ["insufficient-ckb", "More CKB than you have"],
       ["insufficient-ickb", "More iCKB than you have"],
-      ["exceeds-one-transaction", "More than one transaction can convert"],
+      ["exceeds-one-transaction", "Too much for one transaction"],
       ["nothing-to-collect", "Nothing to collect yet"],
-      ["inputs-pending", "Another transaction is confirming"],
+      ["inputs-pending", "Waiting for your previous transaction..."],
     ];
 
     for (const [reason, message] of cases) {
@@ -112,7 +112,7 @@ describe("buildTransactionPreview capacity failures", () => {
       ),
     ).resolves.toEqual({
       ok: false,
-      error: "Not enough spare CKB for the cells and the network fee",
+      error: "Not enough CKB left for the fee and cell space",
       reason: "insufficient-capacity",
     });
   });

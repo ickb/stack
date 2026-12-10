@@ -501,11 +501,11 @@ function refusal(m: Model, result: Refusal): string {
     "amount-too-small": `Enter at least 34 ${m.isCkb2Udt ? "CKB" : "iCKB"}`,
     "insufficient-ckb": "More CKB than you have",
     "insufficient-ickb": "More iCKB than you have",
-    "exceeds-one-transaction": "More than one transaction can convert",
+    "exceeds-one-transaction": "Too much for one transaction",
     // Max, the model's maxAmount, names the bound.
     "exceeds-buy-limit": "Enter at most 2 CKB",
-    "insufficient-capacity": "Not enough spare CKB for the cells and the network fee",
-    "inputs-pending": "Another transaction is confirming",
+    "insufficient-capacity": "Not enough CKB left for the fee and cell space",
+    "inputs-pending": "Waiting for your previous transaction...",
     "nothing-to-collect": "Nothing to collect yet",
   }[result.reason];
 }
