@@ -172,8 +172,12 @@ function costOf(preview: SendableTx): bigint {
  * a node's rejection reason can name other hashes, an out point's included.
  */
 function linkedHash(status: string, chain: WalletConfig["chain"]): ReactNode {
-  const [, lead, txHash, rest] =
-    /^((?:⚠\u{FE0E} )?Transaction )(0x[\da-f]{64})( .*)$/su.exec(status) ?? [];
+  // Split on its one match: the empty text before it, then the groups. `.*` with `s`
+  // reaches the end, so no `$` is needed.
+  const [, lead, txHash, rest] = status.split(
+    /^((?:⚠\u{FE0E} )?Transaction )(0x[\da-f]{64})( .*)/su,
+    4,
+  );
   return txHash === undefined ? (
     status
   ) : (
