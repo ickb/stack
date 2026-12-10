@@ -23,7 +23,7 @@ export type ConversionKind = "order" | "direct-plus-order" | "collect-only";
 export type ConversionTransactionResult =
   | ({
       ok: true;
-      /** Completed transaction, funded from the signer's committed cells. Callers own signing and send. */
+      /** Completed transaction, funded from the signer's committed cells. `commitTransaction` signs and sends it. */
       tx: ccc.Transaction;
       /** The network fee completion priced, the most `commitTransaction` lets the signed transaction pay. */
       networkFee: bigint;
