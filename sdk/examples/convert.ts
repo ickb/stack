@@ -10,14 +10,14 @@ export async function convertMax(signer: ccc.Signer): Promise<void> {
 
   const quote = ickb.quoteConversion(state.exchangeRatio, direction, amount);
   if (!quote.ok) {
-    console.log("Can't quote:", failureMessage(quote, direction));
+    console.log(failureMessage(quote, direction, amount));
     return;
   }
   console.log("You get:", ccc.fixedPointToString(quote.convertedAmount), "iCKB");
 
   const built = await ickb.buildConversionTransaction(signer, state, direction, amount);
   if (!built.ok) {
-    console.log("Can't build:", failureMessage(built, direction));
+    console.log(failureMessage(built, direction, amount));
     return;
   }
 
@@ -27,28 +27,34 @@ export async function convertMax(signer: ccc.Signer): Promise<void> {
     const outcome = step.ok ? step.status : step.reason;
     switch (outcome) {
       case "sent":
-        console.log("Sent:", txHash);
-        break;
       case "pending":
-        // A read or a broadcast failed; the next step tries again.
+        // A cause is a broadcast or a read that failed. The commit retries by itself and
+        // the transaction may still confirm, so the cause is logged and the user still waits.
         if (cause !== undefined) {
-          console.log("Retrying:", cause.message);
+          console.error(cause);
+        }
+        if (outcome === "sent") {
+          console.log(`Transaction ${txHash} sent. Waiting for confirmation...`);
         }
         break;
       case "committed":
-        console.log("Committed:", txHash);
+        console.log(`Transaction ${txHash} confirmed. Converting.`);
         break;
       case "inputs-pending":
-        console.log("Another transaction is confirming; build again once it settles");
+        console.log("Waiting for your previous transaction..."); // build again once it settles
         break;
       case "not-signed":
         console.log("Not signed:", cause?.message); // offer to sign again
         break;
       case "expired":
-        console.log("The withdrawal deadline came first, nothing was sent: build again");
+        console.log(
+          "Signing took too long. No transaction was sent. Check the new figures and try again.",
+        );
         break;
       case "abandoned":
-        console.log("Deadline passed, not sent again; it may still land");
+        console.log(
+          `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
+        );
         break;
       case "rejected":
         // The cause, if any, is a sentence of its own, as it came.
@@ -64,28 +70,35 @@ type Failure =
   | Extract<ickb.QuoteConversionResult, { ok: false }>
   | Extract<ickb.ConversionTransactionResult, { ok: false }>;
 
-function failureMessage(failure: Failure, direction: ickb.ConversionDirection): string {
+// The words to show users (sdk/docs/terminology.md); `max` is the CKB Max, ckbConvertible.
+function failureMessage(
+  failure: Failure,
+  direction: ickb.ConversionDirection,
+  max: bigint,
+): string {
   switch (failure.reason) {
     case "unrepresentable":
-      return "no order can express this amount";
+      return "No order can express this amount";
     case "amount-too-small": {
       const unit = direction === "ckb-to-ickb" ? "CKB" : "iCKB";
-      return `enter at least ${ccc.fixedPointToString(failure.minimum)} ${unit}`;
+      return `Enter at least ${ccc.fixedPointToString(failure.minimum)} ${unit}`;
     }
     case "nothing-to-collect":
-      return "nothing to collect yet";
+      return "Nothing to collect yet";
     case "insufficient-ckb":
-      return "more CKB than you have";
+      return "More CKB than you have";
     case "insufficient-ickb":
-      return "more iCKB than you have";
+      return "More iCKB than you have";
     case "exceeds-one-transaction":
-      return "more than one transaction can convert; convert less";
+      return "Too much for one transaction";
     case "exceeds-buy-limit":
-      return "more CKB than the next buy takes; Max is the most";
+      return max > 0n
+        ? `Enter at most ${ccc.fixedPointToString(max)} CKB`
+        : "Wait for a bot to fill your converting CKB";
     case "insufficient-capacity":
-      return "not enough spare CKB for the cells and the network fee";
+      return "Not enough CKB left for the fee and cell space";
     case "inputs-pending":
-      return "another transaction is confirming; try again shortly";
+      return "Waiting for your previous transaction...";
     default:
       return unhandled(failure);
   }
