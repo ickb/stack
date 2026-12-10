@@ -72,9 +72,9 @@ const commitFailures = {
   expired:
     "Signing took too long. No transaction was sent. Check the new figures and try again.",
   abandoned: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
-  rejected: `Transaction ${txHash} rejected: dead input`,
+  rejected: `Transaction ${txHash} rejected. dead input`,
 };
-const silentRejection = `Transaction ${txHash} rejected: the network gave no reason`;
+const silentRejection = `Transaction ${txHash} rejected.`;
 const commitLabels: Partial<Record<Phase, string>> = {
   signing: "Waiting for signature...",
   confirming: "Confirming...",

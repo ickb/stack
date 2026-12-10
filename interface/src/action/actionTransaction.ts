@@ -152,6 +152,10 @@ function failureMessage(
   return {
     expired: expiredMessage,
     abandoned: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
-    rejected: `Transaction ${txHash} rejected: ${cause?.message ?? "the network gave no reason"}`,
+    // The cause is a sentence of its own, as it came: never stripped or reworded.
+    rejected:
+      cause === undefined
+        ? `Transaction ${txHash} rejected.`
+        : `Transaction ${txHash} rejected. ${cause.message}`,
   }[reason];
 }

@@ -408,7 +408,7 @@ function registerActionAttemptTests(): void {
     // The last step releases the preview and ends the attempt; only then does the form thaw.
     await inAct(() => {
       params.update({
-        failure: "Transaction 0xab rejected: dead input",
+        failure: "Transaction 0xab rejected. dead input",
         frozenPreview: undefined,
       });
     });
@@ -421,7 +421,7 @@ function registerActionAttemptTests(): void {
     await flush();
     expect(ickb.readState).toHaveBeenCalledTimes(2);
     expect(actionOf(view()).attempt.failure).toBe(
-      "Transaction 0xab rejected: dead input",
+      "Transaction 0xab rejected. dead input",
     );
     // The failure belongs to the draft it was built for: an edit clears it.
     await app.rerender({ ...props, text: "2" });
@@ -526,7 +526,7 @@ function registerActionAttemptTests(): void {
       `href="https://testnet.explorer.nervos.org/transaction/${confirmedHash}"`,
     );
 
-    const failure = "Transaction 0xab rejected: dead input";
+    const failure = "Transaction 0xab rejected. dead input";
     const failed = await actionLayout({
       ...props,
       attempt: { ...props.attempt, failure },
@@ -544,12 +544,12 @@ function registerActionAttemptTests(): void {
     const outPoint = `Resolve failed Dead(OutPoint(${txHash}${"00".repeat(4)}))`;
     const cases: Array<[string, string]> = [
       [
-        `Transaction ${txHash} rejected: dead input`,
-        `Transaction ${link} rejected: dead input`,
+        `Transaction ${txHash} rejected. dead input`,
+        `Transaction ${link} rejected. dead input`,
       ],
       [
-        `Transaction ${txHash} rejected: ${outPoint}`,
-        `Transaction ${link} rejected: ${outPoint}`,
+        `Transaction ${txHash} rejected. ${outPoint}`,
+        `Transaction ${link} rejected. ${outPoint}`,
       ],
       [
         `Not signed: Transaction ${txHash} rejected`,

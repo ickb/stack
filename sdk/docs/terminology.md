@@ -78,7 +78,7 @@ The cause of a sent or pending step is logged, not shown: the commit retries by 
 | A signature refused or failed                  | Not signed: {cause}                                             |                         | `"not-signed"`                                    |
 | Deadline reached while signing                 | See below                                                       |                         | `"expired"`                                       |
 | Deadline reached before the network took it    | See below                                                       |                         | `"abandoned"`                                     |
-| A transaction rejected                         | Transaction ‹hash› rejected: {cause}                            |                         | `"rejected"`                                      |
+| A transaction rejected                         | Transaction ‹hash› rejected. {cause}                            |                         | `"rejected"`                                      |
 
 Notes on the outcomes:
 
@@ -91,4 +91,4 @@ Notes on the outcomes:
 - **Deadline reached while signing:** Signing took too long. No transaction was sent. Check the new figures and try again.
 - **A transaction on chain:** after a collection, `conversionKind: "collect-only"`, Transaction ‹hash› confirmed. Collected.
 - **Deadline reached before the network took it:** Transaction ‹hash› wasn't accepted by the network in time. It may still confirm: check it before trying again.
-- **A transaction rejected:** with no cause, Transaction ‹hash› rejected: the network gave no reason.
+- **A transaction rejected:** the message of the cause is its own sentence, as it came, never stripped or reworded. With no cause, Transaction ‹hash› rejected.

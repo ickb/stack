@@ -118,7 +118,8 @@ export async function convertMax(signer: ccc.Signer): Promise<void> {
         console.log("Deadline passed, not sent again; it may still land");
         break;
       case "rejected":
-        console.log("Rejected:", cause?.message ?? "the node gave no reason");
+        // The cause, if any, is a sentence of its own, as it came.
+        console.log(`Transaction ${txHash} rejected.`, cause?.message ?? "");
         break;
       default:
         unhandled(outcome);

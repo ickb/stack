@@ -233,12 +233,12 @@ describe("transact commit steps", () => {
     },
     {
       step: { ok: false, reason: "rejected", txHash, cause: new Error("dead input") },
-      failure: `Transaction ${txHash} rejected: dead input`,
+      failure: `Transaction ${txHash} rejected. dead input`,
       logged: [[new Error("dead input")]],
     },
     {
       step: { ok: false, reason: "rejected", txHash },
-      failure: `Transaction ${txHash} rejected: the network gave no reason`,
+      failure: `Transaction ${txHash} rejected.`,
       logged: [],
     },
   ] satisfies Array<{ step: ickb.CommitStep; failure: string; logged: unknown[][] }>)(
