@@ -73,7 +73,7 @@ The cause of a sent or pending step is logged, not shown: the commit retries by 
 | A commit that failed before sending            | Something went wrong. No transaction was sent. Try again later. | the raw error: log it   | `commitTransaction` throws                        |
 | Sent, not yet on chain                         | Transaction ‹hash› sent. Waiting for confirmation...            | Pending                 | `"sent"`, `"pending"` without a `cause`           |
 | A send or read that failed                     | The same as sent                                                | the raw error: log it   | `cause` of `"sent"` or `"pending"`                |
-| Still confirming at the watch limit            | Transaction still confirming. Check it on the explorer.         | Pending                 | `"pending"` past the watch limit                  |
+| Still confirming at the watch limit            | Transaction ‹hash› still confirming. Check it on the explorer.  | Pending                 | `"pending"` past the watch limit                  |
 | A transaction on chain                         | Transaction ‹hash› confirmed. Converting.                       | committed               | `"committed"`                                     |
 | A signature refused or failed                  | Not signed: {cause}                                             |                         | `"not-signed"`                                    |
 | Deadline reached while signing                 | See below                                                       |                         | `"expired"`                                       |
