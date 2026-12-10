@@ -63,10 +63,13 @@ function previewMessage(
   }: Pick<ActionFlags, "hasCollectable" | "hasConverting">,
 ): string {
   if (!preview.ok) {
-    // Nothing to collect is no failure: it shows without the warning sign.
-    return preview.reason === "nothing-to-collect"
-      ? preview.error
-      : failureMessage(preview.error);
+    if (preview.reason !== "nothing-to-collect") {
+      return failureMessage(preview.error);
+    }
+    // Nothing to collect is no failure: it shows without the warning sign. With nothing
+    // converting either, nothing will become collectable, so "yet" would promise what never
+    // comes: the empty field only lacks an amount.
+    return hasConverting ? preview.error : "Enter an amount";
   }
   return transactionIntentMessage(preview, hasCollectable, hasConverting);
 }

@@ -662,10 +662,12 @@ function statusLine(
   if (shown.reason === "unavailable") {
     return warning("Couldn't prepare the transaction. Retrying...");
   }
-  // Nothing to collect reads without the warning sign: it is no failure.
-  return shown.reason === "nothing-to-collect"
-    ? refusal(m, shown)
-    : warning(refusal(m, shown));
+  if (shown.reason !== "nothing-to-collect") {
+    return warning(refusal(m, shown));
+  }
+  // Nothing to collect reads without the warning sign: it is no failure. With nothing
+  // converting, nothing will be collectable: the field only lacks an amount.
+  return (m.state?.ckbConverting ?? 0n) > 0n ? refusal(m, shown) : "Enter an amount";
 }
 
 /** The flattened text of a status, its linked hash included. */

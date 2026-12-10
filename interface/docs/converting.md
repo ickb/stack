@@ -16,7 +16,7 @@ The completed preview shows the actual plan: a standing order, alone or beside d
 
 ## Collection
 
-Every transaction also collects fulfilled orders, receipts, matured withdrawals and the [orders no bot would fill](../../sdk/docs/projection.md#when-an-order-is-collected), within the SDK batch limits. Setting the amount to zero collects what's ready without requesting a new conversion. The intent line of a collection says whether a withdrawal or order stays converting after it.
+Every transaction also collects fulfilled orders, receipts, matured withdrawals and the [orders no bot would fill](../../sdk/docs/projection.md#when-an-order-is-collected), within the SDK batch limits. Setting the amount to zero collects what's ready without requesting a new conversion. With nothing to collect, the status reads "Nothing to collect yet" while something converts, and "Enter an amount" when nothing does, since nothing will become collectable. The intent line of a collection says whether a withdrawal or order stays converting after it.
 
 ## The fee rate
 

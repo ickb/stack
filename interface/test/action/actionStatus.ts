@@ -40,8 +40,11 @@ describe("action status", () => {
       error: noCollectionMessage,
       reason: "nothing-to-collect",
     } as const;
+    expect(
+      actionMessage(nothingToCollect, { ...flags(), amount: 0n, hasConverting: true }),
+    ).toBe(noCollectionMessage);
     expect(actionMessage(nothingToCollect, { ...flags(), amount: 0n })).toBe(
-      noCollectionMessage,
+      "Enter an amount",
     );
     expect(actionMessage(undefined, flags())).toBe("Preparing...");
     expect(
