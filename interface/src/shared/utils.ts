@@ -112,7 +112,7 @@ export function parseAmountInput(text: string): AmountInput {
     return {
       status: "invalid",
       amount: undefined,
-      error: "Amount exceeds the supported maximum",
+      error: "Amount too large",
     };
   }
 

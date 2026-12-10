@@ -648,7 +648,7 @@ function statusLine(
   const amount = m.typed;
   if (amount === undefined) {
     const error = texts[m.text]?.error ?? "";
-    return error === "" ? "Finish entering the amount." : warning(error);
+    return error === "" ? "Enter an amount" : warning(error);
   }
   if (isStateFetching) {
     return "Refreshing...";

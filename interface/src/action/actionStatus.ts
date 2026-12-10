@@ -2,6 +2,9 @@ import { ccc } from "@ckb-ccc/ccc";
 import { groupDigits } from "../shared/figures.ts";
 import type { SendableTx, TxInfo } from "../shared/utils.ts";
 
+/** A lone "." or an empty field with nothing to collect: no failure, only no amount yet. */
+const enterAmount = "Enter an amount";
+
 /** What the action section knows beside the preview itself. */
 export interface ActionFlags {
   readonly amount: bigint | undefined;
@@ -38,9 +41,7 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
   }
 
   if (amount === undefined) {
-    return amountError === ""
-      ? "Finish entering the amount."
-      : failureMessage(amountError);
+    return amountError === "" ? enterAmount : failureMessage(amountError);
   }
 
   if (flags.isStateFetching) {
@@ -69,7 +70,7 @@ function previewMessage(
     // Nothing to collect is no failure: it shows without the warning sign. With nothing
     // converting either, nothing will become collectable, so "yet" would promise what never
     // comes: the empty field only lacks an amount.
-    return hasConverting ? preview.error : "Enter an amount";
+    return hasConverting ? preview.error : enterAmount;
   }
   return transactionIntentMessage(preview, hasCollectable, hasConverting);
 }

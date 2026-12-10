@@ -92,7 +92,7 @@ describe("action status", () => {
     ).toBe("⚠\u{FE0E} Bad amount");
     expect(
       actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "" }),
-    ).toBe("Finish entering the amount.");
+    ).toBe("Enter an amount");
   });
 
   it("labels action availability", () => {

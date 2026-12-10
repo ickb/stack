@@ -22,7 +22,7 @@ describe("amount utilities", () => {
     expect(parseAmountInput("184467440737.09551616")).toEqual({
       status: "invalid",
       amount: undefined,
-      error: "Amount exceeds the supported maximum",
+      error: "Amount too large",
     });
   });
 });

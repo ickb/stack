@@ -315,7 +315,7 @@ function registerActionAlternativeTests(): void {
     });
     expect(unfinished.action).toBe(requestConversion);
     expect(unfinished.disabled).toBe(true);
-    expect(unfinished.message).toBe("Finish entering the amount.");
+    expect(unfinished.message).toBe("Enter an amount");
     expect(ickb.buildConversionTransaction).not.toHaveBeenCalled();
   });
 }
