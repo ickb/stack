@@ -539,7 +539,7 @@ function registerActionAttemptTests(): void {
 
     // Only the hash a final outcome ends on links, to the explorer of the wallet's chain.
     const txHash = byte32FromByte("1a");
-    const link = `<a href="https://testnet.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noopener noreferrer" class="break-all text-ickb-action hover:opacity-80">${txHash} ↗\u{FE0E}</a>`;
+    const link = `<a href="https://testnet.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noopener noreferrer" title="${txHash}" class="rounded whitespace-nowrap text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action">${txHash.slice(0, 6)}…${txHash.slice(-4)} ↗\u{FE0E}</a>`;
     const outPoint = `Resolve failed Dead(OutPoint(${txHash}${"00".repeat(4)}))`;
     const cases: Array<[string, string]> = [
       [`dead input. Hash: ${txHash}`, `dead input. Hash: ${link}`],

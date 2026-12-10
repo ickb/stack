@@ -42,7 +42,8 @@ export function ActionLayout({
         aria-live="polite"
         className={`flex min-h-12 max-w-full items-center px-3 py-1.5 text-center text-sm leading-tight break-words text-ickb-muted ${hasMessage ? "" : "invisible"}`}
       >
-        {hasMessage ? message : "Status"}
+        {/* One element, so the text and its link flow as one line in the centering flex box. */}
+        <span>{hasMessage ? message : "Status"}</span>
       </span>
       <span className="grid w-full grid-cols-1 items-center justify-items-center gap-4.5 text-center min-[34rem]:grid-cols-2">
         <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap">

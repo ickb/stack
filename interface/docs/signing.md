@@ -26,7 +26,7 @@ Each step:
 
 Rejected: matching wallet message text to tell a decline from a failed connector, which breaks when a wallet rewords or translates it; CCC has no shared code for a decline.
 
-The hash shows once the transaction is sent and on every outcome after, at the end of the message, linked to the explorer of the wallet network. Only that trailing hash links: a node rejection reason can name other hashes, such as the transaction hash in an out point.
+The hash shows once the transaction is sent and on every outcome after, at the end of the message, linked to the explorer of the wallet network. It is shortened to its first 6 and last 4 characters (`0x696e…6029`), as in NervDAO, with the full hash in the link title. Only that trailing hash links: a node rejection reason can name other hashes, such as the transaction hash in an out point.
 
 ## Outcome messages
 

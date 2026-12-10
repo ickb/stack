@@ -676,12 +676,16 @@ function textOf(node: ReactNode): string {
   if (!isValidElement(node)) {
     return "";
   }
-  const { children, href } = elementProps<{ children?: ReactNode; href?: string }>(node);
-  const parts = Children.toArray(children);
-  // A link carries the hash, then its arrow.
-  return href === undefined
-    ? parts.map((part) => textOf(part)).join("")
-    : textOf(parts[0]);
+  const { children, title } = elementProps<{ children?: ReactNode; title?: string }>(
+    node,
+  );
+  // A link shows the hash shortened and carries it whole in its title.
+  return (
+    title ??
+    Children.toArray(children)
+      .map((part) => textOf(part))
+      .join("")
+  );
 }
 
 async function flush(ms = 0): Promise<void> {
