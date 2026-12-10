@@ -52,6 +52,8 @@ Some marks stay until a reload, as they already do after a dropped CCC send. Unt
 - an app send that the node drops, since CCC never unmarks it;
 - a conversion dropped after the app stopped watching its commit, so no `rejected` step clears it.
 
+A third known case, found live in NervDAO, fails app sends rather than builds. An output the SDK marked as offered, as `markTransactions` does after an accepted send, then spent from another tab or device stays offered by CCC's memory cache until a reload. An app send that completes its inputs through that cache then fails with `ErrorClientResolveUnknown`. On that error, clear the client cache (`signer.client.cache.clear()`), as the SDK does after a rejection. iCKB builds are unaffected: they read their inputs from uncached scans.
+
 Chaining a conversion on another still pending is out of scope: receipts and deposits are valued at the header of the block that created them, which a pending transaction doesn't have yet.
 
 ## Before the send
