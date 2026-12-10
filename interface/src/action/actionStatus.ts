@@ -49,7 +49,7 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
 
   // No preview is one coming: a build reports its refusals as data.
   if (flags.isPreviewPreparing || preview === undefined) {
-    return "Preparing preview...";
+    return "Preparing...";
   }
 
   return previewMessage(preview, flags);

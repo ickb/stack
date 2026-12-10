@@ -62,8 +62,8 @@ The cause of a sent or pending step is logged, not shown: the commit retries by 
 | CKB amount past what the next buy takes        | Enter at most {Max} CKB                                         | More CKB than you have  | `"exceeds-buy-limit"`                             |
 | No room for the cells and fee                  | Not enough CKB left for the fee and cell space                  |                         | `"insufficient-capacity"`                         |
 | A build or commit over a send still confirming | Waiting for your previous transaction...                        | Pending                 | `"inputs-pending"`                                |
-| A preview being built                          | Preparing preview...                                            |                         | `buildConversionTransaction` under way            |
-| A preview that failed                          | Preview unavailable                                             | the raw error: log it   | `buildConversionTransaction` throws               |
+| A preview being built                          | Preparing...                                                    |                         | `buildConversionTransaction` under way            |
+| A preview that failed                          | Couldn't prepare the transaction. Retrying...                   | the raw error: log it   | `buildConversionTransaction` throws               |
 | Nothing to collect                             | Nothing to collect yet                                          |                         | `"nothing-to-collect"`                            |
 | No conversion under way                        | No ongoing conversions                                          | No conversions          | `positions` empty                                 |
 | No conversion fully collected yet              | No completed conversions yet                                    |                         | `readHistory` entries all in `positions`, or none |

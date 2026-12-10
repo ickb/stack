@@ -29,7 +29,7 @@ describe("action status", () => {
       "Refreshing iCKB data...",
     );
     expect(actionMessage(txInfo, { ...flags(), isPreviewPreparing: true })).toBe(
-      "Preparing preview...",
+      "Preparing...",
     );
     expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe(
       "⚠\u{FE0E} bad preview",
@@ -43,7 +43,7 @@ describe("action status", () => {
     expect(actionMessage(nothingToCollect, { ...flags(), amount: 0n })).toBe(
       noCollectionMessage,
     );
-    expect(actionMessage(undefined, flags())).toBe("Preparing preview...");
+    expect(actionMessage(undefined, flags())).toBe("Preparing...");
     expect(
       actionMessage(
         {

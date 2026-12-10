@@ -66,7 +66,7 @@ const balance = 3n * CKB;
 const txHash = byte32FromByte("ab");
 
 const warning = (text: string): string => `⚠\u{FE0E} ${text}`;
-const preparing = "Preparing preview...";
+const preparing = "Preparing...";
 const somethingWrong = "Something went wrong. No transaction was sent. Try again later.";
 const commitFailures = {
   expired:
@@ -660,7 +660,7 @@ function statusLine(
     return intent(m, shown);
   }
   if (shown.reason === "unavailable") {
-    return warning("Preview unavailable");
+    return warning("Couldn't prepare the transaction. Retrying...");
   }
   // Nothing to collect reads without the warning sign: it is no failure.
   return shown.reason === "nothing-to-collect"

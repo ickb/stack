@@ -53,7 +53,7 @@ export async function transact({
   try {
     update({
       phase: "preparing",
-      message: "Preparing preview...",
+      message: "Preparing...",
       failure: "",
       confirmation: "",
     });

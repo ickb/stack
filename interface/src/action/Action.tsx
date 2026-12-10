@@ -21,7 +21,11 @@ import { buildTransactionPreview } from "./transaction.ts";
 
 // A preview completes a real transaction, so it waits for a pause in editing.
 const PREVIEW_SETTLE_MS = 300;
-const previewUnavailable: TxInfo = { ok: false, error: "Preview unavailable" };
+// The query retries no build, but the next account read, a poll, builds a preview again.
+const previewUnavailable: TxInfo = {
+  ok: false,
+  error: "Couldn't prepare the transaction. Retrying...",
+};
 
 type ActionProps = Readonly<{
   isCkb2Udt: boolean;

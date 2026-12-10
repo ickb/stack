@@ -173,7 +173,7 @@ function registerActionPreviewTests(): void {
     await expect(actionLayout(actionProps())).resolves.toMatchObject({
       disabled: true,
       fee: "...",
-      message: "⚠\u{FE0E} Preview unavailable",
+      message: "⚠\u{FE0E} Couldn't prepare the transaction. Retrying...",
     });
     expect(ickb.buildConversionTransaction).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledExactlyOnceWith(failure);
@@ -187,13 +187,13 @@ function registerActionPreviewTests(): void {
 
     // A Max press: the typed amount is there, its preview not asked for yet.
     await rerender({ ...props, amount: 2n * CKB });
-    expect(layout(result.current).message).toBe("Preparing preview...");
+    expect(layout(result.current).message).toBe("Preparing...");
     await flush(300);
     expect(layout(result.current).message).toMatch(/^Part converts at a fixed time/u);
     // The preview shown is the previous amount's until the new one settles: nothing to sign.
     await rerender({ ...props, amount: 3n * CKB });
     expect(layout(result.current)).toMatchObject({
-      message: "Preparing preview...",
+      message: "Preparing...",
       disabled: true,
     });
     // An unfinished amount requests nothing, though the last preview is still shown.

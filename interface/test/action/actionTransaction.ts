@@ -89,7 +89,7 @@ describe("transact fresh preview boundary", () => {
     // The attempt starts clean of the last one's outcome.
     expect(calls.update).toHaveBeenNthCalledWith(1, {
       phase: "preparing",
-      message: "Preparing preview...",
+      message: "Preparing...",
       failure: "",
       confirmation: "",
     });
@@ -186,7 +186,7 @@ describe("transact commit steps", () => {
       [new Error("node lagging")],
     ]);
     expect(values(calls, "message")).toEqual([
-      "Preparing preview...",
+      "Preparing...",
       "Part converts at a fixed time, the rest when a bot fills it, estimated below. Includes 295 CKB of cell space, returned when collected. Also collects converted funds.",
       waiting,
       waiting,
