@@ -45,7 +45,7 @@ Notes on the concepts:
 - **APY:** iCKB earns Nervos DAO compensation.
 - **An approximate figure:** `≈` between two amounts, spaced (`1 CKB ≈ 0.83 iCKB`) or closed before a converted amount (`≈0.83 iCKB`); `~` closed before a lone figure (`~2.09%`).
 
-CKB in wallet carries a tooltip, Includes the CKB held in your iCKB cells (in Chinese, 包含您 iCKB 单元中持有的 CKB): `ckbNative` counts the capacity of each iCKB cell, 146 CKB or more, so it reads above the plain CKB balance of the wallet.
+In NervDAO, CKB in wallet carries a tooltip, Includes the CKB held in your iCKB cells (in Chinese, 包含您 iCKB 单元中持有的 CKB); the DApp shows none. `ckbNative` counts the capacity of each iCKB cell, 146 CKB or more, so it reads above the plain CKB balance of the wallet.
 
 The outcomes an app shows, of a build, a commit or its own reads, follow the same rule. The checks of the typed amount stay with each app, as do wallet-connection and network words.
 
