@@ -7,7 +7,7 @@ import { transactionIntentMessage } from "./actionStatus.ts";
 import { buildTransactionPreview } from "./transaction.ts";
 
 const expiredMessage =
-  "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
+  "Signing took too long. No transaction was sent. Check the new figures and try again.";
 
 /** Where the session's attempt is: none, building its preview, signing, or confirming. */
 export type AttemptPhase = "idle" | "preparing" | "signing" | "confirming";
@@ -115,7 +115,7 @@ export async function transact({
     // message's place until the next attempt sets both.
     console.error(error);
     update({
-      failure: "Something went wrong. Please try again later.",
+      failure: "Something went wrong. No transaction was sent. Try again later.",
       frozenPreview: undefined,
     });
   } finally {

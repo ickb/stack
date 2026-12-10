@@ -67,10 +67,10 @@ const txHash = byte32FromByte("ab");
 
 const warning = (text: string): string => `⚠\u{FE0E} ${text}`;
 const preparing = "Preparing preview...";
-const somethingWrong = "Something went wrong. Please try again later.";
+const somethingWrong = "Something went wrong. No transaction was sent. Try again later.";
 const commitFailures = {
   expired:
-    "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",
+    "Signing took too long. No transaction was sent. Check the new figures and try again.",
   abandoned: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
   rejected: `Transaction ${txHash} rejected: dead input`,
 };

@@ -221,7 +221,7 @@ describe("transact commit steps", () => {
     {
       step: { ok: false, reason: "expired", txHash },
       failure:
-        "The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.",
+        "Signing took too long. No transaction was sent. Check the new figures and try again.",
     },
     {
       step: { ok: false, reason: "abandoned", txHash, cause: new Error("fetch failed") },
@@ -259,7 +259,7 @@ describe("transact commit steps", () => {
     await transact(calls);
 
     expect(values(calls, "failure").at(-1)).toBe(
-      "Something went wrong. Please try again later.",
+      "Something went wrong. No transaction was sent. Try again later.",
     );
     expect(log).toHaveBeenCalledExactlyOnceWith(failure);
     expect(commitTransaction).not.toHaveBeenCalled();

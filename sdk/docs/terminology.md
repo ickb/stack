@@ -53,32 +53,32 @@ The transaction hash, ‹hash› below, shows once the transaction is sent, righ
 
 The cause of a sent or pending step is logged, not shown: the commit retries by itself and the transaction may still confirm, so the error would only read as a failure; the cause of an abandoned step repeats one already logged. The cause of a rejected outcome is shown, since the user acts on it. The cause of a not-signed outcome, a decline included, is both shown and logged, since a decline can't be told from a wallet that failed ([signing](../../interface/docs/signing.md)): whatever a user reports reaches a developer who can read it. Seeing "Not signed: User rejected" right after pressing Reject is harmless.
 
-| Outcome                                        | Show users                                              | Avoid                   | SDK name                                          |
-| ---------------------------------------------- | ------------------------------------------------------- | ----------------------- | ------------------------------------------------- |
-| Amount below the minimum                       | Enter at least {minimum} {unit}                         |                         | `"amount-too-small"`, its `minimum`               |
-| Amount past the CKB held                       | More CKB than you have                                  |                         | `"insufficient-ckb"`                              |
-| Amount past the iCKB held                      | More iCKB than you have                                 |                         | `"insufficient-ickb"`                             |
-| iCKB amount past Max, within the balance       | More than one transaction can convert                   | More iCKB than you have | `"exceeds-one-transaction"`                       |
-| CKB amount past what the next buy takes        | Enter at most {Max} CKB                                 | More CKB than you have  | `"exceeds-buy-limit"`                             |
-| No room for the cells and fee                  | Not enough spare CKB for the cells and the network fee  |                         | `"insufficient-capacity"`                         |
-| A build or commit over a send still confirming | Another transaction is confirming                       | Pending                 | `"inputs-pending"`                                |
-| A preview being built                          | Preparing preview...                                    |                         | `buildConversionTransaction` under way            |
-| A preview that failed                          | Preview unavailable                                     | the raw error: log it   | `buildConversionTransaction` throws               |
-| Nothing to collect                             | Nothing to collect yet                                  |                         | `"nothing-to-collect"`                            |
-| No conversion under way                        | No ongoing conversions                                  | No conversions          | `positions` empty                                 |
-| No conversion fully collected yet              | No completed conversions yet                            |                         | `readHistory` entries all in `positions`, or none |
-| State being read                               | Loading iCKB data...                                    |                         | `readState` under way                             |
-| State that failed to load                      | Unable to load iCKB data                                | the raw error: log it   | `readState` or `readHistory` throws               |
-| The action while a commit runs                 | Waiting for signature..., then Confirming...            | Confirm in wallet       | `commitTransaction` under way                     |
-| A commit that failed before sending            | Something went wrong. Please try again later.           | the raw error: log it   | `commitTransaction` throws                        |
-| Sent, not yet on chain                         | Transaction ‹hash› sent. Waiting for confirmation...    | Pending                 | `"sent"`, `"pending"` without a `cause`           |
-| A send or read that failed                     | The same as sent                                        | the raw error: log it   | `cause` of `"sent"` or `"pending"`                |
-| Still confirming at the watch limit            | Transaction still confirming. Check it on the explorer. | Pending                 | `"pending"` past the watch limit                  |
-| A transaction on chain                         | Transaction ‹hash› confirmed. Converting.               | committed               | `"committed"`                                     |
-| A signature refused or failed                  | Not signed: {cause}                                     |                         | `"not-signed"`                                    |
-| Deadline reached while signing                 | See below                                               |                         | `"expired"`                                       |
-| Deadline reached before the network took it    | See below                                               |                         | `"abandoned"`                                     |
-| A transaction rejected                         | Transaction ‹hash› rejected: {cause}                    |                         | `"rejected"`                                      |
+| Outcome                                        | Show users                                                      | Avoid                   | SDK name                                          |
+| ---------------------------------------------- | --------------------------------------------------------------- | ----------------------- | ------------------------------------------------- |
+| Amount below the minimum                       | Enter at least {minimum} {unit}                                 |                         | `"amount-too-small"`, its `minimum`               |
+| Amount past the CKB held                       | More CKB than you have                                          |                         | `"insufficient-ckb"`                              |
+| Amount past the iCKB held                      | More iCKB than you have                                         |                         | `"insufficient-ickb"`                             |
+| iCKB amount past Max, within the balance       | More than one transaction can convert                           | More iCKB than you have | `"exceeds-one-transaction"`                       |
+| CKB amount past what the next buy takes        | Enter at most {Max} CKB                                         | More CKB than you have  | `"exceeds-buy-limit"`                             |
+| No room for the cells and fee                  | Not enough spare CKB for the cells and the network fee          |                         | `"insufficient-capacity"`                         |
+| A build or commit over a send still confirming | Another transaction is confirming                               | Pending                 | `"inputs-pending"`                                |
+| A preview being built                          | Preparing preview...                                            |                         | `buildConversionTransaction` under way            |
+| A preview that failed                          | Preview unavailable                                             | the raw error: log it   | `buildConversionTransaction` throws               |
+| Nothing to collect                             | Nothing to collect yet                                          |                         | `"nothing-to-collect"`                            |
+| No conversion under way                        | No ongoing conversions                                          | No conversions          | `positions` empty                                 |
+| No conversion fully collected yet              | No completed conversions yet                                    |                         | `readHistory` entries all in `positions`, or none |
+| State being read                               | Loading iCKB data...                                            |                         | `readState` under way                             |
+| State that failed to load                      | Unable to load iCKB data                                        | the raw error: log it   | `readState` or `readHistory` throws               |
+| The action while a commit runs                 | Waiting for signature..., then Confirming...                    | Confirm in wallet       | `commitTransaction` under way                     |
+| A commit that failed before sending            | Something went wrong. No transaction was sent. Try again later. | the raw error: log it   | `commitTransaction` throws                        |
+| Sent, not yet on chain                         | Transaction ‹hash› sent. Waiting for confirmation...            | Pending                 | `"sent"`, `"pending"` without a `cause`           |
+| A send or read that failed                     | The same as sent                                                | the raw error: log it   | `cause` of `"sent"` or `"pending"`                |
+| Still confirming at the watch limit            | Transaction still confirming. Check it on the explorer.         | Pending                 | `"pending"` past the watch limit                  |
+| A transaction on chain                         | Transaction ‹hash› confirmed. Converting.                       | committed               | `"committed"`                                     |
+| A signature refused or failed                  | Not signed: {cause}                                             |                         | `"not-signed"`                                    |
+| Deadline reached while signing                 | See below                                                       |                         | `"expired"`                                       |
+| Deadline reached before the network took it    | See below                                                       |                         | `"abandoned"`                                     |
+| A transaction rejected                         | Transaction ‹hash› rejected: {cause}                            |                         | `"rejected"`                                      |
 
 Notes on the outcomes:
 
@@ -88,7 +88,7 @@ Notes on the outcomes:
 - **State that failed to load:** beside a button that reads again, a Retry button or the action itself. Where the app offers none and retries by itself: Unable to load iCKB data. Retrying... For the rate: Unable to load exchange rate, likewise, when that header read throws.
 - **The action while a commit runs:** Waiting for signature... until the wallet signs, then Confirming..., `commitTransaction` before its first step, then before its last. Also avoid Sign in your wallet... and Confirm the transaction in your wallet.
 - **Still confirming at the watch limit:** each app sets the limit.
-- **Deadline reached while signing:** The conversion's deadline passed while you were signing. Nothing was sent. Review the refreshed preview and sign again.
+- **Deadline reached while signing:** Signing took too long. No transaction was sent. Check the new figures and try again.
 - **A transaction on chain:** after a collection, `conversionKind: "collect-only"`, Transaction ‹hash› confirmed. Collected.
 - **Deadline reached before the network took it:** Transaction ‹hash› wasn't accepted by the network in time. It may still confirm: check it before trying again.
 - **A transaction rejected:** with no cause, Transaction ‹hash› rejected: the network gave no reason.
