@@ -139,7 +139,7 @@ function messageOf(error: unknown): string | undefined {
     return messageOf(error.cause) ?? (error.message === "" ? undefined : error.message);
   }
 
-  if (typeof error === "string") {
+  if (typeof error === "string" && error !== "") {
     return error;
   }
 

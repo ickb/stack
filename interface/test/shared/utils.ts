@@ -30,6 +30,7 @@ describe("amount utilities", () => {
 describe("errorMessageOf", () => {
   it("normalizes thrown and primitive errors for UI display", () => {
     expect(errorMessageOf(new Error("boom"))).toBe("boom");
+    expect(errorMessageOf(new Error("boom", { cause: "" }))).toBe("boom");
     expect(errorMessageOf("plain failure")).toBe("plain failure");
     expect(errorMessageOf(7)).toBe("7");
     expect(errorMessageOf(true)).toBe("true");
