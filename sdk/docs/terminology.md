@@ -67,8 +67,8 @@ The cause of a sent or pending step is logged, not shown: the commit retries by 
 | Nothing to collect                             | Nothing to collect yet                                          |                         | `"nothing-to-collect"`                            |
 | No conversion under way                        | No ongoing conversions                                          | No conversions          | `positions` empty                                 |
 | No conversion fully collected yet              | No completed conversions yet                                    |                         | `readHistory` entries all in `positions`, or none |
-| State being read                               | Loading iCKB data...                                            |                         | `readState` under way                             |
-| State that failed to load                      | Unable to load iCKB data                                        | the raw error: log it   | `readState` or `readHistory` throws               |
+| State being read                               | Loading your balances...                                        |                         | `readState` under way                             |
+| State that failed to load                      | Couldn't load your balances                                     | the raw error: log it   | `readState` or `readHistory` throws               |
 | The action while a commit runs                 | Waiting for signature..., then Confirming...                    | Confirm in wallet       | `commitTransaction` under way                     |
 | A commit that failed before sending            | Something went wrong. No transaction was sent. Try again later. | the raw error: log it   | `commitTransaction` throws                        |
 | Sent, not yet on chain                         | Transaction ‹hash› sent. Waiting for confirmation...            | Pending                 | `"sent"`, `"pending"` without a `cause`           |
@@ -84,8 +84,8 @@ Notes on the outcomes:
 
 - **CKB amount past what the next buy takes:** at a Max of zero, Wait for a bot to fill your converting CKB. Max is `ckbConvertible`.
 - **Nothing to collect:** `hasCollectable` is false beforehand.
-- **State being read:** Refreshing iCKB data... on a later read; Loading exchange rate... where the rate is read apart from the state, the header read before `exchangeRatioAt`.
-- **State that failed to load:** beside a button that reads again, a Retry button or the action itself. Where the app offers none and retries by itself: Unable to load iCKB data. Retrying... For the rate: Unable to load exchange rate, likewise, when that header read throws.
+- **State being read:** Refreshing... on a later read; Loading exchange rate... where the rate is read apart from the state, the header read before `exchangeRatioAt`.
+- **State that failed to load:** beside a button that reads again, a Retry button or the action itself. Where the app offers none and retries by itself: Couldn't load your balances. Retrying... For the rate: Unable to load exchange rate, likewise, when that header read throws.
 - **The action while a commit runs:** Waiting for signature... until the wallet signs, then Confirming..., `commitTransaction` before its first step, then before its last. Also avoid Sign in your wallet... and Confirm the transaction in your wallet.
 - **Still confirming at the watch limit:** each app sets the limit.
 - **Deadline reached while signing:** Signing took too long. No transaction was sent. Check the new figures and try again.

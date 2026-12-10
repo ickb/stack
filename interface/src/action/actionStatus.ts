@@ -44,7 +44,7 @@ export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): 
   }
 
   if (flags.isStateFetching) {
-    return "Refreshing iCKB data...";
+    return "Refreshing...";
   }
 
   // No preview is one coming: a build reports its refusals as data.

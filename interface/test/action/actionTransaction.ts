@@ -129,7 +129,7 @@ describe("transact fresh preview boundary", () => {
     await transact(calls);
 
     // The query cache logged the read's error.
-    expect(values(calls, "failure").at(-1)).toBe("Unable to load iCKB data");
+    expect(values(calls, "failure").at(-1)).toBe("Couldn't load your balances");
     expect(log).not.toHaveBeenCalled();
     expect(values(calls, "frozenPreview")).toEqual([]);
     expect(commitTransaction).not.toHaveBeenCalled();

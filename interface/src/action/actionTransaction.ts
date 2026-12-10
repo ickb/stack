@@ -59,7 +59,7 @@ export async function transact({
     });
     const state = await refreshState();
     if (state === undefined) {
-      update({ failure: "Unable to load iCKB data" });
+      update({ failure: "Couldn't load your balances" });
       return;
     }
     const txInfo = await buildTransactionPreview(state, isCkb2Udt, amount, walletConfig);

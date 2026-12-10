@@ -279,7 +279,7 @@ class Model {
     this.reads[index] = { live: false, answered: true };
     this.read = undefined;
     if (index === this.attemptRead) {
-      this.failure = "Unable to load iCKB data";
+      this.failure = "Couldn't load your balances";
       this.endAttempt();
     } else {
       this.stateError = true;
@@ -582,13 +582,13 @@ function missingStateView(m: Model): View {
         ...common,
         action: "Retry",
         disabled: false,
-        message: warning("Unable to load iCKB data"),
+        message: warning("Couldn't load your balances"),
       }
     : {
         ...common,
         action: "request conversion",
         disabled: true,
-        message: "Loading iCKB data...",
+        message: "Loading your balances...",
       };
 }
 
@@ -651,7 +651,7 @@ function statusLine(
     return error === "" ? "Finish entering the amount." : warning(error);
   }
   if (isStateFetching) {
-    return "Refreshing iCKB data...";
+    return "Refreshing...";
   }
   if (isPreparing || shown === undefined) {
     return preparing;

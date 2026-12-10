@@ -221,8 +221,8 @@ function missingStateActionLayout(
       onAction={hasStateError ? retryState : undefined}
       message={
         hasStateError
-          ? failureMessage("Unable to load iCKB data")
-          : "Loading iCKB data..."
+          ? failureMessage("Couldn't load your balances")
+          : "Loading your balances..."
       }
       fee="..."
       maturity="..."

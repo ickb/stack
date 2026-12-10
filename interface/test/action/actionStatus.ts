@@ -26,7 +26,7 @@ describe("action status", () => {
       "Frozen",
     );
     expect(actionMessage(txInfo, { ...flags(), isStateFetching: true })).toBe(
-      "Refreshing iCKB data...",
+      "Refreshing...",
     );
     expect(actionMessage(txInfo, { ...flags(), isPreviewPreparing: true })).toBe(
       "Preparing...",

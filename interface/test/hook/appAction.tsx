@@ -118,7 +118,7 @@ function registerActionPreviewTests(): void {
       action: requestConversion,
       disabled: true,
       isDone: false,
-      message: "Loading iCKB data...",
+      message: "Loading your balances...",
     });
     await loading.unmount();
 
@@ -131,7 +131,7 @@ function registerActionPreviewTests(): void {
     expect(layout(errored.result.current)).toMatchObject({
       action: "Retry",
       isDone: true,
-      message: "⚠\u{FE0E} Unable to load iCKB data",
+      message: "⚠\u{FE0E} Couldn't load your balances",
     });
     layout(errored.result.current).onAction?.();
     expect(retryState).toHaveBeenCalledTimes(1);
