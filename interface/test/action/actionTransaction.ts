@@ -217,33 +217,40 @@ describe("transact commit steps", () => {
       // The live preview reports it, so it clears once that send settles.
       step: { ok: false, reason: "inputs-pending", txHash },
       failure: "",
+      logged: [],
     },
     {
       step: { ok: false, reason: "expired", txHash },
       failure:
         "Signing took too long. No transaction was sent. Check the new figures and try again.",
+      logged: [],
     },
     {
       step: { ok: false, reason: "abandoned", txHash, cause: new Error("fetch failed") },
       failure: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
+      // The failed send it carries is one the sent or pending step already logged.
+      logged: [],
     },
     {
       step: { ok: false, reason: "rejected", txHash, cause: new Error("dead input") },
       failure: `Transaction ${txHash} rejected: dead input`,
+      logged: [[new Error("dead input")]],
     },
     {
       step: { ok: false, reason: "rejected", txHash },
       failure: `Transaction ${txHash} rejected: the network gave no reason`,
+      logged: [],
     },
-  ] satisfies Array<{ step: ickb.CommitStep; failure: string }>)(
+  ] satisfies Array<{ step: ickb.CommitStep; failure: string; logged: unknown[][] }>)(
     "releases the unchanged form on $step.reason",
-    async ({ step, failure }) => {
+    async ({ step, failure, logged }) => {
       committing({ ok: true, status: "sent", txHash }, step);
       const calls = transactionCalls();
 
       await transact(calls);
 
       expect(values(calls, "failure").at(-1)).toBe(failure);
+      expect(log.mock.calls).toEqual(logged);
       expect(values(calls, "frozenPreview").at(-1)).toBeUndefined();
       expect(calls.formReset).not.toHaveBeenCalled();
       expect(invalidateQueries).not.toHaveBeenCalled();

@@ -22,7 +22,7 @@ Each step:
 - **declined signature:** the preview is released and the draft returns as it was; nothing was sent. "Not signed: {cause}" shows the cause as it came, the innermost message where one error wraps another. The app also logs it ([words to show users](../../sdk/docs/terminology.md)).
 - **expired:** the deadline of the conversion passed while the wallet was open. Nothing was sent; the preview is released to rebuild.
 - **abandoned:** the deadline of the conversion passed before the network took the transaction, so it won't be sent again. It may still confirm: check it on the explorer.
-- **rejected:** the app shows the cause and the hash, then releases the unchanged form for editing.
+- **rejected:** the app shows the cause and the hash, logs the cause, then releases the unchanged form for editing.
 
 Rejected: matching wallet message text to tell a decline from a failed connector, which breaks when a wallet rewords or translates it; CCC has no shared code for a decline.
 

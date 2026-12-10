@@ -144,6 +144,11 @@ function failureMessage(
   reason: "expired" | "abandoned" | "rejected",
   { txHash, cause }: ickb.CommitStep,
 ): string {
+  if (reason === "rejected" && cause !== undefined) {
+    // Logged as well as shown, as a declined signature is: the message keeps only the cause's
+    // text, not its fields, such as the node's raw reason.
+    console.error(cause);
+  }
   return {
     expired: expiredMessage,
     abandoned: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
