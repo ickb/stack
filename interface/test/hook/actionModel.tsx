@@ -765,7 +765,11 @@ class Command implements fc.AsyncCommand<Model, Harness> {
 }
 
 /** What the SDK may answer a build of `amount`, by where the amount lies. */
-const noCapacity: Plan = { ok: false, reason: "insufficient-capacity", cause: undefined };
+const noCapacity: Plan = {
+  ok: false,
+  reason: "insufficient-capacity",
+  cause: new ccc.ErrorTransactionInsufficientCapacity(1n),
+};
 
 function buildAnswers(m: Model, amount: bigint, readyIn: number): Array<Plan | Error> {
   const failed = new Error("planner failed");

@@ -8,7 +8,11 @@ import { verifiedClient } from "./utils/verified_client.ts";
 /** Why a completion failed: an expected outcome the caller has its own next step for. */
 export type CompletionFailure =
   | { ok: false; reason: "insufficient-ickb" }
-  | { ok: false; reason: "insufficient-capacity"; cause: unknown }
+  | {
+      ok: false;
+      reason: "insufficient-capacity";
+      cause: ccc.ErrorTransactionInsufficientCapacity;
+    }
   | { ok: false; reason: "dao-output-limit" };
 
 /** A completed transaction, or why it could not be completed. */
@@ -122,7 +126,7 @@ async function completeFee(
   changeLock: ccc.Script,
   feeRate: ccc.Num,
 ): Promise<
-  { ok: true } | { ok: false; reason: "insufficient-capacity"; cause: unknown }
+  { ok: true } | Extract<CompletionFailure, { reason: "insufficient-capacity" }>
 > {
   try {
     await tx.completeFeeChangeToLock(signer, changeLock, feeRate, undefined, {

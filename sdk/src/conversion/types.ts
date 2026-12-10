@@ -69,7 +69,7 @@ export type ConversionTransactionResult =
        */
       reason: "insufficient-capacity";
       /** CCC's capacity error from the fee completion. */
-      cause: unknown;
+      cause: ccc.ErrorTransactionInsufficientCapacity;
     }
   | {
       ok: false;

@@ -604,7 +604,11 @@ async function fund(
   const fee = tx.estimateFee(state.feeRate);
   const excess = inputs - tx.getOutputsCapacity() - fee;
   if (excess < 0n) {
-    return { ok: false, reason: "insufficient-capacity", cause: undefined };
+    return {
+      ok: false,
+      reason: "insufficient-capacity",
+      cause: new ccc.ErrorTransactionInsufficientCapacity(-excess),
+    };
   }
   change.capacity += excess;
   if (usesDao(tx) && tx.outputs.length > DAO_OUTPUT_LIMIT) {
