@@ -32,13 +32,14 @@ function isConnectionRecord(
   return typeof value === "object" && value !== null;
 }
 
-/** Reads the persisted chain selector, ignoring malformed storage values. */
-export function savedSelectedChain(): RootConfig["chain"] | undefined {
+/** The network the last visit chose; mainnet on a first visit or unreadable storage. */
+export function savedSelectedChain(): RootConfig["chain"] {
   try {
-    const value = globalThis.localStorage.getItem(selectedChainKey);
-    return value === "mainnet" || value === "testnet" ? value : undefined;
+    return globalThis.localStorage.getItem(selectedChainKey) === "testnet"
+      ? "testnet"
+      : "mainnet";
   } catch {
-    return undefined;
+    return "mainnet";
   }
 }
 

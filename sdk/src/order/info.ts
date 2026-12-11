@@ -21,7 +21,12 @@ const InfoCodec = mol.struct({
   ckbMinMatchLog: CheckedUint8,
 });
 
-const InfoBase = ccc.Entity.Base<InfoLike, Info>();
+// 2^36 shannons, about 687 CKB, leaves fresh remainders headroom above the fill-cost floor.
+// Orders below twice that minimum are whole-only. Converted to iCKB, this band must stay
+// below `ICKB_REFILL_BELOW` so a buyer too small to split triggers a refill when inventory
+// cannot fill it whole. Fee changes and an aging buy can still make a remainder unprofitable.
+// A fee-aware remainder was rejected: it would add a forecast and another threshold.
+export const CKB_MIN_MATCH_LOG_DEFAULT = 36;
 
 /**
  * Order price and minimum-match metadata.
@@ -31,46 +36,7 @@ const InfoBase = ccc.Entity.Base<InfoLike, Info>();
  * ratios describe a dual-ratio order. Validation rejects empty/invalid pairs and
  * ratio pairs that allow value extraction.
  */
-export interface Info {
-  /** Ratio for CKB-to-UDT matching, or empty when unavailable. */
-  ckbToUdt: Ratio;
-  /** Ratio for UDT-to-CKB matching, or empty when unavailable. */
-  udtToCkb: Ratio;
-  /** Base-2 exponent for the minimum CKB match amount. */
-  ckbMinMatchLog: number;
-  /** Creates a copy of this order info. */
-  clone(): Info;
-  /** Returns whether another value has the same order info. */
-  eq(other: InfoLike): boolean;
-  /** Returns `2 ** ckbMinMatchLog` as the minimum CKB match amount. */
-  getCkbMinMatch(): ccc.FixedPoint;
-  /** Returns the CKB hash of the serialized order info. */
-  hash(): ccc.Hex;
-  /** Returns whether the CKB-to-UDT ratio is populated. */
-  isCkb2Udt(): boolean;
-  /** Returns whether both directional ratios are populated. */
-  isDualRatio(): boolean;
-  /** Returns whether the UDT-to-CKB ratio is populated. */
-  isUdt2Ckb(): boolean;
-  /** Serializes the order info to bytes. */
-  toBytes(): ccc.Bytes;
-  /** Serializes the order info to full-width hexadecimal. */
-  toHex(): ccc.Hex;
-  /** Throws if the ratios or minimum-match exponent are invalid. */
-  validate(): void;
-}
-
-// 2^36 shannons, about 687 CKB, leaves fresh remainders headroom above the fill-cost floor.
-// Orders below twice that minimum are whole-only. Converted to iCKB, this band must stay
-// below `ICKB_REFILL_BELOW` so a buyer too small to split triggers a refill when inventory
-// cannot fill it whole. Fee changes and an aging buy can still make a remainder unprofitable.
-export const CKB_MIN_MATCH_LOG_DEFAULT = 36;
-
-// An interface, this class expression and a typed const rather than one plain class: a
-// class extending `ccc.Entity.Base<...>()` emits an unexported `*_base` declaration, which
-// API Extractor's ae-forgotten-export rejects (tried 2026-10-30).
-// eslint-disable-next-line @typescript-eslint/no-shadow -- Preserve the runtime constructor name.
-const InfoImplementation = class Info extends InfoBase {
+export class Info extends ccc.Entity.Base<InfoLike, Info>() {
   static {
     ccc.codec(InfoCodec)(this);
   }
@@ -92,10 +58,7 @@ const InfoImplementation = class Info extends InfoBase {
 
   /** Normalizes an `InfoLike` wire object or existing entity into `Info`. */
   public static override from(info: InfoLike): Info {
-    if (info instanceof Info) {
-      return info;
-    }
-
+    // No early return for an Info: rebuilt, it shares the same Ratio instances and number.
     const { ckbToUdt, udtToCkb, ckbMinMatchLog } = info;
     return new Info(Ratio.from(ckbToUdt), Ratio.from(udtToCkb), Number(ckbMinMatchLog));
   }
@@ -162,19 +125,7 @@ const InfoImplementation = class Info extends InfoBase {
   public isDualRatio(): boolean {
     return this.isCkb2Udt() && this.isUdt2Ckb();
   }
-};
-
-/** CCC-backed order-info constructor and codec. */
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- The public type and runtime constructor intentionally share a name.
-export const Info: {
-  byteLength?: number;
-  new (ckbToUdt: Ratio, udtToCkb: Ratio, ckbMinMatchLog: number): Info;
-  create: (isCkb2Udt: boolean, ratioLike: ExchangeRatio) => Info;
-  decode: (encoded: ccc.BytesLike) => Info;
-  encode: (info: InfoLike) => ccc.Bytes;
-  from: (info: InfoLike) => Info;
-  fromBytes: (encoded: ccc.BytesLike) => Info;
-} = InfoImplementation;
+}
 
 function isValidCkbMinMatchLog(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= 64;

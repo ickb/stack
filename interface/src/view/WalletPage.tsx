@@ -21,9 +21,9 @@ export function WalletPage({
     <>
       {mount === null ? null : createPortal(header, mount)}
       <div className="grid h-full grid-rows-3 divide-y divide-ickb-border/70">
-        <div className="ickb-wallet-section min-h-0">{form}</div>
-        <div className="ickb-wallet-section min-h-0">{action}</div>
-        <div className="ickb-wallet-section min-h-0">{chart}</div>
+        <div className="ickb-wallet-section">{form}</div>
+        <div className="ickb-wallet-section">{action}</div>
+        <div className="ickb-wallet-section">{chart}</div>
       </div>
     </>
   );

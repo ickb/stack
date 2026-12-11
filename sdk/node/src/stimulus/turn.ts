@@ -1,39 +1,23 @@
 import { ccc } from "@ckb-ccc/core";
-import { DEFAULT_ORDER_FEE_BASE } from "../../../src/conversion/estimate.ts";
+import { buildBaseTransaction, buildConversionTransaction } from "../../../src/build.ts";
+import { completeTransaction, type CompletionFailure } from "../../../src/complete.ts";
 import type { ConversionKind } from "../../../src/conversion/types.ts";
-import type { BroadcastDeadline } from "../../../src/dao.ts";
+import { internalsOf, withInternal } from "../../../src/internal.ts";
+import { quoteOrder } from "../../../src/order/conversion.ts";
+import { mint } from "../../../src/order/order.ts";
+import { commitTransaction } from "../../../src/send/commit_transaction.ts";
 import {
-  OrderConversionRepresentabilityError,
-  quoteConversion,
-} from "../../../src/order/conversion.ts";
-import { hasCollectable, isFundabilityFailure } from "../../../src/sdk.ts";
-import {
-  signAndSendTransaction,
-  TransactionBroadcastError,
-} from "../../../src/send/sign_and_send_transaction.ts";
-import {
-  TransactionWaitError,
-  waitTransaction,
-} from "../../../src/send/wait_transaction.ts";
+  createPublicClient,
+  followCommit,
+  verifyChainPreflight,
+} from "../shared/chain.ts";
 import { transactionShape } from "../shared/format.ts";
-import { logExecution } from "../shared/logging.ts";
+import { writeJsonLine } from "../shared/logging.ts";
 import { CKB_RESERVE } from "../shared/reserve.ts";
-import type { RpcEndpointIdentity } from "../shared/runtime_config.ts";
+import type { ActorIdentity, RuntimeConfig } from "../shared/runtime_config.ts";
+import { keyAccount } from "../shared/signer.ts";
 import { type Draw, drawTurn, type Override } from "./draw.ts";
-import {
-  MAX_LIVE_ORDERS,
-  readStimulusState,
-  type Runtime,
-  type StimulusState,
-} from "./state.ts";
-
-/** Public identity of the stimulus process: who acted, on which chain, through which endpoint. */
-export interface StimulusIdentity {
-  chain: "testnet";
-  address: string;
-  primaryLock: { codeHash: ccc.Hex; hashType: ccc.HashType; args: ccc.Hex };
-  rpcEndpoints: RpcEndpointIdentity[];
-}
+import { MAX_LIVE_ORDERS, readStimulusState, type StimulusState } from "./state.ts";
 
 /** Every way a turn ends; `committed` is the only one that proves stimulus reached the chain. */
 type Outcome = "committed" | "unresolved" | "rejected" | "skipped" | "failed";
@@ -42,7 +26,7 @@ type Skip =
   | { reason: "nothing-to-spend" }
   | { reason: "live-order-cap"; live: number }
   | { reason: "unrepresentable-amount" }
-  | { reason: "unfundable"; error: unknown }
+  | { reason: "unfundable"; failure: CompletionFailure }
   | { reason: "conversion-not-buildable"; conversion: string };
 
 /** Order and master output positions, or the SDK's conversion kind, of the sent transaction. */
@@ -50,13 +34,13 @@ type Action =
   { order: { outputs: [number, number] } } | { conversionKind: ConversionKind };
 
 /**
- * The one JSON record a turn writes; fields fill in as the turn advances, and the logger
- * adds the `type` and `timestamp` envelope shared with the bot's events.
+ * The one JSON record a process writes; fields fill in as it advances, inside the `type`
+ * and `timestamp` envelope shared with the bot's events.
  */
 export interface StimulusLog {
-  type?: "stimulus.turn";
-  timestamp?: string;
-  identity?: StimulusIdentity;
+  // The chain rides in the identity: the generator's line has no envelope that names it.
+  // The address and lock join once the keys are read, so a failure before lacks them.
+  identity?: Partial<ActorIdentity> & { chain: "testnet" };
   balance?: {
     CKB: { liquid: string; budget: string; reserve: string };
     ICKB: { budget: string };
@@ -76,47 +60,56 @@ export interface StimulusLog {
 }
 
 type Built =
-  | {
-      tx: ccc.Transaction;
-      plannedFee: bigint;
-      action: Action;
-      broadcastBefore?: BroadcastDeadline;
-    }
-  | { skip: Skip };
+  // Each carries its send deadline under the SDK's key, as the build result does.
+  { tx: ccc.Transaction; networkFee: bigint; action: Action } | { skip: Skip };
 
-const WAIT_TIMEOUT_MS = 10 * 60 * 1000;
-
-/** Runs one turn, writes its log line, and leaves the exit code set. */
-export async function runStimulusTurn({
-  runtime,
-  identity,
+/**
+ * One generator process: connect, check the chain, act at most once, then write its one
+ * `stimulus.turn` line, whatever ended it, set the exit code on a failure and close the
+ * client.
+ */
+export async function runStimulus({
+  config: { chain, privateKeys, rpcUrls, rpcEndpoints },
   override,
   random,
 }: {
-  runtime: Runtime;
-  identity: StimulusIdentity;
+  config: RuntimeConfig;
   override: Override;
   random: () => number;
 }): Promise<void> {
   const startTime = new Date();
-  const log: StimulusLog = { identity };
+  const log: StimulusLog = { identity: { chain: "testnet", rpcEndpoints } };
+  let clientOwner: ccc.Owner<ccc.Client> | undefined;
   try {
-    await stimulate(runtime, override, random, log);
+    clientOwner = createPublicClient(chain, rpcUrls);
+    const client = clientOwner.value;
+    await verifyChainPreflight(client, chain);
+    const { signer, address, primaryLock } = await keyAccount(client, privateKeys);
+    log.identity = { chain: "testnet", address, primaryLock, rpcEndpoints };
+    await stimulate(signer, override, random, log);
   } catch (error) {
     log.outcome ??= "failed";
     log.error = error;
     process.exitCode = 1;
+  } finally {
+    writeJsonLine({
+      type: "stimulus.turn",
+      timestamp: startTime.toISOString(),
+      ...log,
+      elapsedMs: Date.now() - startTime.getTime(),
+    });
+    // Closes the sockets the client opened, so nothing keeps the finished turn alive.
+    await clientOwner?.dispose();
   }
-  logExecution("stimulus.turn", log, startTime);
 }
 
 async function stimulate(
-  runtime: Runtime,
+  signer: ccc.Signer,
   override: Override,
   random: () => number,
   log: StimulusLog,
 ): Promise<void> {
-  const state = await readStimulusState(runtime);
+  const state = await readStimulusState(signer);
   Object.assign(log, { balance: balanceLog(state), orders: state.orders });
   const draw = drawTurn(state.budgets, override, random);
   Object.assign(log, { draw });
@@ -126,146 +119,112 @@ async function stimulate(
   } else if (draw.kind === "order" && state.orders.live >= MAX_LIVE_ORDERS) {
     built = { skip: { reason: "live-order-cap", live: state.orders.live } };
   } else {
-    built = await build(runtime, state, draw);
+    built = await build(signer, state, draw);
   }
   // Whatever stopped the drawn action, collecting what the account has keeps it liquid;
   // the SDK's zero-amount conversion is exactly that transaction.
   if ("skip" in built) {
     Object.assign(log, { skip: built.skip });
-    if (!hasCollectable(state.context)) {
-      Object.assign(log, { outcome: "skipped" });
-      return;
-    }
-    // Stryker disable next-line StringLiteral: a zero amount builds the collection alone, which ignores the direction.
-    const collection = await buildConversion(runtime, state, "ckb-to-ickb", 0n);
+    const collection = await buildConversion(signer, state, "ckb-to-ickb", 0n);
     if ("skip" in collection) {
       Object.assign(log, { collectSkip: collection.skip, outcome: "skipped" });
       return;
     }
     built = collection;
   }
-  await send(runtime, state, built, log);
+  await send(signer, state, built, log);
 }
 
-async function build(runtime: Runtime, state: StimulusState, draw: Draw): Promise<Built> {
+async function build(
+  signer: ccc.Signer,
+  state: StimulusState,
+  draw: Draw,
+): Promise<Built> {
   if (draw.kind === "conversion") {
-    return buildConversion(runtime, state, draw.direction, draw.amount);
+    return buildConversion(signer, state, draw.direction, draw.amount);
   }
   const isCkb2Udt = draw.direction === "ckb-to-ickb";
   const amounts = isCkb2Udt
     ? { ckbValue: draw.amount, udtValue: 0n }
     : { ckbValue: 0n, udtValue: draw.amount };
-  let info: ReturnType<typeof quoteConversion>["info"];
-  try {
-    info = quoteConversion(isCkb2Udt, state.system.exchangeRatio, amounts, {
-      fee: draw.fee,
-      feeBase: DEFAULT_ORDER_FEE_BASE,
-    }).info;
-  } catch (error) {
-    if (error instanceof OrderConversionRepresentabilityError) {
-      return { skip: { reason: "unrepresentable-amount" } };
-    }
-    throw error;
+  const quote = quoteOrder(state.exchangeRatio, isCkb2Udt, draw.amount, {
+    fee: draw.fee,
+  });
+  if (!quote.ok) {
+    return { skip: { reason: "unrepresentable-amount" } };
   }
-  const base = runtime.sdk.buildBaseTransaction(ccc.Transaction.default(), state.context);
+  const { info } = quote;
+  const internals = internalsOf(state);
+  const base = buildBaseTransaction(ccc.Transaction.default(), internals);
   // The mint appends the order output then its master; completion only adds change after.
   const orderOutput = base.outputs.length;
-  const tx = runtime.order.mint(base, runtime.primaryLock, info, amounts);
-  try {
-    return {
-      ...(await runtime.sdk.completeTransaction(tx, {
-        signer: runtime.signer,
-        system: state.system,
-        receipts: state.context.receipts,
-        cells: state.context.cells,
-      })),
-      action: { order: { outputs: [orderOutput, orderOutput + 1] } },
-    };
-  } catch (error) {
-    return unfundableOrThrow(error);
+  const tx = mint(base, internals.changeLock, info, amounts);
+  const done = await completeTransaction(tx, {
+    signer,
+    state: internals,
+  });
+  // A draw the account cannot fund or fit in one transaction is a skip, as it is for the bot.
+  if (!done.ok) {
+    return { skip: { reason: "unfundable", failure: done } };
   }
+  return withInternal(
+    {
+      tx: done.tx,
+      networkFee: done.networkFee,
+      action: { order: { outputs: [orderOutput, orderOutput + 1] } },
+    },
+    // An order requests no withdrawal, so it carries no send deadline.
+    { broadcastBefore: undefined },
+  );
 }
 
 async function buildConversion(
-  runtime: Runtime,
+  signer: ccc.Signer,
   state: StimulusState,
   direction: Draw["direction"],
   amount: bigint,
 ): Promise<Built> {
-  try {
-    const result = await runtime.sdk.buildConversionTransaction({
-      direction,
-      amount,
-      signer: runtime.signer,
-      context: state.context,
-    });
-    return result.ok
-      ? {
-          tx: result.tx,
-          plannedFee: result.plannedFee,
-          action: { conversionKind: result.conversionKind },
-          ...(result.broadcastBefore === undefined
-            ? {}
-            : { broadcastBefore: result.broadcastBefore }),
-        }
-      : { skip: { reason: "conversion-not-buildable", conversion: result.reason } };
-  } catch (error) {
-    return unfundableOrThrow(error);
-  }
-}
-
-// The SDK's own test of what completion steps past, so a draw the account cannot fund or
-// fit in one transaction is a skip, as it would be for the bot.
-function unfundableOrThrow(error: unknown): Built {
-  if (isFundabilityFailure(error)) {
-    return { skip: { reason: "unfundable", error } };
-  }
-  throw error;
+  const result = await buildConversionTransaction(signer, state, direction, amount);
+  return result.ok
+    ? { ...result, action: { conversionKind: result.conversionKind } }
+    : { skip: { reason: "conversion-not-buildable", conversion: result.reason } };
 }
 
 async function send(
-  runtime: Runtime,
+  signer: ccc.Signer,
   state: StimulusState,
-  { tx, plannedFee, action, broadcastBefore }: Extract<Built, { tx: ccc.Transaction }>,
+  built: Extract<Built, { tx: ccc.Transaction }>,
   log: StimulusLog,
 ): Promise<void> {
+  const { tx, networkFee, action } = built;
   Object.assign(log, {
     action,
     transactionShape: transactionShape(tx),
-    txFee: { fee: ccc.fixedPointToString(plannedFee), feeRate: state.system.feeRate },
+    txFee: {
+      fee: ccc.fixedPointToString(networkFee),
+      feeRate: internalsOf(state).feeRate,
+    },
   });
-  let txHash: ccc.Hex;
-  try {
-    txHash = await signAndSendTransaction(
-      runtime.signer,
-      tx,
-      plannedFee,
-      undefined,
-      broadcastBefore,
-    );
-  } catch (error) {
-    if (!(error instanceof TransactionBroadcastError)) {
-      throw error;
-    }
-    // The hash is known, so the node may have the transaction: wait for it.
-    txHash = error.txHash;
-  }
-  Object.assign(log, { txHash });
-  try {
-    await waitTransaction(runtime.client, txHash, { timeout: WAIT_TIMEOUT_MS });
-  } catch (error) {
-    Object.assign(log, {
-      outcome: error instanceof TransactionWaitError ? "rejected" : "unresolved",
-    });
-    throw error;
-  }
-  Object.assign(log, { outcome: "committed" });
+  // A pending step past the budget leaves the outcome `sent` set: unresolved.
+  await followCommit(commitTransaction(signer, built), {
+    sent: ({ txHash }) => {
+      Object.assign(log, { txHash, outcome: "unresolved" });
+    },
+    failed: (step) => {
+      if (!step.ok && step.reason === "rejected") {
+        Object.assign(log, { outcome: "rejected" });
+      }
+    },
+    committed: () => {
+      Object.assign(log, { outcome: "committed" });
+    },
+  });
 }
 
 function balanceLog(state: StimulusState): NonNullable<StimulusLog["balance"]> {
   return {
     CKB: {
-      liquid: ccc.fixedPointToString(state.liquidCkb),
+      liquid: ccc.fixedPointToString(state.ckbNative),
       budget: ccc.fixedPointToString(state.budgets.ckb),
       reserve: ccc.fixedPointToString(CKB_RESERVE),
     },

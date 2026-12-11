@@ -1,13 +1,12 @@
 {
   "name": "@ickb/node",
-  "version": "9002.0.0",
-  "description": "iCKB bot, testnet stimulus generator, and rate sampler",
+  "version": "9003.0.0",
+  "description": "iCKB bot and testnet stimulus generator",
   "private": true,
   "type": "module",
   "scripts": {
     "bot": "node src/bot.ts",
     "stimulus": "node src/stimulus.ts",
-    "sampler": "node src/sampler.ts",
     "test": "vitest"
   },
   "dependencies": {

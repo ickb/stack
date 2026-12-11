@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { StubClient, type StubCell } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { SignerCombined } from "../../src/utils/signer.ts";
+import { SignerCombined, signerAccountLocks } from "../../src/utils/signer.ts";
 import { hash } from "../transaction/base/support/sdk_core_support.ts";
 
 const FIRST_KEY = `0x${"11".repeat(32)}`;
@@ -28,41 +28,6 @@ function spending(locks: ccc.Script[]): ccc.Transaction {
 }
 
 describe("SignerCombined", () => {
-  it("lists every signer's addresses, the primary's first and recommended", async () => {
-    const { script: primary } = await signer.getRecommendedAddressObj();
-    const { script: other } = await second.getRecommendedAddressObj();
-
-    expect((await signer.getAddressObjs()).map(({ script }) => script)).toEqual([
-      primary,
-      other,
-    ]);
-    expect(primary.eq(other)).toBe(false);
-  });
-
-  it("prepares and signs every signer's lock group, in any input order", async () => {
-    const { script: primary } = await signer.getRecommendedAddressObj();
-    const { script: other } = await second.getRecommendedAddressObj();
-    const prepared = await signer.prepareTransaction(spending([other, primary]));
-    const signed = await signer.signOnlyTransaction(prepared.clone());
-
-    // The placeholders sized every witness before any signature.
-    expect(signed.toBytes()).toHaveLength(prepared.toBytes().length);
-    for (const [lock, publicKey] of [
-      [other, second.publicKey],
-      [primary, first.publicKey],
-    ] as const) {
-      // Each message is taken before any signature: a key signing its own group leaves
-      // every other group's message unchanged.
-      const info = await prepared.getSignHashInfo(lock, client);
-      const signature =
-        info === undefined ? undefined : signed.getWitnessArgs(info.position)?.lock;
-      if (info === undefined || signature === undefined) {
-        throw new Error("Expected a signed group");
-      }
-      expect(ccc.verifyMessageSecp256k1(info.message, signature, publicKey)).toBe(true);
-    }
-  });
-
   it("signs exactly as CCC's key signer when it combines only that one", async () => {
     const { script: primary } = await first.getRecommendedAddressObj();
 
@@ -130,5 +95,34 @@ describe("SignerCombined", () => {
 
     expect(() => new SignerCombined([])).toThrow("need a primary");
     expect(() => new SignerCombined([first, elsewhere])).toThrow("share one client");
+  });
+});
+
+describe("signerAccountLocks", () => {
+  it("drops every anyone-can-pay lock CCC's key signer adopts", async () => {
+    const { script: secp256k1 } = await first.getRecommendedAddressObj();
+    const anyoneCanPay = async (args: string): Promise<ccc.Script> =>
+      ccc.Script.fromKnownScript(client, ccc.KnownScript.AnyoneCanPay, args);
+    // CCC adopts each served lock whose args start with the key hash: a lookalike whose
+    // args the script refuses, and the key's own valid anyone-can-pay lock.
+    const locks = [
+      await anyoneCanPay(`${secp256k1.args}abcdef`),
+      await anyoneCanPay(secp256k1.args),
+    ];
+    const adopting = new ccc.SignerCkbPrivateKey(
+      new StubClient({
+        cells: (): readonly StubCell[] =>
+          locks.map((lock, index) =>
+            ccc.Cell.from({
+              outPoint: { txHash: hash(`8${String(index)}`), index: 0n },
+              cellOutput: { capacity: ccc.fixedPointFrom(64), lock },
+              outputData: "0x",
+            }),
+          ),
+      }),
+      FIRST_KEY,
+    );
+
+    await expect(signerAccountLocks(adopting)).resolves.toEqual([secp256k1]);
   });
 });

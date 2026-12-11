@@ -1,17 +1,11 @@
-import {
-  DEFAULT_ORDER_FEE,
-  DEFAULT_ORDER_FEE_BASE,
-  estimateConversionOrder,
-  type ConversionOrderEstimate,
-} from "../../../src/conversion/estimate.ts";
 import type { SystemState } from "../../../src/conversion/types.ts";
 import type { OrderGroup } from "../../../src/order/cells.ts";
-import { OrderConversionRepresentabilityError } from "../../../src/order/conversion.ts";
+import { quoteOrder } from "../../../src/order/conversion.ts";
 import { Info } from "../../../src/order/info.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
 import { projectionOrderGroup } from "../../conversion/planning/support/sdk_order_support.ts";
 
-export const ESTIMATE_SUITE = "IckbSdk.estimate";
+export const ESTIMATE_SUITE = "estimate";
 
 /** Half the DAO price, in CKB per iCKB, as an order ratio. */
 export const HALF_PRICE = { ckbScale: 2n, udtScale: 1n };
@@ -27,19 +21,18 @@ export function sittingSeller(
   price: { ckbScale: bigint; udtScale: bigint } = HALF_PRICE,
   udtValue = 10n ** 13n,
 ): OrderGroup {
-  const group = projectionOrderGroup({
+  return projectionOrderGroup({
     ckbValue: 0n,
     udtValue,
     isDualRatio: false,
     isMatchable: true,
     blockNumber,
+    info: Info.from({
+      ckbToUdt: Ratio.empty(),
+      udtToCkb: Ratio.from(price),
+      ckbMinMatchLog: 0,
+    }),
   });
-  group.order.data.info = Info.from({
-    ckbToUdt: Ratio.empty(),
-    udtToCkb: Ratio.from(price),
-    ckbMinMatchLog: 0,
-  });
-  return group;
 }
 
 /** A buyer the bot would take whole: a cap's worth of CKB at twice the DAO price. */
@@ -47,34 +40,34 @@ export function fillableBuyer(
   ckbValue = 10n ** 13n,
   price: { ckbScale: bigint; udtScale: bigint } = DOUBLE_PRICE,
 ): OrderGroup {
-  const group = projectionOrderGroup({
+  return projectionOrderGroup({
     ckbValue,
     udtValue: 0n,
     isDualRatio: false,
     isMatchable: true,
+    info: Info.from({
+      ckbToUdt: Ratio.from(price),
+      udtToCkb: Ratio.empty(),
+      ckbMinMatchLog: 0,
+    }),
   });
-  group.order.data.info = Info.from({
-    ckbToUdt: Ratio.from(price),
-    udtToCkb: Ratio.empty(),
-    ckbMinMatchLog: 0,
-  });
-  return group;
 }
 
-/** The default-fee quote, as the planners take it; throws when no order ratio represents it. */
-export function estimate(
+/** The quote, at the default fee unless given, as the planners take it; throws when no order ratio represents it. */
+export function quote(
   isCkb2Udt: boolean,
   amounts: { ckbValue: bigint; udtValue: bigint },
   state: SystemState,
   options: { fee?: bigint; feeBase?: bigint } = {},
-): ConversionOrderEstimate {
-  const result = estimateConversionOrder(isCkb2Udt, amounts, state, {
-    fee: DEFAULT_ORDER_FEE,
-    feeBase: DEFAULT_ORDER_FEE_BASE,
-    ...options,
-  });
-  if (result === undefined) {
-    throw new OrderConversionRepresentabilityError();
+): Extract<ReturnType<typeof quoteOrder>, { ok: true }> {
+  const result = quoteOrder(
+    state.exchangeRatio,
+    isCkb2Udt,
+    isCkb2Udt ? amounts.ckbValue : amounts.udtValue,
+    options,
+  );
+  if (!result.ok) {
+    throw new Error("Expected an order ratio to represent the quote");
   }
   return result;
 }

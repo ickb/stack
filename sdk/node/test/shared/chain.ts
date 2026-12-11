@@ -2,13 +2,16 @@ import { ccc } from "@ckb-ccc/core";
 import { headerLike, StubClient } from "@ickb/testkit";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
-import { createPublicClient, verifyChainPreflight } from "../../src/shared/chain.ts";
+import { describe, expect, it, vi } from "vitest";
+import { CHAINS } from "../../../src/constants.ts";
+import {
+  createPublicClient,
+  RPC_TIMEOUT_MS,
+  verifyChainPreflight,
+} from "../../src/shared/chain.ts";
 
-const TESTNET_GENESIS_HASH =
-  "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606";
-const MAINNET_GENESIS_HASH =
-  "0x92b197aa1fba0f63633922c61c92375c9c074a93e85963554f5499fe1450d0e5";
+const TESTNET_GENESIS_HASH = CHAINS.testnet.genesisHash;
+const MAINNET_GENESIS_HASH = CHAINS.mainnet.genesisHash;
 
 /** A client that answers only the genesis header read, with `genesisHash`. */
 function preflightClient(genesisHash: `0x${string}`): ccc.Client {
@@ -33,8 +36,15 @@ const HTTP_CLIENT_PROCESS = fileURLToPath(
 describe("public clients and preflight identity", () => {
   it("opens network-specific public clients owned by the caller", async () => {
     const testnetUrl = "http://127.0.0.1:8114/";
+    const open = vi.spyOn(ccc.ClientPublicTestnet, "open");
     const mainnet = createPublicClient("mainnet", [MAINNET_RPC_URL]);
     const testnet = createPublicClient("testnet", [testnetUrl]);
+
+    // The request timeout is set here, not left to CCC's default.
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: RPC_TIMEOUT_MS }),
+    );
+    open.mockRestore();
 
     expect(mainnet.value.addressPrefix).toBe("ckb");
     expect(testnet.value.addressPrefix).toBe("ckt");

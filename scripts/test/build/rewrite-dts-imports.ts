@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import {
-  readFile as fsReadFile,
-  writeFile as fsWriteFile,
-  mkdtemp,
-  rm,
-} from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -19,7 +14,7 @@ void test("rewrite-dts-imports rewrites relative .ts declaration specifiers", as
   const dir = await mkdtemp(join(tmpdir(), "rewrite-dts-imports-"));
   try {
     const file = join(dir, "index.d.ts");
-    await writeText(
+    await writeFile(
       file,
       [
         'export * from "./sdk.ts";',
@@ -32,10 +27,10 @@ void test("rewrite-dts-imports rewrites relative .ts declaration specifiers", as
       ].join("\n"),
     );
 
-    const rewrite = run(dir);
+    const rewrite = spawnSync(process.execPath, [script, dir], { encoding: "utf8" });
     assert.equal(rewrite.status, 0, rewrite.stderr);
     assert.equal(
-      await readText(file),
+      await readFile(file, "utf8"),
       [
         'export * from "./sdk.js";',
         "import type { Cell } from '../cells.js';",
@@ -50,18 +45,3 @@ void test("rewrite-dts-imports rewrites relative .ts declaration specifiers", as
     await rm(dir, { force: true, recursive: true });
   }
 });
-
-async function readText(filePath: string): Promise<string> {
-  return fsReadFile(filePath, "utf8");
-}
-
-async function writeText(filePath: string, data: string): Promise<void> {
-  await fsWriteFile(filePath, data);
-}
-
-function run(...args: string[]): SpawnSyncReturns<string> {
-  return spawnSync(process.execPath, [script, ...args], {
-    cwd: rootDir,
-    encoding: "utf8",
-  });
-}

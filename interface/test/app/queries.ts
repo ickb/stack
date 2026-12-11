@@ -1,242 +1,61 @@
-import { ccc } from "@ckb-ccc/ccc";
-import type { WithdrawalGroup } from "@ickb/sdk";
+import type { ccc } from "@ckb-ccc/ccc";
+import { headerLike, StubClient } from "@ickb/testkit";
+import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { quoteStateOptions } from "../../src/app/queries.ts";
 
-import { headerLike, offlineTestnetClient, script, StubClient } from "@ickb/testkit";
-import { QueryClient, skipToken } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
-import {
-  getL1State,
-  l1StateOptions,
-  l1StateQueryKey,
-  quoteStateOptions,
-  rootConfigQueryKey,
-} from "../../src/app/queries.ts";
-import type { RootConfig } from "../../src/shared/utils.ts";
-import { rootConfig as testRootConfig } from "../hook/fixtures/data.ts";
-import {
-  cell,
-  sampledSystem,
-  stateSdk,
-  testSigner,
-  walletConfigForState,
-} from "./fixtures/query.ts";
+// The SDK's read is its own tests'; here each test serves the signer's state.
+vi.mock(import("@ickb/sdk"), async (importOriginal) => {
+  const { ickb: actual } = await importOriginal();
+  return { ickb: { ...actual, readState: vi.fn() } };
+});
 
-function itKeysL1StateByAccountLocks(): void {
-  it("keys L1 state by the wallet config object, not its shape", () => {
-    const walletConfig = { chain: "testnet", address: "ckt1same" } as const;
-    const key = l1StateQueryKey(walletConfig);
+// Without a window TanStack Query takes Node for a server and schedules no polling.
+environmentManager.setIsServer(() => false);
 
-    expect(key).toEqual(["testnet", "ckt1same", key[2], "l1State"]);
-    expect(l1StateQueryKey(walletConfig)).toEqual(key);
-    expect(l1StateQueryKey({ ...walletConfig })).not.toEqual(key);
-  });
-}
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
 
-function itPollsLiveStateUnlessFrozen(): void {
-  it("polls live state every minute unless a transaction is frozen", () => {
-    const walletConfig = {
-      chain: "testnet",
-      cccClient: offlineTestnetClient(),
-      resetClient: vi.fn<() => void>(),
-      queryClient: new QueryClient(),
-      signer: testSigner(),
-      address: "ckt1same",
-      accountLocks: [script("22")],
-      sdk: stateSdk({
-        system: sampledSystem(headerLike({ timestamp: 0n })),
-        userOrders: [],
-        account: {
-          capacityCells: [],
-          nativeUdtCells: [],
-          receipts: [],
-          withdrawalGroups: [],
-        },
-      }),
-    } satisfies Parameters<typeof l1StateOptions>[0];
-
-    expect(l1StateOptions(walletConfig, false).enabled).toBe(true);
-    expect(l1StateOptions(walletConfig, true).enabled).toBe(false);
-    expect(l1StateOptions(walletConfig, false).refetchInterval).toBe(60_000);
-  });
-}
-
-function itRunsL1StateOptionsQuery(): void {
-  it("runs L1 state through the query option function", async () => {
-    const lock = script("11");
-    const options = l1StateOptions(
-      walletConfigForState(lock, {
-        system: sampledSystem(headerLike({ timestamp: 42n })),
-        userOrders: [],
-        account: {
-          capacityCells: [],
-          nativeUdtCells: [],
-          receipts: [],
-          withdrawalGroups: [],
-        },
-      }),
-      false,
-    );
-
-    await expect(options.queryFn()).resolves.toMatchObject({
-      system: { tip: { timestamp: 42n } },
-    });
-  });
-}
-
-function itLoadsQuoteStateFromTip(): void {
-  it("loads quote state from the tip without scanning protocol or account state", async () => {
-    let tipReads = 0;
-    const rootConfig: RootConfig = {
-      ...testRootConfig("testnet"),
-      cccClient: new StubClient({
+describe("the quote query", () => {
+  it("quotes each client's tip, read again every minute", async () => {
+    vi.useFakeTimers();
+    const tipReads: bigint[] = [];
+    const tipClient = (timestamp: bigint): ccc.Client =>
+      new StubClient({
         getTipHeader: async (): Promise<ccc.ClientBlockHeader> => {
           await Promise.resolve();
-          tipReads += 1;
+          tipReads.push(timestamp);
           return headerLike({
-            timestamp: 25n,
+            timestamp,
             dao: { ar: 10000000000000000n, c: 0n, s: 0n, u: 0n },
           });
         },
+      });
+    const queryClient = new QueryClient();
+    const observer = new QueryObserver(
+      queryClient,
+      quoteStateOptions({ chain: "testnet", cccClient: tipClient(25n) }),
+    );
+    const unsubscribe = observer.subscribe(vi.fn<() => void>());
+    await vi.advanceTimersByTimeAsync(0);
+
+    const quote = observer.getCurrentResult().data;
+    expect(quote?.exchangeRatio.ckbScale).toBe(10000000000000000n);
+    expect(quote?.exchangeRatio.udtScale).toBe(10008200000000000n);
+    expect(quote?.tipTimestamp).toBe(25n);
+    expect(tipReads).toEqual([25n]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tipReads).toEqual([25n, 25n]);
+    // Another client, as on a switched chain, reads its own tip rather than this quote.
+    await expect(
+      queryClient.query({
+        ...quoteStateOptions({ chain: "testnet", cccClient: tipClient(26n) }),
+        staleTime: "static",
       }),
-    };
-
-    const options = quoteStateOptions(rootConfig);
-    if (options.queryFn === skipToken) {
-      throw new Error("A configured chain has a quote query");
-    }
-    const state = await options.queryFn();
-
-    expect(state.exchangeRatio.ckbScale).toBe(10000000000000000n);
-    expect(state.tipTimestamp).toBe(25n);
-    expect(state.exchangeRatio.udtScale).toBe(10008200000000000n);
-    // Each chain and client quotes under its own key.
-    expect(options.queryKey).toEqual([...rootConfigQueryKey(rootConfig), "quoteState"]);
-    expect(options.refetchInterval).toBe(60_000);
-    expect(tipReads).toBe(1);
-    // An unsupported chain parks the query under a key that tolerates the missing config.
-    const parked = quoteStateOptions(undefined);
-    expect(parked.queryFn).toBe(skipToken);
-    expect(parked.queryKey).toEqual(["unsupported", "quoteState"]);
-  });
-}
-
-describe("getL1State", () => {
-  itKeysL1StateByAccountLocks();
-  itPollsLiveStateUnlessFrozen();
-  itRunsL1StateOptionsQuery();
-  itLoadsQuoteStateFromTip();
-});
-
-it("loads display balances from an SDK account snapshot", async () => {
-  const lock = script("11");
-  const tip = headerLike({ timestamp: 10n });
-  const nativeCapacity = ccc.fixedPointFrom(50);
-  const capacityCell = cell(nativeCapacity, lock);
-  const nativeUdtCell = cell(7n, lock, ccc.hexFrom(ccc.numLeToBytes(11n, 16)));
-  const walletConfig = walletConfigForState(lock, {
-    system: sampledSystem(tip),
-    userOrders: [],
-    account: {
-      capacityCells: [capacityCell],
-      nativeUdtCells: [nativeUdtCell],
-      receipts: [],
-      withdrawalGroups: [],
-    },
-  });
-
-  const state = await getL1State(walletConfig);
-
-  // The iCKB cell's capacity is the account's CKB too.
-  const liquidCapacity = nativeCapacity + nativeUdtCell.cellOutput.capacity;
-  expect(state.projection).toMatchObject({
-    ckbNative: liquidCapacity,
-    ickbNative: 11n,
-    ckbAvailable: liquidCapacity,
-    ickbAvailable: 11n,
-    ckbBalance: liquidCapacity,
-    ickbBalance: 11n,
-  });
-  expect(state.stateId).toMatch(/^\d+$/u);
-  expect(state).toMatchObject({
-    hasCollectable: false,
-    hasConverting: false,
-    estimatedMaturity: 10n,
-  });
-  await expect(state.txBuilder(true, 1n, { lock: script("11") })).resolves.toMatchObject({
-    error: "No conversion request available for this amount",
-  });
-});
-
-it("flags a withdrawal that stays after the next collection", async () => {
-  // A request before its claim epoch is pending: the collect-only intent says the rest keeps
-  // converting, while nothing is collectable yet.
-  const lock = script("11");
-  const tip = headerLike({ timestamp: 10n });
-  const request = cell(ccc.fixedPointFrom(100_082), script("44"));
-  const owner = cell(ccc.fixedPointFrom(61), lock);
-  // The SDK exports the group as a type; the projection reads only these members.
-  const pendingWithdrawal: WithdrawalGroup = {
-    owned: {
-      cell: request,
-      headers: [tip, tip],
-      maturity: ccc.Epoch.from([182n, 0n, 1n]),
-      isReady: false,
-      ckbValue: request.cellOutput.capacity,
-    },
-    owner: {
-      cell: owner,
-      getOwned: () => request.outPoint,
-    },
-    ckbValue: request.cellOutput.capacity + owner.cellOutput.capacity,
-    udtValue: 0n,
-  };
-  const walletConfig = walletConfigForState(lock, {
-    system: sampledSystem(tip),
-    userOrders: [],
-    account: {
-      capacityCells: [cell(ccc.fixedPointFrom(100), lock)],
-      nativeUdtCells: [],
-      receipts: [],
-      withdrawalGroups: [pendingWithdrawal],
-    },
-  });
-
-  const state = await getL1State(walletConfig);
-
-  expect(state).toMatchObject({ hasCollectable: false, hasConverting: true });
-  expect(state.projection.pendingWithdrawals).toEqual([pendingWithdrawal]);
-});
-
-it("gives every fetch its own stateId, so each poll rebuilds the preview", async () => {
-  const lock = script("11");
-  const sampledState = (): Parameters<typeof walletConfigForState>[1] => ({
-    system: sampledSystem(headerLike({ timestamp: 10n })),
-    userOrders: [],
-    account: {
-      capacityCells: [cell(ccc.fixedPointFrom(100), lock)],
-      nativeUdtCells: [],
-      receipts: [],
-      withdrawalGroups: [],
-    },
-  });
-
-  const first = await getL1State(walletConfigForState(lock, sampledState()));
-  const second = await getL1State(walletConfigForState(lock, sampledState()));
-
-  expect(first.stateId).not.toBe(second.stateId);
-});
-
-describe("rootConfigQueryKey", () => {
-  it("keys root-scoped client reads by chain and client identity", () => {
-    const config = testRootConfig("testnet");
-    const key = rootConfigQueryKey(config);
-
-    expect(key[0]).toBe("testnet");
-    expect(key.at(-1)).toBe("rootConfig");
-    expect(rootConfigQueryKey({ ...config })).toEqual(key);
-    expect(rootConfigQueryKey({ ...config, chain: "mainnet" })).not.toEqual(key);
-    expect(
-      rootConfigQueryKey({ ...config, cccClient: testRootConfig("mainnet").cccClient }),
-    ).not.toEqual(key);
+    ).resolves.toMatchObject({ tipTimestamp: 26n });
+    unsubscribe();
+    queryClient.clear();
   });
 });

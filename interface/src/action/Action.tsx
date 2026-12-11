@@ -1,46 +1,46 @@
 import { ccc } from "@ckb-ccc/ccc";
+import type { ickb } from "@ickb/sdk";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type JSX } from "react";
-import type { L1StateType } from "../app/queries.ts";
-import { errorMessageOf, type TxInfo, type WalletConfig } from "../shared/utils.ts";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
+import {
+  explorerUrl,
+  type SendableTx,
+  type TxInfo,
+  type WalletConfig,
+} from "../shared/utils.ts";
 import { ActionLayout } from "./ActionLayout.tsx";
 import {
   actionLabel,
   actionMessage,
-  confirmPreviewMessage,
-  timeUntilMaturity,
-  unavailableConversionMessage,
+  failureMessage,
+  readyLabel,
+  type Converting,
 } from "./actionStatus.ts";
-import {
-  retryConfirmation,
-  transact,
-  type RefreshedTransactionPreview,
-  type TransactionCallbacks,
-} from "./actionTransaction.ts";
-import type { Destination } from "./destination.ts";
-import type {
-  PendingTransactionState,
-  PendingTransactionStore,
-} from "./pendingTransaction.ts";
+import type { AttemptState } from "./actionTransaction.ts";
+import { buildTransactionPreview } from "./transaction.ts";
 
+// A preview completes a real transaction, so it waits for a pause in editing.
 const PREVIEW_SETTLE_MS = 300;
+// The query retries no build, but the next account read, a poll, builds a preview again.
+const previewUnavailable: TxInfo = {
+  ok: false,
+  error: "Couldn't prepare the transaction. Retrying...",
+};
 
 type ActionProps = Readonly<{
   isCkb2Udt: boolean;
   amount: bigint | undefined;
   amountError: string;
-  destination: Destination | undefined;
-  destinationError: string;
-  /** Refetches the wallet's state for a send, throwing when it cannot. */
-  refreshState: () => Promise<L1StateType>;
-  freeze: (value: boolean) => void;
-  formReset: () => void;
   walletConfig: WalletConfig;
-  pendingTransaction: PendingTransactionState | undefined;
-  pendingStore: PendingTransactionStore;
-  l1State: L1StateType | undefined;
+  /** The wallet session's attempt, which outlives this view. */
+  attempt: AttemptState;
+  /** Starts an attempt in the wallet session. */
+  onAction: () => void;
+  l1State: ickb.State | undefined;
+  /** When the account query last read `l1State`: each read gets its own preview. */
+  stateUpdatedAt: number;
   isStateFetching: boolean;
-  stateError: unknown;
+  stateError: Error | null;
   retryState: () => void;
 }>;
 
@@ -48,241 +48,153 @@ export default function Action({
   isCkb2Udt,
   amount,
   amountError,
-  destination,
-  destinationError,
-  refreshState,
-  freeze,
-  formReset,
   walletConfig,
-  pendingTransaction,
-  pendingStore,
+  attempt,
+  onAction,
   l1State,
+  stateUpdatedAt,
   isStateFetching,
   stateError,
   retryState,
 }: ActionProps): JSX.Element {
-  const [message, setMessage] = useState("");
-  // The last attempt's result, kept until the next attempt or an edit of the draft: React's
-  // pattern for state that depends on a prop, so a stale "enter a larger amount" never
-  // advises on a draft the user has already changed.
-  const draft = `${String(isCkb2Udt)}:${amountIdentity(amount, amountError)}:${destinationIdentity(destination)}`;
-  const [failure, setFailureFor] = useState({ draft, message: "" });
-  if (failure.message !== "" && failure.draft !== draft) {
-    setFailureFor({ draft, message: "" });
-  }
-  const setFailure = (text: string): void => {
-    setFailureFor({ draft, message: text });
-  };
-  const [frozenPreview, setFrozenPreview] = useState<RefreshedTransactionPreview>();
-  const runAttempt = useAttempt(freeze);
-  const [isPreparing, setIsPreparing] = useState(false);
-  const [isConfirming, setIsConfirming] = useState(false);
-  const freezePreview = (preview: RefreshedTransactionPreview | undefined): void => {
-    setFrozenPreview(preview);
-    freeze(preview !== undefined);
-    setMessage(confirmPreviewMessage(preview));
-  };
-
-  const isFrozen = frozenPreview !== undefined;
-  const isLocked = isPreparing || isFrozen;
-  // While a preview is frozen its own sampled state stands in for the live one.
-  const sampled = frozenPreview ?? l1State;
-  const transactionHash =
-    pendingTransaction?.status === "pending" ? pendingTransaction.txHash : undefined;
-  const isSubmitting = pendingTransaction?.status === "submitting";
+  const { phase, message, failure, confirmation, frozenPreview } = attempt;
+  const isFrozen = phase !== "idle";
+  const commitLabel = {
+    idle: undefined,
+    preparing: undefined,
+    signing: "Waiting for signature...",
+    confirming: "Confirming...",
+  }[phase];
   // The preview completes a real transaction, so it follows the amount only once typing settles.
   const settledAmount = useSettled(amount, PREVIEW_SETTLE_MS);
   const txPreviewQuery = useQuery({
     queryKey: [
       walletConfig.chain,
       walletConfig.address,
+      // Any name apart from the other queries' keys works.
+      // Stryker disable next-line StringLiteral: see above.
       "txInfo",
-      sampled?.stateId ?? "missing",
+      stateUpdatedAt,
       isCkb2Udt,
-      amountIdentity(settledAmount, amountError),
-      destinationIdentity(destination),
+      // The query's key hashing has no bigint.
+      String(settledAmount),
     ],
-    queryFn: previewBuilder(l1State, isCkb2Udt, settledAmount, destination) ?? skipToken,
-    enabled: !isLocked,
+    queryFn:
+      l1State === undefined || settledAmount === undefined
+        ? skipToken
+        : async (): Promise<TxInfo> =>
+            buildTransactionPreview(l1State, isCkb2Udt, settledAmount, walletConfig),
+    enabled: !isFrozen,
+    // A build completes a real transaction, so a failed one is shown, not retried.
     retry: false,
   });
   if (l1State === undefined) {
     return missingStateActionLayout(stateError, isStateFetching, retryState);
   }
 
-  const preview = frozenPreview?.txInfo ?? txPreviewQuery.data;
+  // A build that threw shows as unavailable; the query cache has logged its error.
+  const preview =
+    frozenPreview ?? (txPreviewQuery.isError ? previewUnavailable : txPreviewQuery.data);
   const isFetching = isStateFetching || txPreviewQuery.isFetching;
   const isValid = preview?.ok === true;
-  const state = sampled ?? l1State;
-  const { hasCollectable, hasConverting } = state;
-  const maturity = maturityLabel(preview, state);
-  const actionText =
-    transactionHash === undefined
-      ? actionLabel(amount, hasCollectable, destination?.moveTo !== undefined)
-      : confirmationLabel(isConfirming);
-  const unavailableMessage = unavailableConversionMessage(amount ?? 0n);
+  // Until the typed amount settles, the preview shown, if any, is the previous amount's.
+  const isUnsettled = settledAmount !== amount;
+  const { hasCollectable } = l1State;
+  const hasConverting = l1State.ckbConverting > 0n;
+  const maturity = maturityLabel(preview, l1State, hasConverting);
+  const actionText = commitLabel ?? actionLabel(amount, hasCollectable);
   const messageText = actionMessage(preview, {
     amount,
     amountError,
-    destinationError,
-    failure: failure.message,
+    failure,
+    confirmation,
     hasCollectable,
     hasConverting,
-    hasDestination: destination !== undefined,
     isFrozen,
-    isPreparing,
     isStateFetching,
-    isTxPreviewFetching: txPreviewQuery.isFetching,
+    // A settled amount's preview is fetching from the render that asks for it, and a build
+    // reports refusals as data: no preview outside both is one refused.
+    isPreviewPreparing: txPreviewQuery.isFetching || isUnsettled,
     message,
-    unavailableMessage,
   });
-  // A pending hash is actionable once its watch closes (retry); a fresh request needs a
-  // valid, settled preview and no attempt under way.
-  const isActionDisabled =
-    isConfirming ||
-    (transactionHash === undefined &&
-      (amount === undefined ||
-        destination === undefined ||
-        isPreparing ||
-        isSubmitting ||
-        isFetching ||
-        isFrozen ||
-        !isValid));
-  const isActionDone = !isFetching && !(isPreparing || isConfirming);
+  // A request needs a valid, settled preview and no attempt under way. An invalid amount
+  // settles to no preview.
+  const isActionDisabled = isFrozen || isFetching || isUnsettled || !isValid;
+  const isActionDone = !isFetching && !isFrozen;
 
   return (
     <ActionLayout
       action={actionText}
       disabled={isActionDisabled}
       isDone={isActionDone}
-      onAction={() => {
-        startAttempt({
-          runAttempt,
-          isCkb2Udt,
-          amount,
-          destination,
-          refreshState,
-          freeze,
-          callbacks: {
-            freezePreview,
-            setMessage,
-            setFailure,
-            setIsPreparing,
-            setIsConfirming,
-            formReset,
-            walletConfig,
-            pendingStore,
-          },
-        });
-      }}
-      message={messageText}
-      fee={isValid ? `${ccc.fixedPointToString(preview.fee)} CKB` : "..."}
+      onAction={onAction}
+      message={linkedHash(messageText, walletConfig.chain)}
+      // Everything the conversion costs, the same sum as NervDAO's Fee: what the order gives
+      // up to a bot plus the network fee.
+      fee={isValid ? `${ccc.fixedPointToString(costOf(preview))} CKB` : "..."}
       maturity={maturity}
     />
   );
 }
 
-type RunAttempt = (start: (signal: AbortSignal) => Promise<void>) => void;
+/**
+ * The "Ready:" value of what is converting and the previewed conversion together. The
+ * positions date what is converting when the preview has nothing to sign, so it shows
+ * whenever something is. Counted from the clock: the SDK keeps the chain's time to itself.
+ */
+function maturityLabel(
+  preview: TxInfo | undefined,
+  state: ickb.State,
+  hasConverting: boolean,
+): string {
+  if (preview === undefined || (!preview.ok && !hasConverting)) {
+    return "...";
+  }
+  const converting: Converting[] = state.positions.flatMap((position) =>
+    position.collectable === "all" ? [] : [position],
+  );
+  if (preview.ok && preview.conversionKind !== "collect-only") {
+    converting.push(preview);
+  }
+  return readyLabel(converting, Date.now());
+}
 
-/** Runs attempts under the mount's one controller; unmounting aborts and releases the form. */
-function useAttempt(freeze: (value: boolean) => void): RunAttempt {
-  const controller = useRef<AbortController | undefined>(undefined);
-  useEffect(() => {
-    const mounted = new AbortController();
-    controller.current = mounted;
-    return (): void => {
-      mounted.abort();
-      freeze(false);
-    };
-  }, [freeze]);
-  return (start): void => {
-    const signal = controller.current?.signal;
-    if (signal === undefined || signal.aborted) {
-      return;
-    }
-    void start(signal);
-  };
+/** Everything a transaction costs: a collection only its network fee. */
+function costOf(preview: SendableTx): bigint {
+  return preview.conversionKind === "collect-only"
+    ? preview.networkFee
+    : preview.conversionFee + preview.networkFee;
 }
 
 /**
- * Starts the one attempt a click may own: a fresh request or a retry of the pending hash's
- * confirmation. A submission under way owns the click.
+ * The status with the hash right after its leading "Transaction", a failure's warning sign
+ * before it, linked to the explorer, shortened as NervDAO shows it. Only that leading hash:
+ * a node's rejection reason can name other hashes, an out point's included.
  */
-function startAttempt({
-  runAttempt,
-  isCkb2Udt,
-  amount,
-  destination,
-  refreshState,
-  freeze,
-  callbacks,
-}: Readonly<{
-  runAttempt: RunAttempt;
-  isCkb2Udt: boolean;
-  amount: bigint | undefined;
-  destination: Destination | undefined;
-  refreshState: ActionProps["refreshState"];
-  freeze: (value: boolean) => void;
-  callbacks: TransactionCallbacks;
-}>): void {
-  const current = callbacks.pendingStore.current;
-  if (current?.status === "submitting") {
-    return;
-  }
-  if (current !== undefined) {
-    runAttempt(async (signal): Promise<void> => {
-      freeze(true);
-      await retryConfirmation({ ...callbacks, signal, txHash: current.txHash });
-    });
-  } else if (amount !== undefined && destination !== undefined) {
-    runAttempt(async (signal): Promise<void> =>
-      transact({
-        ...callbacks,
-        lockIntent: () => {
-          freeze(true);
-        },
-        refreshState,
-        isCkb2Udt,
-        amount,
-        destination,
-        signal,
-      }),
-    );
-  }
-}
-
-/**
- * The "Ready:" value. The date also covers what is converting, which the state dates when
- * the preview has nothing to sign, so it shows whenever something is.
- */
-function maturityLabel(preview: TxInfo | undefined, state: L1StateType): string {
-  const tip = state.system.tip.timestamp;
-  if (preview?.ok === true) {
-    // A move leaves the converting positions here, so their dates do not apply to it.
-    return preview.move === undefined
-      ? timeUntilMaturity(preview.estimatedMaturity, tip)
-      : "now";
-  }
-  return preview !== undefined && state.hasConverting
-    ? timeUntilMaturity(state.estimatedMaturity, tip)
-    : "...";
-}
-
-/** The preview builder for the settled draft; the query parks while any part is missing. */
-function previewBuilder(
-  l1State: L1StateType | undefined,
-  isCkb2Udt: boolean,
-  amount: bigint | undefined,
-  destination: Destination | undefined,
-): (() => Promise<TxInfo>) | undefined {
-  if (l1State === undefined || amount === undefined || destination === undefined) {
-    return undefined;
-  }
-  return async () => l1State.txBuilder(isCkb2Udt, amount, destination);
-}
-
-function confirmationLabel(isConfirming: boolean): string {
-  return isConfirming ? "confirming..." : "retry confirmation";
+function linkedHash(status: string, chain: WalletConfig["chain"]): ReactNode {
+  // Split on its one match: the empty text before it, then the groups. `.*` with `s`
+  // reaches the end, so no `$` is needed.
+  const [, lead, txHash, rest] = status.split(
+    /^((?:⚠\u{FE0E} )?Transaction )(0x[\da-f]{64})( .*)/su,
+    4,
+  );
+  return txHash === undefined ? (
+    status
+  ) : (
+    <>
+      {lead}
+      <a
+        href={explorerUrl(chain, `transaction/${txHash}`)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={txHash}
+        className="rounded whitespace-nowrap text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action"
+      >
+        {`${txHash.slice(0, 6)}…${txHash.slice(-4)}`} {"↗\u{FE0E}"}
+      </a>
+      {rest}
+    </>
+  );
 }
 
 /** The value as it was `delayMs` ago, unless it has kept changing since. */
@@ -299,33 +211,22 @@ function useSettled<T>(value: T, delayMs: number): T {
   return settled;
 }
 
-function amountIdentity(amount: bigint | undefined, amountError: string): string {
-  return amount?.toString() ?? `invalid:${amountError}`;
-}
-
-function destinationIdentity(destination: Destination | undefined): string {
-  if (destination === undefined) {
-    return "invalid";
-  }
-  return destination.lock?.hash() ?? "own";
-}
-
 function missingStateActionLayout(
-  stateError: unknown,
+  stateError: Error | null,
   isStateFetching: boolean,
   retryState: () => void,
 ): JSX.Element {
-  const hasStateError = stateError !== null && stateError !== undefined;
+  const hasStateError = stateError !== null;
   return (
     <ActionLayout
-      action={hasStateError ? "Retry wallet data" : "request conversion"}
+      action={hasStateError ? "Retry" : "request conversion"}
       disabled={!hasStateError}
       isDone={!isStateFetching}
       onAction={hasStateError ? retryState : undefined}
       message={
         hasStateError
-          ? `⚠️ Unable to load wallet data: ${errorMessageOf(stateError)}`
-          : "Loading wallet data..."
+          ? failureMessage("Couldn't load your balances")
+          : "Loading your balances..."
       }
       fee="..."
       maturity="..."

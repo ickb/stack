@@ -1,5 +1,13 @@
 # Node Docs
 
-The operator actors' contracts, beside the package README.
+The details behind the [node actors](../README.md), one topic per page:
 
-- [Bot policy](policy.md): what one bot turn does, in which order, with the thresholds, the reserve, the withdrawal timing rules, and the accepted tradeoffs.
+- [Bot policy](policy.md): what one turn does, in which order, why completion owns affordability, why the reserve isn't a final check.
+- [Matching](matching.md): how fills are picked, the partial cap, the refill coupling.
+- [Rebalancing](rebalancing.md): the iCKB band, the stress line, the maturity ring.
+- [Runtime config](runtime_config.md): the environment variables, the RPC list, the key file, changing the key and the fee cap.
+- [The loop](loop.md): the ten-minute cadence, the six-hour exit, the warm cache, withdrawal timing and the restart cost.
+- [Events](events.md): every `bot.*` event, its fields, what never gets logged and some `jq` queries.
+- [Monitoring](monitoring.md): what to alert on, why a unit keeps skipping, what the journals should show.
+- [Generator](generator.md): the testnet stimulus, its draw, its cadence and its log.
+- [Deployment](deployment.md): the host and its node, funding, the systemd install, the key and its backup, updates and host isolation.

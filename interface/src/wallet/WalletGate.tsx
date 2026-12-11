@@ -1,10 +1,10 @@
 import { useCcc, useSigner } from "@ckb-ccc/connector-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type JSX } from "react";
-import { createRootConfig } from "../app/interfaceConfig.ts";
-import { useQuoteState } from "../app/queries.ts";
+import { quoteStateOptions } from "../app/queries.ts";
 import { buttonClass, chainFromClient, walletLabel } from "../shared/utils.ts";
 import { saveSelectedChain } from "./cccConnection.ts";
-import { LandingPage, TestnetHint } from "./LandingPage.tsx";
+import { LandingPage } from "./LandingPage.tsx";
 import WalletConfigGate from "./WalletConfigGate.tsx";
 
 /**
@@ -19,16 +19,11 @@ export function WalletGate(): JSX.Element {
   const [isCkb2Udt, setIsCkb2Udt] = useState(true);
   const [text, setText] = useState("");
   const draft = { isCkb2Udt, setIsCkb2Udt, text, setText };
-  const rootConfig = useMemo(
-    () => (chain === undefined ? undefined : createRootConfig(chain, client)),
-    [client, chain],
-  );
-  const quoteStateQuery = useQuoteState(rootConfig);
+  const rootConfig = useMemo(() => ({ chain, cccClient: client }), [client, chain]);
+  const quoteStateQuery = useQuery(quoteStateOptions(rootConfig));
 
   useEffect(() => {
-    if (chain !== undefined) {
-      saveSelectedChain(chain);
-    }
+    saveSelectedChain(chain);
   }, [chain]);
   // A network or fee-rate pick in the wallet modal replaces the client; the connector would
   // leave its list open afterwards, so the pick closes the modal.
@@ -36,16 +31,9 @@ export function WalletGate(): JSX.Element {
     close();
   }, [client, close]);
 
-  if (rootConfig === undefined) {
-    return <UnsupportedNetwork addressPrefix={client.addressPrefix} open={open} />;
-  }
-
   if (signer === undefined) {
     return (
-      <>
-        <LandingPage {...{ open, setClient, rootConfig, ...draft, quoteStateQuery }} />
-        {chain === "testnet" ? <TestnetHint /> : null}
-      </>
+      <LandingPage {...{ open, setClient, rootConfig, ...draft, quoteStateQuery }} />
     );
   }
 
@@ -63,28 +51,6 @@ export function WalletGate(): JSX.Element {
   );
 }
 
-export function UnsupportedNetwork({
-  addressPrefix,
-  open,
-}: Readonly<{
-  addressPrefix: string;
-  open: () => unknown;
-}>): JSX.Element {
-  return (
-    <div className="flex flex-col space-y-4">
-      <p className="break-words">Unsupported CKB address prefix: {addressPrefix}</p>
-      <button
-        className={buttonClass}
-        onClick={() => {
-          open();
-        }}
-      >
-        Switch network
-      </button>
-    </div>
-  );
-}
-
 export function SwitchingWalletNetwork({
   open,
 }: Readonly<{ open: () => unknown }>): JSX.Element {
@@ -97,7 +63,7 @@ export function SwitchingWalletNetwork({
           open();
         }}
       >
-        Open wallet connector
+        Open wallet
       </button>
     </div>
   );

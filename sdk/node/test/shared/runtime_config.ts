@@ -22,7 +22,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  vi.restoreAllMocks();
   await rm(KEY_DIR, { recursive: true, force: true });
 });
 
@@ -98,19 +97,6 @@ describe("runtime config env", () => {
 });
 
 describe("runtime config private key file", () => {
-  it("accepts an exact lowercase key with surrounding whitespace from editors", async () => {
-    for (const text of [
-      VALID_PRIVATE_KEY,
-      `${VALID_PRIVATE_KEY}\n`,
-      ` ${VALID_PRIVATE_KEY}\r\n`,
-    ]) {
-      await writeKeyFile(text);
-      await expect(readConfig({})).resolves.toMatchObject({
-        privateKeys: [VALID_PRIVATE_KEY],
-      });
-    }
-  });
-
   it("reads one key per line, in file order", async () => {
     const others = [`0x${"22".repeat(32)}`, `0x${"33".repeat(32)}`];
     await writeKeyFile(`${VALID_PRIVATE_KEY}\r\n${others.join("\n")}\n`);

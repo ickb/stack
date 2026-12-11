@@ -1,14 +1,11 @@
 import type { ccc } from "@ckb-ccc/core";
-import type {
-  ConversionTransactionContext,
-  SdkManagers,
-} from "../../../src/conversion/types.ts";
-import type { BroadcastDeadline } from "../../../src/dao.ts";
-import type { IckbDepositCell } from "../../../src/logic.ts";
-import type { WithdrawalGroup } from "../../../src/owned_owner.ts";
-import type { CompletedTransaction, IckbSdk } from "../../../src/sdk.ts";
+import type { CompleteTransactionResult } from "../../../src/complete.ts";
+import type { StateInternals } from "../../../src/conversion/types.ts";
+import type { DepositCell } from "../../../src/logic.ts";
+import type { commitTransaction } from "../../../src/send/commit_transaction.ts";
 import type { transactionShape } from "../shared/format.ts";
 
+import type { TurnMatch } from "./match.ts";
 import type { DepositReason, RingSummary } from "./policy.ts";
 
 /** Runtime dependencies used by each bot loop iteration. */
@@ -16,17 +13,11 @@ export interface Runtime {
   /** CCC client for the configured chain. */
   client: ccc.Client;
 
-  /** SDK instance for public state reads and partial transaction builders. */
-  sdk: IckbSdk;
-
-  /** Lower-level managers from the selected deployment config. */
-  managers: SdkManagers;
-
-  /** Primary lock controlled by the signer. */
-  primaryLock: ccc.Script;
-
-  /** Account locks derived once during signer initialization. */
-  accountLocks: ccc.Script[];
+  /**
+   * Account locks derived once during signer initialization, the primary first: the state's
+   * change lock, which receives change and every other key's cells.
+   */
+  accountLocks: [ccc.Script, ...ccc.Script[]];
 
   /** The most the bot plans to pay per kB, in shannons, whatever rate the node reports. */
   maxFeeRate?: ccc.Num;
@@ -34,27 +25,13 @@ export interface Runtime {
   /** Completes a transaction from the turn's state through the initialization-owned signer closure. */
   completeTransaction: (
     tx: ccc.TransactionLike,
-    state: Pick<BotState, "system" | "receipts" | "cells">,
-  ) => Promise<CompletedTransaction>;
+    state: StateInternals,
+  ) => Promise<CompleteTransactionResult>;
 
-  /** Signs and sends through the initialization-owned signer. */
-  sendTransaction: (
-    tx: ccc.TransactionLike,
-    plannedFee: ccc.Num,
-    broadcastBefore?: BroadcastDeadline,
-  ) => Promise<ccc.Hex>;
-}
-
-/**
- * One planning attempt's state: the conversion context of the bot's account, which places
- * no orders and so collects none, plus the withdrawals still converting.
- */
-export interface BotState extends ConversionTransactionContext {
-  /** User withdrawal groups that are not ready yet. */
-  notReadyWithdrawals: WithdrawalGroup[];
-
-  /** CKB locked in withdrawal requests that are not ready yet. */
-  pendingCkb: bigint;
+  /** Commits a build result through the initialization-owned signer. */
+  commitTransaction: (
+    built: Parameters<typeof commitTransaction>[1],
+  ) => ReturnType<typeof commitTransaction>;
 }
 
 /** Counts of actions a transaction carries. */
@@ -79,18 +56,20 @@ export type BotMatchReason = "matched" | "no_market_orders" | "no_gain" | "unfun
 export type Core =
   | { kind: "none" }
   | { kind: "deposit"; reason: DepositReason }
-  | { kind: "withdraw"; deposits: IckbDepositCell[]; stress: boolean };
+  | { kind: "withdraw"; deposits: DepositCell[]; stress: boolean };
 
-/** Bot transaction-build outcome with the decision evidence used for logs and events. */
+/**
+ * Bot transaction-build outcome with the decision evidence used for logs and events. A
+ * built one carries, as a conversion's build result does, the epoch its withdrawal
+ * requests must be broadcast before, which the commit reads.
+ */
 export type BuildTransactionResult =
   | {
       kind: "built";
       tx: ccc.Transaction;
       /** The fee completion planned, which the send refuses to exceed. */
-      plannedFee: bigint;
+      networkFee: bigint;
       decision: BotDecision;
-      /** The epoch the withdrawal requests aboard must be broadcast before; absent without any. */
-      broadcastBefore?: BroadcastDeadline;
     }
   | { kind: "skipped"; reason: BuildTransactionSkipReason; decision: BotDecision };
 
@@ -127,20 +106,13 @@ export interface BotStateSummary {
 
 /** What a turn decided, beside the state its `bot.state.read` line journaled. */
 export interface BotDecision {
-  match: {
+  match: Pick<
+    TurnMatch,
+    "ckbDelta" | "udtDelta" | "candidates" | "gains" | "fee" | "seed"
+  > & {
     reason: BotMatchReason;
     partialCount: number;
-    ckbDelta: bigint;
-    udtDelta: bigint;
     matchedOrderOutPoints?: Array<{ txHash: ccc.Hex; index: string }>;
-    /** Matchable order directions on the book, each probed at every step. */
-    candidates: number;
-    /** Directions whose fill returns its cost at full size, whether or not the balances pay it. */
-    gains: number;
-    /** The mining fee of one fill; a fill is taken only above ten of them. */
-    fee: bigint;
-    /** The shuffle seed of the turn's match. */
-    seed: number;
   };
   rebalance: {
     deposit?: DepositReason;
@@ -151,6 +123,6 @@ export interface BotDecision {
   core: { kind: Core["kind"]; attempts: number };
   actions: BotActions;
   /** The fee completion planned, which the send refuses to exceed; absent without a transaction. */
-  plannedFee?: bigint;
+  networkFee?: bigint;
   transactionShape?: ReturnType<typeof transactionShape>;
 }

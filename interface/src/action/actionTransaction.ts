@@ -1,275 +1,161 @@
-import type { ccc } from "@ckb-ccc/ccc";
-import {
-  TransactionBroadcastError,
-  TransactionExpiredError,
-  TransactionWaitError,
-  signAndSendTransaction,
-  waitTransaction,
-} from "@ickb/sdk";
-import { l1StateQueryKey, type L1StateType } from "../app/queries.ts";
+import { ccc } from "@ckb-ccc/ccc";
+import { ickb } from "@ickb/sdk";
+import { queryClient } from "../app/interfaceConfig.ts";
+import { l1StateQueryKey } from "../app/queries.ts";
 import { errorMessageOf, type SendableTx, type WalletConfig } from "../shared/utils.ts";
-import type { Destination } from "./destination.ts";
-import {
-  clearPendingTransaction,
-  submitPendingTransaction,
-  type PendingTransactionStore,
-} from "./pendingTransaction.ts";
+import { transactionIntentMessage } from "./actionStatus.ts";
+import { buildTransactionPreview } from "./transaction.ts";
 
-export const confirmationWindowMs = 60_000;
+const expiredMessage =
+  "Signing took too long. No transaction was sent. Check the new figures and try again.";
 
-/** The fresh state a send was built from, with the transaction it built. */
-export type RefreshedTransactionPreview = L1StateType & { readonly txInfo: SendableTx };
+/** Where the session's attempt is: none, building its preview, signing, or confirming. */
+export type AttemptPhase = "idle" | "preparing" | "signing" | "confirming";
 
-export interface TransactionCallbacks {
-  readonly freezePreview: (preview: RefreshedTransactionPreview | undefined) => void;
-  readonly setMessage: (message: string) => void;
-  readonly setFailure: (message: string) => void;
-  readonly setIsPreparing: (isPreparing: boolean) => void;
-  readonly setIsConfirming: (isConfirming: boolean) => void;
-  readonly formReset: () => void;
-  readonly walletConfig: WalletConfig;
-  readonly pendingStore: PendingTransactionStore;
+/** What the session's attempt shows, owned by the wallet session, not by a view. */
+export interface AttemptState {
+  readonly phase: AttemptPhase;
+  readonly message: string;
+  readonly failure: string;
+  /** The last commit's confirmation, kept like the failure but shown as no failure. */
+  readonly confirmation: string;
+  /**
+   * The transaction the attempt commits. The account read it was built from holds still until
+   * the attempt ends, so a view reads that state from the account query.
+   */
+  readonly frozenPreview: SendableTx | undefined;
 }
 
-interface TransactParams extends TransactionCallbacks {
-  readonly lockIntent: () => void;
-  readonly refreshState: () => Promise<L1StateType>;
+interface TransactParams {
+  /** Sets what the session's attempt shows. */
+  readonly update: (patch: Partial<AttemptState>) => void;
+  /** Clears the draft, showing `confirmation` until the next attempt or an edit. */
+  readonly formReset: (confirmation: string) => void;
+  readonly walletConfig: WalletConfig;
+  /** The account read again, or undefined when that read failed. */
+  readonly refreshState: () => Promise<ickb.State | undefined>;
   readonly isCkb2Udt: boolean;
   readonly amount: bigint;
-  readonly destination: Destination;
-  readonly signal: AbortSignal;
-  readonly yieldForPreview?: () => Promise<void>;
-}
-
-interface RetryConfirmationParams extends TransactionCallbacks {
-  readonly txHash: ccc.Hex;
-  readonly signal: AbortSignal;
-}
-
-/** Sends a valid preview once, then observes it for one finite confirmation window. */
-export async function transact({
-  lockIntent,
-  refreshState,
-  isCkb2Udt,
-  amount,
-  destination,
-  signal,
-  yieldForPreview = yieldForPreviewRender,
-  ...callbacks
-}: TransactParams): Promise<void> {
-  let txHash: ccc.Hex | undefined;
-
-  try {
-    signal.throwIfAborted();
-    lockIntent();
-    callbacks.setFailure("");
-    callbacks.setIsPreparing(true);
-    callbacks.setMessage("Refreshing transaction preview...");
-    const state = await abortable(refreshState(), signal);
-    signal.throwIfAborted();
-    const txInfo = await abortable(
-      state.txBuilder(isCkb2Udt, amount, destination),
-      signal,
-    );
-    signal.throwIfAborted();
-    if (!txInfo.ok) {
-      throw new Error(txInfo.error);
-    }
-    callbacks.freezePreview({ ...state, txInfo });
-    await abortable(yieldForPreview(), signal);
-    signal.throwIfAborted();
-    callbacks.setIsPreparing(false);
-    callbacks.setIsConfirming(true);
-    let lostResponse = false;
-    try {
-      txHash = await abortable(
-        sendAndStoreTransaction(callbacks.pendingStore, callbacks.walletConfig, txInfo),
-        signal,
-      );
-    } catch (error) {
-      // A lost answer does not undo a send: the node may hold the transaction, so the
-      // same window watches its hash (end-game consultation 2026-09-19). A resend could
-      // not tell what became of the first copy; only the status read can.
-      if (!(error instanceof TransactionBroadcastError)) {
-        throw error;
-      }
-      txHash = error.txHash;
-      lostResponse = true;
-    }
-    signal.throwIfAborted();
-    callbacks.setMessage(
-      lostResponse
-        ? `Transaction ${txHash} sent, but the node's answer was lost. Checking confirmation...`
-        : `Transaction ${txHash} sent. Waiting for network confirmation...`,
-    );
-    await waitForConfirmation(callbacks.walletConfig.signer.client, txHash, signal);
-    await completeConfirmedTransaction(callbacks, signal);
-  } catch (error) {
-    if (signal.aborted) {
-      return;
-    }
-    callbacks.setFailure(transactionFailureMessage(error, txHash));
-    callbacks.setMessage("");
-    callbacks.walletConfig.resetClient();
-    if (error instanceof TransactionWaitError) {
-      // A known rejection is final; the next action rebuilds from committed cells.
-      clearPendingTransaction(callbacks.pendingStore);
-      releaseTransaction(callbacks);
-    } else if (txHash === undefined) {
-      releaseTransaction(callbacks);
-    }
-  } finally {
-    if (!signal.aborted) {
-      callbacks.setIsPreparing(false);
-      callbacks.setIsConfirming(false);
-    }
-  }
-}
-
-// eslint-disable-next-line @typescript-eslint/promise-function-async -- Preserve the shared account submission promise through the broadcast boundary.
-function sendAndStoreTransaction(
-  pendingStore: PendingTransactionStore,
-  walletConfig: WalletConfig,
-  txInfo: SendableTx,
-): Promise<ccc.Hex> {
-  return submitPendingTransaction(
-    pendingStore,
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- Preserve the SDK broadcast promise unchanged.
-    (recordTxHash) =>
-      signAndSendTransaction(
-        walletConfig.signer,
-        txInfo.tx,
-        txInfo.fee,
-        recordTxHash,
-        txInfo.broadcastBefore,
-      ),
-  );
-}
-
-async function yieldForPreviewRender(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-}
-
-/** Rechecks an already-broadcast hash without signing or broadcasting again. */
-export async function retryConfirmation({
-  txHash,
-  signal,
-  ...callbacks
-}: RetryConfirmationParams): Promise<void> {
-  try {
-    signal.throwIfAborted();
-    callbacks.setFailure("");
-    callbacks.setIsConfirming(true);
-    callbacks.setMessage(
-      `Transaction ${txHash} sent. Waiting for network confirmation...`,
-    );
-    await waitForConfirmation(callbacks.walletConfig.signer.client, txHash, signal);
-    await completeConfirmedTransaction(callbacks, signal);
-  } catch (error) {
-    if (signal.aborted) {
-      return;
-    }
-    callbacks.setFailure(transactionFailureMessage(error, txHash));
-    callbacks.setMessage("");
-    callbacks.walletConfig.resetClient();
-    if (error instanceof TransactionWaitError) {
-      clearPendingTransaction(callbacks.pendingStore);
-      releaseTransaction(callbacks);
-    }
-  } finally {
-    if (!signal.aborted) {
-      callbacks.setIsConfirming(false);
-    }
-  }
-}
-
-/** Observes an already-broadcast hash for exactly one finite window. */
-export async function waitForConfirmation(
-  client: ccc.Client,
-  txHash: ccc.Hex,
-  signal: AbortSignal,
-): Promise<void> {
-  await waitTransaction(client, txHash, { timeout: confirmationWindowMs, signal });
-}
-
-function releaseTransaction({ freezePreview }: TransactionCallbacks): void {
-  freezePreview(undefined);
-}
-
-async function completeConfirmedTransaction(
-  {
-    freezePreview,
-    formReset,
-    setMessage,
-    walletConfig,
-    pendingStore,
-  }: TransactionCallbacks,
-  signal: AbortSignal,
-): Promise<void> {
-  signal.throwIfAborted();
-  setMessage("Transaction confirmed.");
-  await abortable(
-    walletConfig.queryClient.invalidateQueries({
-      queryKey: l1StateQueryKey(walletConfig),
-      exact: true,
-    }),
-    signal,
-  );
-  signal.throwIfAborted();
-  formReset();
-  clearPendingTransaction(pendingStore);
-  freezePreview(undefined);
-  setMessage("");
-}
-
-async function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  signal.throwIfAborted();
-  const aborted = Promise.withResolvers<T>();
-  const onAbort = (): void => {
-    aborted.reject(signal.reason);
-  };
-  signal.addEventListener("abort", onAbort, { once: true });
-  let result: T;
-  try {
-    result = await Promise.race([promise, aborted.promise]);
-  } finally {
-    signal.removeEventListener("abort", onAbort);
-  }
-  return result;
 }
 
 /**
- * Whether an error is CCC's `ErrorClientWaitTransactionTimeout`, by shape: the SDK throws it
- * from its own copy of CCC, which need not be the one `@ckb-ccc/ccc` re-exports here, so
- * `instanceof` could miss it. CCC sets its `data` to the timeout alone.
+ * Builds the conversion from fresh state, then commits it to its last step, as a bank
+ * transfer holds the screen until it settles: nothing stops it, a reload is the only escape.
  */
-export function isWaitTimeout(
-  error: unknown,
-): error is ccc.ErrorClientWaitTransactionTimeout {
-  return (
-    error instanceof Error &&
-    "data" in error &&
-    typeof error.data === "string" &&
-    /^\{"timeout":"\d+"\}$/.test(error.data)
-  );
+export async function transact({
+  refreshState,
+  isCkb2Udt,
+  amount,
+  update,
+  formReset,
+  walletConfig,
+}: TransactParams): Promise<void> {
+  try {
+    update({
+      phase: "preparing",
+      message: "Preparing...",
+      failure: "",
+      confirmation: "",
+    });
+    const state = await refreshState();
+    if (state === undefined) {
+      update({ failure: "Couldn't load your balances" });
+      return;
+    }
+    const txInfo = await buildTransactionPreview(state, isCkb2Udt, amount, walletConfig);
+    if (!txInfo.ok) {
+      // Not the attempt's failure: the live preview shows the same refusal and drops it once
+      // a poll rebuilds past it, where a stored failure would outlive its cause.
+      return;
+    }
+    update({
+      frozenPreview: txInfo,
+      message: transactionIntentMessage(
+        txInfo,
+        state.hasCollectable,
+        state.ckbConverting > 0n,
+      ),
+    });
+    // A task, not a microtask: React commits the frozen preview in a scheduled task. When
+    // every read before the signature answers from cache, the commit could otherwise open the
+    // wallet over the live preview.
+    await ccc.sleep(0);
+    update({ phase: "signing" });
+    for await (const step of ickb.commitTransaction(walletConfig.signer, txInfo)) {
+      if (step.ok && step.status === "committed") {
+        await queryClient.invalidateQueries({
+          queryKey: l1StateQueryKey(walletConfig),
+          exact: true,
+        });
+        formReset(confirmationMessage(step.txHash, txInfo));
+        update({ frozenPreview: undefined });
+      } else if (step.ok) {
+        // `sent`, the first of these, comes once the wallet has signed.
+        update({ phase: "confirming", message: waitingMessage(step) });
+      } else if (step.reason === "not-signed") {
+        // Shown for a decline too: CCC has no shared code for one and a wallet's words change
+        // with its version and language, so it can't be told from a connector that failed,
+        // and whatever cause a user reports reaches a developer who can read it.
+        console.error(step.cause);
+        update({
+          failure: `Not signed: ${errorMessageOf(step.cause)}`,
+          frozenPreview: undefined,
+        });
+      } else if (step.reason === "inputs-pending") {
+        // Not the attempt's failure, as a refused build: the released preview rebuilds and
+        // shows it until that send settles.
+        update({ frozenPreview: undefined });
+      } else {
+        // The preview is released and the next one rebuilds from a fresh state read.
+        update({ failure: failureMessage(step.reason, step), frozenPreview: undefined });
+      }
+    }
+  } catch (error) {
+    // Nothing was sent: the SDK throws only before the broadcast. The failure shows in the
+    // message's place until the next attempt sets both.
+    console.error(error);
+    update({
+      failure: "Something went wrong. No transaction was sent. Try again later.",
+      frozenPreview: undefined,
+    });
+  } finally {
+    update({ phase: "idle" });
+  }
 }
 
-function transactionFailureMessage(error: unknown, txHash: ccc.Hex | undefined): string {
-  // Nothing was sent: the preview is released below and rebuilds from a fresh state read.
-  if (error instanceof TransactionExpiredError) {
-    return "The withdrawal timing changed while you were signing. Nothing was sent. Review the refreshed preview and sign again.";
+/**
+ * A sent or pending step, with the hash so that a reload can still find the transaction. A
+ * cause is logged, not shown: the commit retries by itself, and the transaction may still
+ * confirm, so a retry reads as the send it follows.
+ */
+function waitingMessage({ txHash, cause }: ickb.CommitStep): string {
+  if (cause !== undefined) {
+    console.error(cause);
   }
-  if (error instanceof TransactionWaitError) {
-    const reason = error.reason ?? error.status;
-    return `Transaction rejected: ${reason}. Hash: ${error.txHash}`;
-  }
-  if (isWaitTimeout(error) && txHash !== undefined) {
-    const seconds = String(confirmationWindowMs / 1000);
-    return `Transaction ${txHash} is still unconfirmed after ${seconds}s. It may still confirm; check again.`;
-  }
+  return `Transaction ${txHash} sent. Waiting for confirmation...`;
+}
 
-  const message = errorMessageOf(error);
-  return txHash === undefined ? message : `${message}. Hash: ${txHash}`;
+/** A collection is done once confirmed; a conversion request has only started converting. */
+function confirmationMessage(txHash: ccc.Hex, txInfo: SendableTx): string {
+  return `Transaction ${txHash} confirmed. ${txInfo.conversionKind === "collect-only" ? "Collected." : "Converting."}`;
+}
+
+function failureMessage(
+  reason: "expired" | "abandoned" | "rejected",
+  { txHash, cause }: ickb.CommitStep,
+): string {
+  if (reason === "rejected" && cause !== undefined) {
+    // Logged as well as shown, as a declined signature is: the message keeps only the cause's
+    // text, not its fields, such as the node's raw reason.
+    console.error(cause);
+  }
+  return {
+    expired: expiredMessage,
+    abandoned: `Transaction ${txHash} wasn't accepted by the network in time. It may still confirm: check it before trying again.`,
+    // The cause is a sentence of its own, as it came: never stripped or reworded.
+    rejected:
+      cause === undefined
+        ? `Transaction ${txHash} rejected.`
+        : `Transaction ${txHash} rejected. ${cause.message}`,
+  }[reason];
 }

@@ -2,14 +2,10 @@ import { ccc, mol } from "@ckb-ccc/core";
 import { CheckedUint64LE } from "../utils/codec.ts";
 import { compareBigInt, type ExchangeRatio } from "../utils/utils.ts";
 
-const maxUint64 = (1n << 64n) - 1n;
-
 const RatioCodec = mol.struct({
   ckbScale: CheckedUint64LE,
   udtScale: CheckedUint64LE,
 });
-
-const RatioBase = ccc.Entity.Base<ExchangeRatio, Ratio>();
 
 /**
  * Serialized exchange ratio used by order info.
@@ -18,32 +14,7 @@ const RatioBase = ccc.Entity.Base<ExchangeRatio, Ratio>();
  * A ratio is either empty (`0, 0`) or populated with both scales greater than
  * zero. Mixed empty/populated values are invalid.
  */
-export interface Ratio extends ExchangeRatio {
-  /** Creates a copy of this ratio. */
-  clone(): Ratio;
-  /** Compares effective CKB-to-UDT prices, returning their numeric ordering. */
-  compare(other: Ratio): number;
-  /** Returns whether another value has the same scales. */
-  eq(other: ExchangeRatio): boolean;
-  /** Returns the CKB hash of the serialized ratio. */
-  hash(): ccc.Hex;
-  /** Returns whether both scales are zero. */
-  isEmpty(): boolean;
-  /** Returns whether both scales are positive. */
-  isPopulated(): boolean;
-  /** Serializes the ratio to bytes. */
-  toBytes(): ccc.Bytes;
-  /** Serializes the ratio to full-width hexadecimal. */
-  toHex(): ccc.Hex;
-  /** Throws unless both scales fit Uint64 and are both zero or both positive. */
-  validate(): void;
-}
-
-// An interface, this class expression and a typed const rather than one plain class: a
-// class extending `ccc.Entity.Base<...>()` emits an unexported `*_base` declaration, which
-// API Extractor's ae-forgotten-export rejects (tried 2026-10-30).
-// eslint-disable-next-line @typescript-eslint/no-shadow -- Preserve the runtime constructor name.
-const RatioImplementation = class Ratio extends RatioBase {
+export class Ratio extends ccc.Entity.Base<ExchangeRatio, Ratio>() {
   static {
     ccc.codec(RatioCodec)(this);
   }
@@ -72,14 +43,6 @@ const RatioImplementation = class Ratio extends RatioBase {
 
   /** Throws when the ratio is neither empty nor fully populated. */
   public validate(): void {
-    if (
-      this.ckbScale < 0n ||
-      this.ckbScale > maxUint64 ||
-      this.udtScale < 0n ||
-      this.udtScale > maxUint64
-    ) {
-      throw new Error("Ratio scale exceeds Uint64");
-    }
     if (!this.isEmpty() && !this.isPopulated()) {
       throw new Error("Ratio invalid: not empty, not populated");
     }
@@ -101,19 +64,7 @@ const RatioImplementation = class Ratio extends RatioBase {
   }
 
   /** Compares two populated ratios by effective CKB-to-UDT price. */
-  public compare(other: Ratio): number {
+  public compare(other: ExchangeRatio): number {
     return compareBigInt(this.ckbScale * other.udtScale, other.ckbScale * this.udtScale);
   }
-};
-
-/** CCC-backed ratio constructor and codec. */
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- The public type and runtime constructor intentionally share a name.
-export const Ratio: {
-  byteLength?: number;
-  new (ckbScale: ccc.Num, udtScale: ccc.Num): Ratio;
-  decode: (encoded: ccc.BytesLike) => Ratio;
-  empty: () => Ratio;
-  encode: (ratio: ExchangeRatio) => ccc.Bytes;
-  from: (ratio: ExchangeRatio) => Ratio;
-  fromBytes: (encoded: ccc.BytesLike) => Ratio;
-} = RatioImplementation;
+}

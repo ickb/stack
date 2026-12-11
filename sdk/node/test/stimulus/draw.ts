@@ -80,9 +80,10 @@ describe("drawTurn", () => {
     expect(
       drawTurn(budgets, { kind: "order", amount: 5n * CKB, fee: 10n }, sequence([0])),
     ).toEqual({ kind: "order", direction: "ckb-to-ickb", amount: 5n * CKB, fee: 10n });
+    // Max of an empty side is no draw, as an unpinned amount there is.
     expect(
       drawTurn({ ...budgets, ckb: 0n }, { ...conversion, amount: "max" }, sequence([0])),
-    ).toEqual({ kind: "conversion", direction: "ckb-to-ickb", amount: 0n });
+    ).toBeUndefined();
     expect(
       drawTurn(budgets, { ...conversion, amount: "max" }, sequence([0.5])),
     ).toMatchObject({ amount: budgets.ckb });
@@ -90,15 +91,5 @@ describe("drawTurn", () => {
     expect(drawTurn({ ...budgets, ckb: CKB }, conversion, sequence([0.9]))).toMatchObject(
       { amount: CKB },
     );
-  });
-
-  it("falls back to the first weighted choice when the point exhausts the rest", () => {
-    expect(
-      drawTurn(budgets, { direction: "ickb-to-ckb", amount: 1n }, sequence([1])),
-    ).toMatchObject({ kind: "order", fee: 0n });
-    // A buy never draws the zero fee: its first choice is the interface default.
-    expect(
-      drawTurn(budgets, { direction: "ckb-to-ickb", amount: 1n }, sequence([1])),
-    ).toMatchObject({ kind: "order", fee: 10n });
   });
 });

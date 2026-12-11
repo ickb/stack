@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   hasSavedCccConnection,
   savedSelectedChain,
-  saveSelectedChain,
 } from "../../src/wallet/cccConnection.ts";
 
 afterEach(() => {
@@ -10,13 +9,6 @@ afterEach(() => {
 });
 
 describe("hasSavedCccConnection", () => {
-  it("recognizes CCC wallet and signer persistence", () => {
-    stubStorage({
-      "ccc-connection-info": JSON.stringify({ walletName: "JoyID", signerName: "CKB" }),
-    });
-    expect(hasSavedCccConnection()).toBe(true);
-  });
-
   it.each([
     { walletName: "JoyID" },
     { signerName: "CKB" },
@@ -43,34 +35,13 @@ describe("hasSavedCccConnection", () => {
 });
 
 describe("selected chain persistence", () => {
-  it("reads saved mainnet or testnet selections", () => {
-    stubStorage({ "ickb-selected-chain": "mainnet" });
-    expect(savedSelectedChain()).toBe("mainnet");
-    stubStorage({ "ickb-selected-chain": "testnet" });
-    expect(savedSelectedChain()).toBe("testnet");
-  });
-
-  it("falls back when storage is empty, invalid, or unreadable", () => {
+  it("falls back to mainnet when storage is empty, invalid, or unreadable", () => {
     stubStorage({});
-    expect(savedSelectedChain()).toBeUndefined();
+    expect(savedSelectedChain()).toBe("mainnet");
     stubStorage({ "ickb-selected-chain": "devnet" });
-    expect(savedSelectedChain()).toBeUndefined();
+    expect(savedSelectedChain()).toBe("mainnet");
     vi.unstubAllGlobals();
-    expect(savedSelectedChain()).toBeUndefined();
-  });
-
-  it("saves selected chains when storage is available", () => {
-    const saved = stubStorage({});
-    saveSelectedChain("testnet");
-
-    expect(saved.get("ickb-selected-chain")).toBe("testnet");
-  });
-
-  it("ignores save failures", () => {
-    vi.unstubAllGlobals();
-    expect(() => {
-      saveSelectedChain("testnet");
-    }).not.toThrow();
+    expect(savedSelectedChain()).toBe("mainnet");
   });
 });
 

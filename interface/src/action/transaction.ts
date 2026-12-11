@@ -1,117 +1,88 @@
 import { ccc } from "@ckb-ccc/ccc";
-import {
-  IckbError,
-  type ConversionTransactionContext,
-  type ConversionTransactionFailureReason,
-  type ConversionTransactionResult,
-  type IckbErrorCode,
-} from "@ickb/sdk";
-import { errorMessageOf, type TxInfo, type WalletConfig } from "../shared/utils.ts";
-import type { Destination } from "./destination.ts";
+import { ickb } from "@ickb/sdk";
+import type { TxInfo, WalletConfig } from "../shared/utils.ts";
 
-export const noCollectionMessage = "Nothing to do";
-export const noRequestMessage = "No conversion request available for this amount";
-
+export const noCollectionMessage = "Nothing to collect yet";
+export const inputsPendingMessage = "Waiting for your previous transaction...";
 const conversionFailureMessages: Record<
-  Exclude<ConversionTransactionFailureReason, "nothing-to-do" | "amount-too-small">,
+  Exclude<
+    Extract<ickb.ConversionTransactionResult, { ok: false }>["reason"],
+    "amount-too-small" | "exceeds-buy-limit"
+  >,
   string
 > = {
-  "amount-negative": "Amount cannot be negative",
+  // This screen offers a collection at an empty amount whether or not there is one.
+  "nothing-to-collect": noCollectionMessage,
   "insufficient-ckb": "More CKB than you have",
   "insufficient-ickb": "More iCKB than you have",
-};
-
-// Completion fails past the SDK's pre-check when the change cells, an order's master cell or
-// the fee do not fit: the amount was within the balance, so the message names what ran out.
-// It never says to lower the amount: at the displayed minimum there is nothing to lower, an
-// iCKB-to-CKB order's cells cost the same at any amount, and a move has no amount.
-const completionFailureMessages: Record<IckbErrorCode, string> = {
-  insufficient_capacity: "Not enough spare CKB for the cells and the fee",
-  insufficient_ickb: conversionFailureMessages["insufficient-ickb"],
+  "exceeds-one-transaction": "Too much for one transaction",
+  // Completion fails past the SDK's pre-check when the change cells, an order's master cell
+  // or the fee do not fit: the amount was within the balance, so the message names what ran
+  // out. It never says to lower the amount: at the displayed minimum there is nothing to
+  // lower, an iCKB-to-CKB order's cells cost the same at any amount.
+  "insufficient-capacity": "Not enough CKB left for the fee and cell space",
+  // A send not yet confirmed, this app's or another's through the same CCC client, spends
+  // an input: the amount is not the problem, so the message names no amount. It asks for no
+  // retry either: the state poll rebuilds the preview once that send settles.
+  "inputs-pending": inputsPendingMessage,
 };
 
 /**
  * Builds a non-broadcast transaction preview for one conversion request.
  *
- * @returns A frozen TxInfo: the transaction to sign, or the error to show when the SDK
- * cannot produce one.
+ * @returns The transaction to sign, or the message to show when the SDK refuses one. An
+ * error the SDK throws reaches the caller: the preview query fails, an attempt reports it.
  */
 export async function buildTransactionPreview(
-  context: ConversionTransactionContext,
+  state: ickb.State,
   isCkb2Udt: boolean,
   amount: bigint,
-  destination: Destination,
   walletConfig: WalletConfig,
 ): Promise<TxInfo> {
-  // A move carries only native CKB and iCKB, never a converting position, so it takes no
-  // amount; the form fixes it at zero and this boundary refuses anything else.
-  if (destination.moveTo !== undefined && amount !== 0n) {
-    return txInfoWithError("A move to another address takes no amount");
+  const result = await ickb.buildConversionTransaction(
+    walletConfig.signer,
+    state,
+    isCkb2Udt ? "ckb-to-ickb" : "ickb-to-ckb",
+    amount,
+  );
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: conversionFailureMessage(result, isCkb2Udt, state.ckbConvertible),
+      reason: result.reason,
+    };
   }
-  try {
-    const result = await walletConfig.sdk.buildConversionTransaction({
-      direction: isCkb2Udt ? "ckb-to-ickb" : "ickb-to-ckb",
-      amount,
-      lock: destination.lock,
-      signer: walletConfig.signer,
-      context,
-    });
-    if (!result.ok) {
-      return txInfoWithError(conversionFailureMessage(result, amount, isCkb2Udt));
-    }
 
-    // The SDK returns the transaction completed and funded; only signing remains.
-    return Object.freeze({
-      ok: true,
-      tx: result.tx,
-      // The fee completion priced, which the send refuses to exceed.
-      fee: result.plannedFee,
-      estimatedMaturity: result.estimatedMaturity,
-      conversionKind: result.conversionKind,
-      ...(result.orderOccupiedCapacity === undefined
-        ? {}
-        : { orderOccupiedCapacity: result.orderOccupiedCapacity }),
-      ...(destination.moveTo === undefined
-        ? {}
-        : { move: { to: destination.moveTo, isComplete: result.isSweepComplete } }),
-      ...(result.broadcastBefore === undefined
-        ? {}
-        : { broadcastBefore: result.broadcastBefore }),
-    });
-  } catch (error) {
-    return txInfoWithError(
-      error instanceof IckbError
-        ? completionFailureMessages[error.code]
-        : errorMessageOf(error),
-    );
-  }
-}
-
-function txInfoWithError(error: string): TxInfo {
-  return Object.freeze({ ok: false, error });
+  // The SDK returns the transaction completed and funded; only signing remains.
+  return result;
 }
 
 function conversionFailureMessage(
-  failure: Extract<ConversionTransactionResult, { ok: false }>,
-  amount: bigint,
+  failure: Extract<ickb.ConversionTransactionResult, { ok: false }>,
   isCkb2Udt: boolean,
+  ckbMax: bigint,
 ): string {
-  if (failure.reason === "nothing-to-do") {
-    return amount === 0n ? noCollectionMessage : noRequestMessage;
-  }
   if (failure.reason === "amount-too-small") {
-    return `Enter at least ${ccc.fixedPointToString(roundUpToTwoDigits(failure.minimum))} ${isCkb2Udt ? "CKB" : "iCKB"}`;
+    return `Enter at least ${ccc.fixedPointToString(roundToTwoDigits(failure.minimum, true))} ${isCkb2Udt ? "CKB" : "iCKB"}`;
+  }
+  if (failure.reason === "exceeds-buy-limit") {
+    // Max stops at the buy limit and always builds, so it names the bound. At zero, the
+    // wallet's own buys still filling take the whole limit, and only their fills free it.
+    const most = roundToTwoDigits(ckbMax, false);
+    return most > 0n
+      ? `Enter at most ${ccc.fixedPointToString(most)} CKB`
+      : "Wait for a bot to fill your converting CKB";
   }
 
   return conversionFailureMessages[failure.reason];
 }
 
-/** Rounds up to two significant digits, so a minimum reads as a round figure and still holds. */
-function roundUpToTwoDigits(amount: bigint): bigint {
-  const digits = amount.toString().length;
-  if (digits <= 2) {
-    return amount;
-  }
-  const unit = 10n ** BigInt(digits - 2);
-  return ((amount + unit - 1n) / unit) * unit;
+/**
+ * Rounds to two significant digits, up for a minimum and down for a maximum, so the bound
+ * reads as a round figure and still holds.
+ */
+function roundToTwoDigits(amount: bigint, up: boolean): bigint {
+  // Two digits or fewer need no rounding: a unit of one.
+  const unit = 10n ** BigInt(Math.max(amount.toString().length - 2, 0));
+  return ((amount + (up ? unit - 1n : 0n)) / unit) * unit;
 }

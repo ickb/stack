@@ -1,20 +1,15 @@
 import { ccc } from "@ckb-ccc/ccc";
-import { Ratio } from "@ickb/sdk";
+import type { ickb } from "@ickb/sdk";
 
 import { script, StubClient } from "@ickb/testkit";
 import { vi } from "vitest";
-import { activeTxInfo } from "../../action/fixtures/transaction.ts";
+import { state } from "../../action/fixtures/transaction.ts";
 import {
   CKB,
-  mainnetClient,
-  queryClient,
-  testnetClient,
+  clients,
   type Action,
-  type L1StateType,
   type QuoteState,
   type RootConfig,
-  type TxInfo,
-  type useQuoteState,
   type WalletConfig,
   type WalletConfigGate,
 } from "./modules.ts";
@@ -27,68 +22,36 @@ export function actionProps(): Parameters<typeof Action>[0] {
     isCkb2Udt: true,
     amount: CKB,
     amountError: "",
-    destination: { lock: script("11") },
-    destinationError: "",
-    refreshState: vi.fn(async () => {
-      await Promise.resolve();
-      return {
-        ...l1State(),
-        txBuilder: async (): Promise<TxInfo> => {
-          await Promise.resolve();
-          return activeTxInfo();
-        },
-      };
-    }),
-    freeze: vi.fn<(value: boolean) => void>(),
-    formReset: vi.fn<() => void>(),
     walletConfig: walletConfig(),
-    pendingTransaction: undefined,
-    // No App owns this store, so a change re-renders nothing; a test passes the record down.
-    pendingStore: { current: undefined, onChange: (): undefined => undefined },
+    attempt: {
+      phase: "idle",
+      message: "",
+      failure: "",
+      confirmation: "",
+      frozenPreview: undefined,
+    },
+    onAction: vi.fn<() => void>(),
     l1State: l1State(),
+    stateUpdatedAt: 1,
     isStateFetching: false,
     stateError: null,
     retryState: vi.fn<() => void>(),
   };
 }
 
-/** What the state fixture's builder returns: nothing to sign. */
-export const nothingToSign: TxInfo = Object.freeze({
-  ok: false,
-  error: "Nothing to do",
-});
-
-export function l1State(): L1StateType {
-  return {
-    projection: {
-      ckbNative: 3n * CKB,
-      ickbNative: 2n * CKB,
-      ckbBalance: 4n * CKB,
-      ickbBalance: 3n * CKB,
-      ckbAvailable: 3n * CKB,
-      ickbAvailable: 2n * CKB,
-      ckbPending: CKB,
-      ickbPending: CKB,
-      readyWithdrawals: [],
-      pendingWithdrawals: [],
-      availableOrders: [],
-      pendingOrders: [],
-    },
-    system: quoteSystemState(),
-    stateId: "state-id",
-    txBuilder: vi.fn(async () => {
-      await Promise.resolve();
-      return nothingToSign;
-    }),
-    hasCollectable: false,
-    hasConverting: false,
-    estimatedMaturity: 0n,
-  };
+export function l1State(): ickb.State {
+  return state({
+    ckbNative: 3n * CKB,
+    ickbNative: 2n * CKB,
+    ickbConverting: 1n * CKB,
+    ckbConvertible: 2n * CKB,
+    exchangeRatio: quoteState().exchangeRatio,
+  });
 }
 
 export function quoteState(): QuoteState {
   return {
-    exchangeRatio: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
+    exchangeRatio: { ckbScale: 1n, udtScale: 1n },
     tipTimestamp: 0n,
   };
 }
@@ -98,17 +61,13 @@ export function walletConfig(): WalletConfig {
     ...rootConfig("testnet"),
     signer: signerInfo(ccc.SignerType.CKB, "ckt"),
     address: "ckt1test",
-    accountLocks: [script("11")],
   };
 }
 
 export function rootConfig(chain: RootConfig["chain"]): RootConfig {
   return {
     chain,
-    cccClient: chain === "mainnet" ? mainnetClient : testnetClient,
-    resetClient: vi.fn<() => void>(),
-    queryClient,
-    sdk: rootSdk(),
+    cccClient: clients[chain],
   };
 }
 
@@ -132,21 +91,12 @@ export function walletSigner(isConnected: boolean): ccc.Signer & {
   getRecommendedAddressObj: ReturnType<typeof vi.fn>;
 } {
   const recommendedScript = script("11");
-  const alternateScript = script("22");
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Wallet config tests need a signer double with just the methods used by WalletConfigGate.
   return {
     client: new StubClient({ addressPrefix: "ckt" }),
     type: ccc.SignerType.CKB,
     connect: vi.fn(async () => {
       await Promise.resolve();
-    }),
-    getAddressObjs: vi.fn(async () => {
-      await Promise.resolve();
-      return [
-        { script: recommendedScript },
-        { script: alternateScript },
-        { script: alternateScript },
-      ];
     }),
     getRecommendedAddressObj: vi.fn(async () => {
       await Promise.resolve();
@@ -165,28 +115,10 @@ export function walletSigner(isConnected: boolean): ccc.Signer & {
   };
 }
 
-export function quoteStateQuery(value: unknown): ReturnType<typeof useQuoteState> {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Tests provide only the query fields read by the component branch under test.
-  return value as ReturnType<typeof useQuoteState>;
-}
-
 export function signerInfo(type: ccc.SignerType, addressPrefix: string): ccc.Signer {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- WalletGate branch tests need only signer type and client prefix.
   return {
     type,
     client: new StubClient({ addressPrefix }),
   } as unknown as ccc.Signer;
-}
-
-function quoteSystemState(): L1StateType["system"] {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Test quote state matches the system subset used by App.
-  return {
-    exchangeRatio: quoteState().exchangeRatio,
-    tip: { timestamp: 0n },
-  } as L1StateType["system"];
-}
-
-function rootSdk(): RootConfig["sdk"] {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion, no-restricted-syntax -- Root config tests never invoke SDK methods.
-  return {} as RootConfig["sdk"];
 }

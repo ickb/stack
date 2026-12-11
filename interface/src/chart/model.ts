@@ -1,6 +1,7 @@
-import type { QuoteState } from "../app/queries.ts";
-import { chartAmountText, compactText } from "../shared/figures.ts";
-import { CKB, clampShannons, type RootConfig } from "../shared/utils.ts";
+import { ccc } from "@ckb-ccc/ccc";
+import { ickb } from "@ickb/sdk";
+import { chartAmountText, compactText, tickFormat } from "../shared/figures.ts";
+import { chainName, CKB, clampShannons, type RootConfig } from "../shared/utils.ts";
 
 export const chartWidth = 640;
 export const chartHeight = 132;
@@ -33,122 +34,23 @@ interface IckbWorthSample {
   readonly value: number;
 }
 
-export type IckbWorthSamples = [IckbWorthSample, IckbWorthSample, ...IckbWorthSample[]];
-
-const sampleCount = 36;
-const millisecondsPerYear = 365 * 24 * 60 * 60 * 1000;
-const genesisTotalIssuance = 33600000000;
-const initialPrimaryAnnualIssuance = 4200000000;
-const secondaryAnnualIssuance = 1344000000;
-const primaryHalvingYears = 4;
-const standardDepositOccupiedCapacityPerIckb = 82 / 100000;
-const chainGenesis: Record<RootConfig["chain"], number> = {
-  mainnet: Date.parse("2019-11-15T21:09:50.812Z"),
-  testnet: Date.parse("2020-05-12T09:37:10Z"),
-};
+type IckbWorthSamples = [IckbWorthSample, IckbWorthSample, ...IckbWorthSample[]];
 
 /**
- * Builds chart samples for the selected conversion direction.
+ * The SDK's iCKB worth curve in the selected conversion direction.
  *
- * @remarks CKB-to-iCKB samples invert the estimated iCKB worth so both directions can share the same source approximation.
+ * @remarks CKB-to-iCKB samples invert the iCKB worth so both directions share one curve.
  */
 export function conversionWorthSamples(
   chain: RootConfig["chain"],
   isCkb2Udt: boolean,
-  quoteState: QuoteState | undefined,
 ): IckbWorthSamples {
-  const [first, second, ...rest] = ickbWorthSamples(chain, quoteState);
-  const convert = ({ date, value }: IckbWorthSample): IckbWorthSample => ({
-    date,
-    value: isCkb2Udt ? 1 / value : value,
+  const [first, second, ...rest] = ickb.worthCurve(chain);
+  const convert = ({ time, ckbPerIckb }: ickb.WorthPoint): IckbWorthSample => ({
+    date: time,
+    value: isCkb2Udt ? 1 / ckbPerIckb : ckbPerIckb,
   });
   return [convert(first), convert(second), ...rest.map(convert)];
-}
-
-/**
- * Builds approximate historical iCKB worth samples from chain genesis to the current tip or clock time.
- *
- * @remarks The curve is the DAO rate alone, one to one at genesis: the live exchange ratio is gross of the standard deposit's occupied capacity, so the final sample, the live tip when quote state is available, has that constant taken back out.
- */
-export function ickbWorthSamples(
-  chain: RootConfig["chain"],
-  quoteState: QuoteState | undefined,
-): IckbWorthSamples {
-  const genesis = chainGenesis[chain];
-  const liveTip = liveTipSample(quoteState);
-  const end = Math.max(genesis, liveTip?.date.getTime() ?? Date.now());
-  const sampleAt = (index: number): IckbWorthSample => {
-    const date = new Date(genesis + ((end - genesis) * index) / (sampleCount - 1));
-    return {
-      date,
-      value: ickbWorthAt(date, chain),
-    };
-  };
-  const samples: IckbWorthSamples = [
-    sampleAt(0),
-    sampleAt(1),
-    ...Array.from({ length: sampleCount - 2 }, (_, index) => sampleAt(index + 2)),
-  ];
-
-  if (liveTip !== undefined) {
-    // Anchor the approximation to the observed exchange ratio, net of the occupied capacity.
-    samples[samples.length - 1] = liveTip;
-  }
-
-  return samples;
-}
-
-/**
- * Approximates iCKB worth at a point in time from issuance schedule constants.
- */
-export function ickbWorthAt(date: Date, chain: RootConfig["chain"]): number {
-  const elapsedYears = Math.max(
-    0,
-    (date.getTime() - chainGenesis[chain]) / millisecondsPerYear,
-  );
-  return accumulatedDaoRate(elapsedYears);
-}
-
-function liveTipSample(quoteState: QuoteState | undefined): IckbWorthSample | undefined {
-  if (quoteState === undefined) {
-    return undefined;
-  }
-
-  const timestamp = Number(quoteState.tipTimestamp);
-  // The ratio counts the standard deposit's occupied capacity a redeemer gets back; the
-  // curve does not, so genesis reads one to one.
-  const value =
-    Number(quoteState.exchangeRatio.udtScale) /
-      Number(quoteState.exchangeRatio.ckbScale) -
-    standardDepositOccupiedCapacityPerIckb;
-  if (!Number.isFinite(timestamp) || !Number.isFinite(value)) {
-    return undefined;
-  }
-
-  return {
-    date: new Date(timestamp),
-    value,
-  };
-}
-
-function accumulatedDaoRate(elapsedYears: number): number {
-  let remainingYears = elapsedYears;
-  let totalIssuance = genesisTotalIssuance;
-  let accumulatedRate = 1;
-  let primaryAnnualIssuance = initialPrimaryAnnualIssuance;
-
-  while (remainingYears > 0) {
-    const years = Math.min(remainingYears, primaryHalvingYears);
-    const annualIssuance = primaryAnnualIssuance + secondaryAnnualIssuance;
-    accumulatedRate *=
-      ((totalIssuance + annualIssuance * years) / totalIssuance) **
-      (secondaryAnnualIssuance / annualIssuance);
-    totalIssuance += annualIssuance * years;
-    primaryAnnualIssuance /= 2;
-    remainingYears -= years;
-  }
-
-  return accumulatedRate;
 }
 
 function valueGridMarks(
@@ -157,9 +59,11 @@ function valueGridMarks(
   unit: string,
   amount: bigint,
 ): Array<{ readonly value: number; readonly label: string }> {
-  const marks = [minY, (minY + maxY) / 2, maxY].map((value) => ({
+  const values = [minY, (minY + maxY) / 2, maxY];
+  const format = tickFormat(amount, values);
+  const marks = values.map((value) => ({
     value,
-    label: `${compactText(amount, value)} ${unit}`,
+    label: `${format(value)} ${unit}`,
   }));
 
   return marks.filter(
@@ -171,7 +75,6 @@ interface RateChartViewParams {
   readonly chain: RootConfig["chain"];
   readonly isCkb2Udt: boolean;
   readonly amount: bigint;
-  readonly quoteState?: QuoteState;
 }
 
 export interface RateChartViewState {
@@ -189,22 +92,16 @@ export interface RateChartViewState {
   readonly points: string;
 }
 
-const chainLabel: Record<RootConfig["chain"], string> = {
-  mainnet: "Mainnet",
-  testnet: "Testnet",
-};
-
 export function rateChartView({
   chain,
   isCkb2Udt,
   amount,
-  quoteState,
 }: RateChartViewParams): RateChartViewState {
   const sourceSymbol = isCkb2Udt ? "CKB" : "iCKB";
   const targetSymbol = isCkb2Udt ? "iCKB" : "CKB";
-  const chartAmount = amount >= CKB ? clampShannons(amount) : CKB;
+  const chartAmount = clampShannons(ccc.numMax(amount, CKB));
   const amountText = chartAmountText(chartAmount);
-  const samples = conversionWorthSamples(chain, isCkb2Udt, quoteState);
+  const samples = conversionWorthSamples(chain, isCkb2Udt);
   const xs = samples.map(({ date }) => date.getTime());
   const ys = samples.map(({ value }) => value);
   const minX = Math.min(...xs);
@@ -219,9 +116,9 @@ export function rateChartView({
     amountText,
     title: `${amountText} ${sourceSymbol} worth over time:`,
     caption: isCkb2Udt
-      ? "iCKB earns NervosDAO compensation, so 1 CKB buys a little less iCKB every day."
-      : "iCKB earns NervosDAO compensation, so 1 iCKB is worth a little more CKB every day.",
-    description: `Protocol-derived ${chainLabel[chain]} curve from ${String(first.date.getUTCFullYear())} to ${String(tip.date.getUTCFullYear())}, showing ${amountText} ${sourceSymbol} changing from ${compactText(chartAmount, first.value)} ${targetSymbol} to ${compactText(chartAmount, tip.value)} ${targetSymbol}.`,
+      ? "iCKB earns Nervos DAO compensation, so 1 CKB buys a little less iCKB every day."
+      : "iCKB earns Nervos DAO compensation, so 1 iCKB is worth a little more CKB every day.",
+    description: `Protocol-derived ${chainName[chain]} curve from ${String(first.date.getUTCFullYear())} to ${String(tip.date.getUTCFullYear())}, showing ${amountText} ${sourceSymbol} changing from ${compactText(chartAmount, first.value)} ${targetSymbol} to ${compactText(chartAmount, tip.value)} ${targetSymbol}.`,
     tip,
     minX,
     maxX,

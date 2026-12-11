@@ -1,74 +1,41 @@
 import type { ccc } from "@ckb-ccc/core";
-import { projectConversionTransactionContext } from "../../../src/conversion/projection.ts";
-import type {
-  ConversionTransactionContext,
-  SystemState,
-} from "../../../src/conversion/types.ts";
-import { WALLET_LOCK_UP } from "../../../src/dao.ts";
-import { isRefused, isStale } from "../../../src/order/fill.ts";
-import type { OrderManager } from "../../../src/order/order.ts";
-import type { IckbSdk } from "../../../src/sdk.ts";
-import { CKB_RESERVE } from "../shared/reserve.ts";
+import type { State } from "../../../src/conversion/types.ts";
+import { internalsOf } from "../../../src/internal.ts";
+import { isCollectable } from "../../../src/order/fill.ts";
+import { readState } from "../../../src/state.ts";
+import { spendableCkb } from "../shared/reserve.ts";
 import type { Budgets } from "./draw.ts";
 
-/** Runtime dependencies of one stimulus turn. */
-export interface Runtime {
-  client: ccc.Client;
-  /** Signer over the key file's keys; signing is its only secret-bearing purpose. */
-  signer: ccc.Signer;
-  sdk: IckbSdk;
-  /** The order manager, for the mint the SDK's conversion workflow does not expose. */
-  order: OrderManager;
-  primaryLock: ccc.Script;
-  accountLocks: ccc.Script[];
-}
-
-/** Account and market state read once per turn. */
-export interface StimulusState {
-  system: SystemState;
-  /** Conversion context; its `availableOrders`, the SDK's collectable orders, are melted this turn. */
-  context: ConversionTransactionContext;
-  /** Counts on the book before the melt; `stale` should stay zero while the bot runs. */
-  orders: { live: number; fulfilled: number; refused: number; stale: number };
+/** The state read once per turn; its collectable orders are melted this turn. */
+export interface StimulusState extends State {
+  /** Counts on the book before the melt: `refused` are live orders this turn collects. */
+  orders: { live: number; fulfilled: number; refused: number };
   budgets: Budgets;
-  liquidCkb: bigint;
 }
 
 /** Testnet hygiene, not safety: with this many own orders live, the turn stops minting. */
 export const MAX_LIVE_ORDERS = 500;
 
-export async function readStimulusState(runtime: Runtime): Promise<StimulusState> {
-  const { system, userOrders, account } = await runtime.sdk.getL1AccountState(
-    runtime.client,
-    runtime.accountLocks,
-    WALLET_LOCK_UP,
-  );
+/** Reads the state of the account `signer` holds the keys of. */
+export async function readStimulusState(signer: ccc.Signer): Promise<StimulusState> {
+  const state = await readState(signer);
+  const internals = internalsOf(state);
+  const userOrders = [...internals.availableOrders, ...internals.pendingOrders];
   const live = userOrders.filter((group) => group.order.isMatchable());
-  // The log tells a refused buy from a stale order: a stale one warrants inspection, but
-  // can reflect inventory or price priority rather than a stopped bot.
-  const refused = live.filter((group) => isRefused(group, system));
-  const { context, projection } = projectConversionTransactionContext(
-    system,
-    account,
-    userOrders,
-  );
-  const ckbBudget = context.ckbAvailable - CKB_RESERVE;
   return {
-    system,
-    context,
+    ...state,
     orders: {
       live: live.length,
       fulfilled: userOrders.length - live.length,
-      refused: refused.length,
-      stale: live.filter(
-        (group) => !refused.includes(group) && isStale(group, system.tip),
-      ).length,
+      // The SDK's collect rule, the one the bot and the interface share: a second
+      // profitability rule here could disagree with the bot.
+      refused: live.filter((group) => isCollectable(group, internals)).length,
     },
     budgets: {
-      ckb: ckbBudget > 0n ? ckbBudget : 0n,
-      ickb: context.ickbAvailable,
-      ratio: system.exchangeRatio,
+      // One transaction's draw: what it can convert from the cells it is offered.
+      ckb: spendableCkb(state.ckbConvertible),
+      ickb: state.ickbConvertible,
+      ratio: state.exchangeRatio,
     },
-    liquidCkb: projection.ckbNative,
   };
 }

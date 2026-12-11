@@ -44,31 +44,19 @@ export function figureText(shannons: bigint, compactFrom?: bigint): string {
     : compactBalanceFormat.format(decimal);
 }
 
-/**
- * Thousands separators for a plain decimal string, as typed or as quoted; anything else,
- * an intermediate like "." or an invalid entry like "1e2", comes back untouched.
- */
+/** Thousands separators for a plain decimal string, as the field keeps it or as quoted. */
 export function groupDigits(text: string): string {
-  const [whole = "", fraction, ...more] = text.split(".");
-  if (
-    more.length > 0 ||
-    !isDigits(whole) ||
-    (fraction !== undefined && !isDigits(fraction))
-  ) {
-    return text;
-  }
+  // The whole part ends at the dot, or at the end without one.
+  const end = text.search(/\.|$/u);
+  const whole = text.slice(0, end);
   let grouped = "";
   for (let index = 0; index < whole.length; index += 1) {
     if (index > 0 && (whole.length - index) % 3 === 0) {
       grouped += ",";
     }
-    grouped += whole[index] ?? "";
+    grouped += whole.charAt(index);
   }
-  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
-}
-
-function isDigits(text: string): boolean {
-  return /^\d*$/u.test(text);
+  return `${grouped}${text.slice(end)}`;
 }
 
 /** The chart caption's amount, in the ticks' own compact style so the two never disagree. */
@@ -85,7 +73,33 @@ const compactFormat = new Intl.NumberFormat("en-US", {
   roundingPriority: "lessPrecision",
 });
 
-/** The amount scaled by `scale`, as the chart's axis labels read. */
+/** The amount scaled by `scale`, in the chart's compact style. */
 export function compactText(shannons: bigint, scale: number): string {
   return compactFormat.format(Number(ccc.fixedPointToString(shannons)) * scale);
+}
+
+/**
+ * The axis labels' format: `compactText` padded to the most decimals any of `scales` shows.
+ * Right-aligned "1", "1.1" and "1.21" put their digits in different places; "1.00", "1.10"
+ * and "1.21" line up.
+ */
+export function tickFormat(
+  shannons: bigint,
+  scales: readonly number[],
+): (scale: number) => string {
+  const amount = Number(ccc.fixedPointToString(shannons));
+  const places = Math.max(
+    ...scales.map(
+      (scale) =>
+        compactFormat
+          .formatToParts(amount * scale)
+          .find(({ type }) => type === "fraction")?.value.length ?? 0,
+    ),
+  );
+  const format = new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+  });
+  return (scale) => format.format(amount * scale);
 }

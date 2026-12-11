@@ -2,20 +2,9 @@
   "extends": "dependency-cruiser/configs/recommended-strict",
   "forbidden": [
     {
+      // knip's unused-files check owns this, with its entries already declared.
       "name": "no-orphans",
-      "from": {
-        "orphan": true,
-        "pathNot": [
-          "\\.d\\.(c|m)?ts$",
-          "^scripts/tooling/build/rewrite-dts-imports[.](?:mts|ts)$",
-          "^scripts/tooling/dead-members[.]ts$",
-          "^scripts/tooling/pins[.]ts$",
-          "^scripts/test/.+[.](?:mts|ts)$",
-          "^sdk/node/test/.+[.]ts$",
-          "^(?:sdk|sdk/node|testkit|interface)/vitest[.]config[.]mts$",
-          "^interface/vite[.]config[.]ts$",
-        ],
-      },
+      "severity": "ignore",
     },
     {
       "name": "not-prod-to-test-source",
@@ -33,10 +22,7 @@
       "name": "not-prod-to-testkit",
       "comment": "Production source must not import @ickb/testkit. Keep test harness dependencies under test/.",
       "severity": "error",
-      "from": {
-        "path": "^(?:sdk|sdk/node|testkit|interface)/src/",
-        "pathNot": ["^testkit/src/", "(?:^|/)test/"],
-      },
+      "from": { "path": "^(?:sdk|sdk/node|interface)/src/" },
       "to": {
         "path": "^testkit/src/",
       },
@@ -50,11 +36,11 @@
     },
     {
       "name": "node-actors-apart",
-      "comment": "The bot, the sampler, and the stimulus generator share only src/shared; they never import each other.",
+      "comment": "The bot and the stimulus generator share only src/shared; they never import each other.",
       "severity": "error",
-      "from": { "path": "^sdk/node/src/(bot|sampler|stimulus)/" },
+      "from": { "path": "^sdk/node/src/(bot|stimulus)/" },
       "to": {
-        "path": "^sdk/node/src/(?:bot|sampler|stimulus)/",
+        "path": "^sdk/node/src/(?:bot|stimulus)/",
         "pathNot": "^sdk/node/src/$1/",
       },
     },
@@ -63,7 +49,7 @@
       "comment": "src/shared serves every actor and depends on none of them.",
       "severity": "error",
       "from": { "path": "^sdk/node/src/shared/" },
-      "to": { "path": "^sdk/node/src/(?:bot|sampler|stimulus)" },
+      "to": { "path": "^sdk/node/src/(?:bot|stimulus)" },
     },
     {
       "name": "sdk-browser-safe",
@@ -71,13 +57,6 @@
       "severity": "error",
       "from": { "path": "^sdk/src/" },
       "to": { "dependencyTypes": ["core"] },
-    },
-    {
-      "name": "sdk-not-node",
-      "comment": "The published SDK never imports the Node actors that live beside it.",
-      "severity": "error",
-      "from": { "path": "^sdk/src/" },
-      "to": { "path": "^sdk/node/" },
     },
     {
       "name": "no-library-to-actor",

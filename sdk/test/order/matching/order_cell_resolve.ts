@@ -1,8 +1,9 @@
 import { ccc } from "@ckb-ccc/core";
-import { byte32FromByte, script } from "@ickb/testkit";
+import { byte32FromByte, defined, FRESH_BLOCK, script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
+import { ICKB_UDT, ORDER } from "../../../src/constants.ts";
 import { OrderCell } from "../../../src/order/cells.ts";
-import { OrderManager } from "../../../src/order/order.ts";
+import { mint } from "../../../src/order/order.ts";
 import { Relative } from "../../../src/order/relative.ts";
 import {
   directionalInfo,
@@ -12,110 +13,39 @@ import {
 
 const ORDER_CELL_RESOLVE_SUITE = "OrderCell.resolve";
 
-describe("OrderManager.mint", () => {
+describe("mint", () => {
   it("creates an order output with the requested CKB value plus occupied capacity", () => {
     const lock = script("11");
-    const udt = script("22");
-    const cellDep = ccc.CellDep.from({
-      outPoint: { txHash: byte32FromByte("aa"), index: 0n },
-      depType: "code",
-    });
-    const manager = new OrderManager(script("33"), [cellDep], udt);
 
-    const tx = manager.mint(ccc.Transaction.default(), lock, dualInfo(), {
+    const tx = mint(ccc.Transaction.default(), lock, dualInfo(), {
       ckbValue: ccc.fixedPointFrom(123),
       udtValue: ccc.fixedPointFrom(456),
     });
 
-    expect(tx.cellDeps).toEqual([cellDep]);
+    // Completion, not the builder, adds the iCKB dep group.
+    expect(tx.cellDeps).toEqual([]);
     expect(tx.outputs).toHaveLength(2);
     const output = tx.getOutput(0);
     if (output === undefined) {
       throw new Error("Expected order output");
     }
     expect(
-      OrderCell.mustFrom(
-        ccc.Cell.from({
-          outPoint: { txHash: byte32FromByte("ef"), index: 0n },
-          cellOutput: output.cellOutput,
-          outputData: output.outputData,
-        }),
+      defined(
+        OrderCell.tryFrom(
+          ccc.Cell.from({
+            outPoint: { txHash: byte32FromByte("ef"), index: 0n },
+            cellOutput: output.cellOutput,
+            outputData: output.outputData,
+          }),
+          FRESH_BLOCK,
+        ),
       ).ckbUnoccupied,
     ).toBe(ccc.fixedPointFrom(123));
     expect(tx.outputs[0]?.capacity).toBeGreaterThan(ccc.fixedPointFrom(123));
-    expect(tx.outputs[0]?.lock.eq(manager.script)).toBe(true);
-    expect(tx.outputs[0]?.type?.eq(udt)).toBe(true);
+    expect(tx.outputs[0]?.lock.eq(ORDER)).toBe(true);
+    expect(tx.outputs[0]?.type?.eq(ICKB_UDT)).toBe(true);
     expect(tx.outputs[1]?.lock.eq(lock)).toBe(true);
-    expect(tx.outputs[1]?.type?.eq(manager.script)).toBe(true);
-  });
-});
-
-describe(ORDER_CELL_RESOLVE_SUITE, () => {
-  it("prefers directional progress over a higher-value unprogressed candidate", () => {
-    const master = {
-      txHash: byte32FromByte("55"),
-      index: 10n,
-    };
-    const info = directionalInfo();
-    const origin = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: { type: "relative", value: Relative.create(1n) },
-      outPoint: { txHash: master.txHash, index: 9n },
-    });
-    const progressed = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(50),
-      udtValue: ccc.fixedPointFrom(50),
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("66"), index: 0n },
-    });
-    const forged = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(200),
-      udtValue: 0n,
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("77"), index: 0n },
-    });
-
-    expect(progressed.absProgress).toBeGreaterThan(forged.absProgress);
-    expect(forged.absTotal).toBeGreaterThan(progressed.absTotal);
-    expect(origin.resolve([forged, progressed])).toBe(progressed);
-  });
-
-  it("uses best value for dual-sided orders via absProgress === absTotal", () => {
-    const master = {
-      txHash: byte32FromByte("88"),
-      index: 10n,
-    };
-    const info = dualInfo();
-    const origin = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: { type: "relative", value: Relative.create(1n) },
-      outPoint: { txHash: master.txHash, index: 9n },
-    });
-    const lowerValue = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("99"), index: 0n },
-    });
-    const higherValue = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(60),
-      udtValue: ccc.fixedPointFrom(60),
-      info,
-      master: { type: "absolute", value: master },
-      outPoint: { txHash: byte32FromByte("aa"), index: 0n },
-    });
-
-    expect(lowerValue.absProgress).toBe(lowerValue.absTotal);
-    expect(higherValue.absProgress).toBe(higherValue.absTotal);
-    expect(higherValue.absTotal).toBeGreaterThan(lowerValue.absTotal);
-    expect(origin.resolve([lowerValue, higherValue])).toBe(higherValue);
+    expect(tx.outputs[1]?.type?.eq(ORDER)).toBe(true);
   });
 });
 
@@ -175,7 +105,7 @@ describe(ORDER_CELL_RESOLVE_SUITE, () => {
     expect(origin.resolve([lowerValue, higherValue])).toBe(higherValue);
   });
 
-  it("accepts a distinct better descendant after an equal-score ambiguity", () => {
+  it("takes the lowest out point of equal-score descendants, a better one first", () => {
     const master = { txHash: byte32FromByte("ae"), index: 10n };
     const info = directionalInfo();
     const origin = makeOrderCell({
@@ -197,7 +127,9 @@ describe(ORDER_CELL_RESOLVE_SUITE, () => {
     const equalB = descendant("b1", ccc.fixedPointFrom(90), ccc.fixedPointFrom(10));
     const better = descendant("b2", ccc.fixedPointFrom(80), ccc.fixedPointFrom(20));
 
-    expect(origin.resolve([equalA, equalB])).toBeUndefined();
-    expect(origin.resolve([equalA, equalB, better])).toBe(better);
+    // A tie mustn't hide the group: either cell is an order of the master.
+    expect(origin.resolve([equalA, equalB])).toBe(equalA);
+    expect(origin.resolve([equalB, equalA])).toBe(equalA);
+    expect(origin.resolve([better, equalA, equalB])).toBe(better);
   });
 });

@@ -1,30 +1,25 @@
 import type { ccc } from "@ckb-ccc/core";
 import type { SupportedChain } from "../../../src/constants.ts";
 import { writeJsonLine } from "../shared/logging.ts";
-import type { RpcEndpointIdentity } from "../shared/runtime_config.ts";
+import type { ActorIdentity } from "../shared/runtime_config.ts";
 import type {
   BotDecision,
   BotStateSummary,
   BuildTransactionSkipReason,
 } from "./types.ts";
 
-/** Public identity of one bot process, emitted once its chain preflight passes. */
-interface BotIdentity {
-  address: string;
-  primaryLock: { codeHash: ccc.Hex; hashType: ccc.HashType; args: ccc.Hex };
-  rpcEndpoints: RpcEndpointIdentity[];
-}
-
 /**
- * The eight bot events, each carrying what is new at its step; one turn emits at most six. A turn emits `bot.turn.started`,
+ * The nine bot events, each carrying what is new at its step; one turn emits at most six. A turn emits `bot.turn.started`,
  * `bot.state.read`, then either `bot.decision.skipped` or `bot.transaction.built`,
- * `bot.transaction.sent`, and `bot.transaction.committed`; the process's first turn also
- * emits `bot.chain.preflight` after its start. Any failure ends the turn and the process
- * with `bot.turn.failed` instead. Every event of one turn carries its `runId`.
+ * `bot.transaction.sent`, and `bot.transaction.committed` or `bot.transaction.unresolved`;
+ * the process's first turn also emits `bot.chain.preflight` after its start. Any failure
+ * ends the turn and the process with `bot.turn.failed` instead. Every event of one turn
+ * carries its `runId`.
  */
 export type BotEvent =
   | { type: "bot.turn.started" }
-  | { type: "bot.chain.preflight"; identity: BotIdentity }
+  // Emitted once the chain preflight passes; the envelope names the chain.
+  | { type: "bot.chain.preflight"; identity: ActorIdentity }
   | ({ type: "bot.state.read" } & BotStateSummary)
   | {
       type: "bot.decision.skipped";
@@ -35,7 +30,10 @@ export type BotEvent =
   | {
       type: "bot.transaction.sent";
       txHash: ccc.Hex;
-      /** `broadcast_ambiguous` when the send failed after the hash was known; the wait continues. */
+      /**
+       * `broadcast_ambiguous` when the broadcast got no clear answer or was refused, with
+       * that failure as `error`; the commit continues.
+       */
       outcome: "broadcasted" | "broadcast_ambiguous";
       elapsedMs: number;
       error?: unknown;
@@ -45,9 +43,14 @@ export type BotEvent =
       txHash: ccc.Hex;
       elapsedMs: number;
     }
+  /** Still pending two minutes after the send, with no failure; the next turn rebuilds. */
+  | { type: "bot.transaction.unresolved"; txHash: ccc.Hex }
   | {
       type: "bot.turn.failed";
-      /** The thrown value; a terminal status after broadcast is the SDK's `TransactionWaitError`. */
+      /**
+       * The thrown value; a commit step that ends the turn is
+       * `Transaction <hash> <status or reason>`, the step as its cause.
+       */
       error: unknown;
     };
 

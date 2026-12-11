@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { focusManager, onlineManager } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { elementProps } from "../support/react.ts";
-import { inAct, renderHook, settle } from "../support/renderHook.ts";
+import { deferred, inAct, renderHook, settle } from "../support/renderHook.ts";
 import { walletConfigGateProps, walletSigner } from "./fixtures/data.ts";
 import {
   App,
+  queryClient,
   QuotePage,
   WalletConfigGate,
   type ActionLayout,
@@ -12,10 +14,16 @@ import {
 type GateProps = Parameters<typeof WalletConfigGate>[0];
 type GateElement = ReturnType<typeof WalletConfigGate>;
 
+afterEach(() => {
+  // eslint-disable-next-line sonarjs/no-undefined-argument -- Undefined returns focus to the browser's own signal.
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
+});
+
 describe("hook-based wallet config gate", () => {
   it("shows the connect step until the read lands, then renders the app once", async () => {
     const signer = walletSigner(false);
-    const connected = Promise.withResolvers<undefined>();
+    const connected = deferred<undefined>();
     signer.connect.mockReturnValueOnce(connected.promise);
     const props = walletConfigGateProps(signer);
     const { result, rerender, unmount } = await renderGate(props);
@@ -25,7 +33,7 @@ describe("hook-based wallet config gate", () => {
       action: "Connect wallet",
       disabled: true,
       isDone: false,
-      message: "JoyID may ask you to authorize this connection.",
+      message: "Approve the connection in JoyID.",
     });
     expect(connecting.onAction).toBeUndefined();
     // The draft and the wallet button stay live while the wallet is read.
@@ -48,24 +56,34 @@ describe("hook-based wallet config gate", () => {
     });
     const { walletConfig } = elementProps<Parameters<typeof App>[0]>(result.current);
     expect(walletConfig.address).toBe("ckt1recommended");
-    expect(walletConfig.accountLocks).toHaveLength(2);
-    expect(walletConfig.cccClient).toBe(signer.client);
 
     // The same signer and config read nothing again, however often the gate renders.
     await rerender({ ...props, text: "2" });
     await settle();
     // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() spy typed through ccc.Signer; the reference captures no `this`.
     expect(signer.connect).toHaveBeenCalledTimes(1);
-    // One read asks twice: for the wallet's address and, first of its account locks, its lock.
+    // One read asks once, for the wallet's address: the state read asks for the locks.
     // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() spy typed through ccc.Signer; the reference captures no `this`.
-    expect(signer.getRecommendedAddressObj).toHaveBeenCalledTimes(2);
+    expect(signer.getRecommendedAddressObj).toHaveBeenCalledTimes(1);
     expect(elementProps<Parameters<typeof App>[0]>(result.current).walletConfig).toBe(
       walletConfig,
     );
+    // Nor does the window regaining focus or the network coming back.
+    await inAct(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await settle();
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() spy typed through ccc.Signer; the reference captures no `this`.
+    expect(signer.getRecommendedAddressObj).toHaveBeenCalledTimes(1);
     await unmount();
   });
 
   it("shows the read's error with a retry that reads again, and skips connect when connected", async () => {
+    // The query cache logs each failed read.
+    const log = vi.spyOn(console, "error").mockReturnValue();
     const signer = walletSigner(true);
     signer.getRecommendedAddressObj.mockRejectedValueOnce(new Error("denied"));
     const { result, unmount } = await renderGate(walletConfigGateProps(signer));
@@ -73,14 +91,14 @@ describe("hook-based wallet config gate", () => {
 
     const failed = pendingAction(result.current);
     expect(failed).toMatchObject({
-      action: "Retry wallet data",
+      action: "Retry",
       disabled: false,
       isDone: true,
-      message: "⚠️ Unable to connect to JoyID: denied",
+      message: "⚠\u{FE0E} Couldn't connect to JoyID: denied",
     });
 
     // The retry's read is pending: the gate shows the connect step, not the old error.
-    const retried = Promise.withResolvers<unknown>();
+    const retried = deferred<unknown>();
     signer.getRecommendedAddressObj.mockReturnValueOnce(retried.promise);
     await inAct(() => {
       failed.onAction?.();
@@ -95,58 +113,49 @@ describe("hook-based wallet config gate", () => {
     });
     await settle();
     expect(result.current.type).toBe(App);
-    // Each failed read stopped at its first ask; the last retry asked twice.
+    // One ask per read: the failed one, the pending retry and the last retry.
     // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() spy typed through ccc.Signer; the reference captures no `this`.
-    expect(signer.getRecommendedAddressObj).toHaveBeenCalledTimes(4);
+    expect(signer.getRecommendedAddressObj).toHaveBeenCalledTimes(3);
     // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() spy typed through ccc.Signer; the reference captures no `this`.
     expect(signer.connect).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
     await unmount();
   });
 
-  it("shows the connect step, not the last account, while a new signer or config is read", async () => {
+  it("shows a new signer's account, never the old one, even when the old read lands last", async () => {
     const first = walletSigner(true);
     const second = walletSigner(true);
-    const props = walletConfigGateProps(first);
-    const { result, rerender, unmount } = await renderGate(props);
-    await settle();
-    expect(result.current.type).toBe(App);
-
-    for (const next of [
-      { ...props, signer: second },
-      { ...props, signer: second, rootConfig: { ...props.rootConfig } },
-    ]) {
-      const read = Promise.withResolvers<unknown>();
-      second.getRecommendedAddressObj.mockReturnValueOnce(read.promise);
-      await rerender(next);
-      expect(pendingAction(result.current).action).toBe("Connect wallet");
-      read.resolve(await first.getRecommendedAddressObj());
-      await settle();
-      expect(result.current.type).toBe(App);
-    }
-    await unmount();
-  });
-
-  it("drops a read that lands after the signer changed", async () => {
-    const first = walletSigner(true);
-    const second = walletSigner(true);
-    const firstAddress = Promise.withResolvers<unknown>();
+    const firstAddress = deferred<unknown>();
     first.getRecommendedAddressObj.mockReturnValueOnce(firstAddress.promise);
+    second.getRecommendedAddressObj.mockResolvedValueOnce({
+      toString: (): string => "ckt1second",
+    });
     const props = walletConfigGateProps(first);
     const { result, rerender, unmount } = await renderGate(props);
 
     await rerender({ ...props, signer: second });
     await settle();
-    expect(
-      elementProps<Parameters<typeof App>[0]>(result.current).walletConfig.signer,
-    ).toBe(second);
+    const shown = (): Parameters<typeof App>[0]["walletConfig"] =>
+      elementProps<Parameters<typeof App>[0]>(result.current).walletConfig;
+    expect(shown()).toMatchObject({ signer: second, address: "ckt1second" });
 
     // The first signer's read lands last; taking it would show the wrong account.
-    firstAddress.resolve(await second.getRecommendedAddressObj());
+    firstAddress.resolve({ toString: (): string => "ckt1first" });
     await settle();
-    expect(result.current.type).toBe(App);
-    expect(
-      elementProps<Parameters<typeof App>[0]>(result.current).walletConfig.signer,
-    ).toBe(second);
+    expect(shown()).toMatchObject({ signer: second, address: "ckt1second" });
+    // The landed read, shown nowhere, leaves the cache in a timer of its own.
+    await settle();
+
+    // Back on the first signer, its read is not the one that landed unseen: it reads again,
+    // showing the connect step meanwhile.
+    const again = deferred<unknown>();
+    first.getRecommendedAddressObj.mockReturnValueOnce(again.promise);
+    await rerender(props);
+    expect(pendingAction(result.current).action).toBe("Connect wallet");
+    again.resolve({ toString: (): string => "ckt1first" });
+    await settle();
+    expect(shown()).toMatchObject({ signer: first, address: "ckt1first" });
     await unmount();
   });
 });
@@ -161,5 +170,7 @@ function pendingAction(element: GateElement): Parameters<typeof ActionLayout>[0]
 async function renderGate(
   props: GateProps,
 ): ReturnType<typeof renderHook<GateProps, GateElement>> {
-  return renderHook((current: GateProps) => WalletConfigGate(current), props);
+  return renderHook((current: GateProps) => WalletConfigGate(current), props, {
+    queryClient,
+  });
 }

@@ -1,81 +1,17 @@
 import { ccc } from "@ckb-ccc/core";
 import { byte32FromByte, capacityCell, script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
+import { ORDER } from "../../../src/constants.ts";
 import { Info } from "../../../src/order/info.ts";
-import { OrderMatcher } from "../../../src/order/matcher.ts";
-import { OrderManager } from "../../../src/order/order.ts";
+import { addMatch, isOrder, melt, mint } from "../../../src/order/order.ts";
 import { Ratio } from "../../../src/order/ratio.ts";
-import { makeUdtToCkbOrder, resolvedOrderGroup } from "./support/order_match_helpers.ts";
+import { resolvedOrderGroup } from "./support/order_match_helpers.ts";
 import { makeOrderCell } from "./support/order_order_helpers.ts";
 
-const ORDER_SCRIPT = script("11");
-const UDT_SCRIPT = script("22");
 const OWNER_LOCK = script("33");
-const WRONG_MANAGER_ERROR = "does not match this order manager";
-const EXPECTED_MATCHER_ERROR = "Expected order to be matchable";
 
-describe("OrderMatcher", () => {
-  registerOrderMatcherMinimumTests();
-});
-
-function registerOrderMatcherMinimumTests(): void {
-  it("rejects UDT-to-CKB partials below the converted CKB minimum", () => {
-    const order = makeUdtToCkbOrder();
-    const matcher = OrderMatcher.from(resolvedOrderGroup(order), false, 0n);
-
-    const belowMinimum = matcher?.match(1n);
-    const atMinimum = matcher?.match(3n);
-
-    expect(belowMinimum?.partials).toHaveLength(0);
-    expect(atMinimum?.partials).toHaveLength(1);
-    expect(atMinimum?.partials[0]?.ckbOut).toBe(ccc.fixedPointFrom(200) + 3n);
-    expect(atMinimum?.partials[0]?.udtOut).toBe(ccc.fixedPointFrom(100) - 7n);
-  });
-
-  it("allows full consumption when the remaining CKB match is below the default minimum", () => {
-    const order = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(50),
-      udtValue: ccc.fixedPointFrom(50),
-      info: Info.create(false, { ckbScale: 1n, udtScale: 1n }),
-      master: {
-        type: "absolute",
-        value: {
-          txHash: byte32FromByte("33"),
-          index: 1n,
-        },
-      },
-      outPoint: {
-        txHash: byte32FromByte("45"),
-        index: 0n,
-      },
-    });
-    const matcher = OrderMatcher.from(resolvedOrderGroup(order), false, 0n);
-
-    if (matcher === undefined) {
-      throw new Error(EXPECTED_MATCHER_ERROR);
-    }
-    expect(matcher.bMaxMatch).toBeLessThan(order.data.info.getCkbMinMatch());
-    expect(matcher.bMinMatch).toBe(matcher.bMaxMatch);
-
-    const match = matcher.match(matcher.bMaxMatch);
-
-    expect(match.partials).toHaveLength(1);
-    expect(match.partials[0]?.ckbOut).toBe(matcher.bMaxOut);
-  });
-}
-
-describe("OrderManager no-op transaction helpers", () => {
+describe("order no-op transaction helpers", () => {
   it("recognizes master cells and handles no-op matches and melts", () => {
-    const manager = new OrderManager(
-      ORDER_SCRIPT,
-      [
-        ccc.CellDep.from({
-          outPoint: { txHash: byte32FromByte("aa"), index: 0n },
-          depType: "code",
-        }),
-      ],
-      UDT_SCRIPT,
-    );
     const master = masterCell();
     const order = makeOrderCell({
       ckbUnoccupied: ccc.fixedPointFrom(1000),
@@ -85,73 +21,31 @@ describe("OrderManager no-op transaction helpers", () => {
       outPoint: { txHash: byte32FromByte("55"), index: 0n },
     });
 
-    expect(manager.isOrder(order.cell)).toBe(true);
-    expect(manager.isOrder(master)).toBe(false);
-    expect(manager.isOrder(capacityCell(61n, ORDER_SCRIPT, "57"))).toBe(false);
-    // Nothing to match or melt needs no order script dep either.
+    expect(isOrder(order.cell)).toBe(true);
+    expect(isOrder(master)).toBe(false);
+    expect(isOrder(capacityCell(61n, ORDER, "57"))).toBe(false);
     const empty = ccc.Transaction.default().toBytes();
     expect(
-      manager
-        .addMatch(ccc.Transaction.default(), {
-          ckbDelta: 0n,
-          udtDelta: 0n,
-          partials: [],
-        })
-        .toBytes(),
+      addMatch(ccc.Transaction.default(), {
+        ckbDelta: 0n,
+        udtDelta: 0n,
+        partials: [],
+      }).toBytes(),
     ).toEqual(empty);
-    expect(manager.melt(ccc.Transaction.default(), []).toBytes()).toEqual(empty);
+    expect(melt(ccc.Transaction.default(), []).toBytes()).toEqual(empty);
   });
 });
 
-describe("OrderManager match and melt transaction helpers", () => {
-  registerMatchMeltSuccessTests();
+describe("order match and melt transaction helpers", () => {
   registerMintTransactionValidationTests();
   registerMatchAccountingValidationTests();
   registerMatchPartialValidationTests();
-  registerMeltGroupValidationTests();
 });
-
-function registerMatchMeltSuccessTests(): void {
-  it("adds match partials and melt inputs for selected groups", () => {
-    const manager = new OrderManager(
-      ORDER_SCRIPT,
-      [
-        ccc.CellDep.from({
-          outPoint: { txHash: byte32FromByte("aa"), index: 0n },
-          depType: "code",
-        }),
-      ],
-      UDT_SCRIPT,
-    );
-    const order = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      info: Info.create(true, { ckbScale: 1n, udtScale: 1n }),
-      master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("55"), index: 0n },
-    });
-    const group = resolvedOrderGroup(order);
-
-    const matched = manager.addMatch(ccc.Transaction.default(), {
-      ckbDelta: 0n,
-      udtDelta: 0n,
-      partials: [{ group, ckbOut: order.ckbValue, udtOut: order.udtValue }],
-    });
-    const melted = manager.melt(ccc.Transaction.default(), [group]);
-
-    expect(matched.cellDeps).toHaveLength(1);
-    expect(matched.inputs).toHaveLength(1);
-    expect(matched.outputs).toHaveLength(1);
-    expect(melted.inputs).toHaveLength(2);
-  });
-}
 
 function registerMintTransactionValidationTests(): void {
   it("fails closed if mint output append cannot be observed", () => {
-    const manager = new OrderManager(ORDER_SCRIPT, [], UDT_SCRIPT);
-
     expect(() => {
-      manager.mint(
+      mint(
         new UnobservableOutputTransaction(),
         OWNER_LOCK,
         Info.create(true, { ckbScale: 1n, udtScale: 1n }),
@@ -164,23 +58,22 @@ function registerMintTransactionValidationTests(): void {
   });
 
   it("rejects invalid mint data before adding order outputs", () => {
-    const manager = new OrderManager(ORDER_SCRIPT, [], UDT_SCRIPT);
     const info = Info.create(true, { ckbScale: 1n, udtScale: 1n });
 
     expect(() =>
-      manager.mint(ccc.Transaction.default(), OWNER_LOCK, info, {
+      mint(ccc.Transaction.default(), OWNER_LOCK, info, {
         ckbValue: -1n,
         udtValue: 1n,
       }),
     ).toThrow("ckbValue invalid, negative");
     expect(() =>
-      manager.mint(ccc.Transaction.default(), OWNER_LOCK, info, {
+      mint(ccc.Transaction.default(), OWNER_LOCK, info, {
         ckbValue: 1n,
         udtValue: -1n,
       }),
-    ).toThrow("udtValue invalid, negative");
+    ).toThrow("struct.udtValue - NumLike out of uint128 bounds");
     expect(() =>
-      manager.mint(
+      mint(
         ccc.Transaction.default(),
         OWNER_LOCK,
         Info.from({
@@ -196,7 +89,6 @@ function registerMintTransactionValidationTests(): void {
 
 function registerMatchAccountingValidationTests(): void {
   it("rejects mismatched aggregate deltas without mutating the transaction", () => {
-    const manager = new OrderManager(ORDER_SCRIPT, [], UDT_SCRIPT);
     const order = makeOrderCell({
       ckbUnoccupied: ccc.fixedPointFrom(1000),
       udtValue: 10n,
@@ -212,7 +104,7 @@ function registerMatchAccountingValidationTests(): void {
       [0n, 1n],
     ] as const) {
       expect(() =>
-        manager.addMatch(tx, {
+        addMatch(tx, {
           ckbDelta,
           udtDelta,
           partials: [
@@ -231,7 +123,6 @@ function registerMatchAccountingValidationTests(): void {
 
 function registerMatchPartialValidationTests(): void {
   it("rejects fabricated match partials", () => {
-    const manager = new OrderManager(ORDER_SCRIPT, [], UDT_SCRIPT);
     const order = makeOrderCell({
       ckbUnoccupied: ccc.fixedPointFrom(1000),
       udtValue: 10n,
@@ -239,28 +130,10 @@ function registerMatchPartialValidationTests(): void {
       master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
       outPoint: { txHash: byte32FromByte("55"), index: 0n },
     });
-    const foreign = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      info: Info.create(true, { ckbScale: 1n, udtScale: 1n }),
-      lock: script("99"),
-      master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("56"), index: 0n },
-    });
     const group = resolvedOrderGroup(order);
-    const foreignGroup = resolvedOrderGroup(foreign);
 
     expect(() =>
-      manager.addMatch(ccc.Transaction.default(), {
-        ckbDelta: 0n,
-        udtDelta: 0n,
-        partials: [
-          { group: foreignGroup, ckbOut: foreign.ckbValue, udtOut: foreign.udtValue },
-        ],
-      }),
-    ).toThrow(WRONG_MANAGER_ERROR);
-    expect(() =>
-      manager.addMatch(ccc.Transaction.default(), {
+      addMatch(ccc.Transaction.default(), {
         ckbDelta: 0n,
         udtDelta: 0n,
         partials: [{ group, ckbOut: -1n, udtOut: order.udtValue }],
@@ -268,14 +141,14 @@ function registerMatchPartialValidationTests(): void {
     ).toThrow("negative CKB output");
     // Only a negative amount is malformed here; the chain judges the capacity.
     expect(() =>
-      manager.addMatch(ccc.Transaction.default(), {
+      addMatch(ccc.Transaction.default(), {
         ckbDelta: order.ckbValue,
         udtDelta: 0n,
         partials: [{ group, ckbOut: 0n, udtOut: order.udtValue }],
       }),
     ).not.toThrow();
     expect(() =>
-      manager.addMatch(ccc.Transaction.default(), {
+      addMatch(ccc.Transaction.default(), {
         ckbDelta: 0n,
         udtDelta: 0n,
         partials: [{ group, ckbOut: order.ckbValue, udtOut: -1n }],
@@ -284,53 +157,10 @@ function registerMatchPartialValidationTests(): void {
   });
 }
 
-function registerMeltGroupValidationTests(): void {
-  it("builds the transaction of a matcher's fill from the resolver's group", () => {
-    const manager = new OrderManager(ORDER_SCRIPT, [], UDT_SCRIPT);
-    const order = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 0n,
-      info: Info.from({
-        ckbToUdt: { ckbScale: 1n, udtScale: 1n },
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog: 0,
-      }),
-      master: { type: "absolute", value: { txHash: byte32FromByte("77"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("5b"), index: 0n },
-    });
-    const fill = OrderMatcher.from(resolvedOrderGroup(order), true, 0n)?.match(
-      ccc.fixedPointFrom(1000),
-    );
-    if (fill === undefined) {
-      throw new Error("expected a fill");
-    }
-
-    expect(fill.partials).toHaveLength(1);
-    expect(manager.addMatch(ccc.Transaction.default(), fill).inputs).toHaveLength(1);
-  });
-
-  it("rejects melt groups from a different manager", () => {
-    const manager = new OrderManager(ORDER_SCRIPT, [], UDT_SCRIPT);
-    const foreignOrder = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(1000),
-      udtValue: 0n,
-      info: Info.create(true, { ckbScale: 1n, udtScale: 1n }),
-      lock: script("99"),
-      master: { type: "absolute", value: { txHash: byte32FromByte("66"), index: 1n } },
-      outPoint: { txHash: byte32FromByte("58"), index: 0n },
-    });
-    const foreignOrderGroup = resolvedOrderGroup(foreignOrder);
-
-    expect(() => manager.melt(ccc.Transaction.default(), [foreignOrderGroup])).toThrow(
-      WRONG_MANAGER_ERROR,
-    );
-  });
-}
-
 function masterCell(): ccc.Cell {
   return ccc.Cell.from({
     outPoint: { txHash: byte32FromByte("66"), index: 1n },
-    cellOutput: { capacity: 61n, lock: OWNER_LOCK, type: ORDER_SCRIPT },
+    cellOutput: { capacity: 61n, lock: OWNER_LOCK, type: ORDER },
     outputData: "0x",
   });
 }

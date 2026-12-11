@@ -1,111 +1,92 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { groupDigits } from "../shared/figures.ts";
 import type { SendableTx, TxInfo } from "../shared/utils.ts";
-import { noCollectionMessage, noRequestMessage } from "./transaction.ts";
 
 /** What the action section knows beside the preview itself. */
 export interface ActionFlags {
   readonly amount: bigint | undefined;
   readonly amountError: string;
-  readonly destinationError: string;
   readonly failure: string;
+  readonly confirmation: string;
   readonly hasCollectable: boolean;
+  /**
+   * A withdrawal or order stays after the next collection: the intent line says so. Either
+   * holds CKB, so the SDK's `ckbConverting` above zero tells.
+   */
   readonly hasConverting: boolean;
-  readonly hasDestination: boolean;
+  /** An attempt is under way and shows its own message. */
   readonly isFrozen: boolean;
-  readonly isPreparing: boolean;
   readonly isStateFetching: boolean;
-  readonly isTxPreviewFetching: boolean;
+  /** The preview for the typed amount is being built, or its amount is still settling. */
+  readonly isPreviewPreparing: boolean;
   readonly message: string;
-  readonly unavailableMessage: string;
 }
 
 /** Resolves the status message shown beside the conversion action button. */
 export function actionMessage(preview: TxInfo | undefined, flags: ActionFlags): string {
-  const { amount, amountError, destinationError, failure, hasDestination } = flags;
+  const { amount, amountError, failure } = flags;
   if (failure !== "") {
     return failureMessage(failure);
   }
 
-  if (flags.isFrozen || flags.isPreparing) {
+  if (flags.confirmation !== "") {
+    return flags.confirmation;
+  }
+
+  if (flags.isFrozen) {
     return flags.message;
   }
 
   if (amount === undefined) {
-    return amountError === ""
-      ? "Finish entering the amount."
-      : failureMessage(amountError);
-  }
-
-  if (!hasDestination) {
-    return destinationError === ""
-      ? "Checking the destination address..."
-      : failureMessage(destinationError);
+    return failureMessage(amountError);
   }
 
   if (flags.isStateFetching) {
-    return "Refreshing wallet data...";
+    return "Refreshing...";
   }
 
-  if (flags.isTxPreviewFetching) {
-    return amount > 0n ? "Checking conversion request..." : "Checking converted funds...";
+  // No preview is one coming: a build reports its refusals as data.
+  if (flags.isPreviewPreparing || preview === undefined) {
+    return "Preparing...";
   }
 
-  return previewMessage(preview, flags, flags.unavailableMessage);
+  return previewMessage(preview, flags);
 }
 
 function previewMessage(
-  preview: TxInfo | undefined,
+  preview: TxInfo,
   {
     hasCollectable,
     hasConverting,
   }: Pick<ActionFlags, "hasCollectable" | "hasConverting">,
-  unavailableMessage: string,
 ): string {
-  if (preview === undefined) {
-    return `${unavailableMessage}.`;
-  }
   if (!preview.ok) {
-    // The preview lags the typed amount by the settle delay, so an availability error is
-    // worded for the amount on screen, not the one the preview was built for.
-    return isAvailabilityMessage(preview.error)
-      ? `${unavailableMessage}.`
-      : failureMessage(preview.error);
+    if (preview.reason !== "nothing-to-collect") {
+      return failureMessage(preview.error);
+    }
+    // Nothing to collect is no failure: it shows without the warning sign. With nothing
+    // converting either, nothing will become collectable, so "yet" would promise what never
+    // comes: the empty field only lacks an amount.
+    return hasConverting ? preview.error : "Enter an amount";
   }
   return transactionIntentMessage(preview, hasCollectable, hasConverting);
 }
 
-/**
- * Another address as the destination means leaving this wallet: the sweep is the
- * transaction, always at amount zero, so it replaces the collect-only intent; converting
- * positions stay, and a sweep the input limit cut short asks for another run.
- */
-function transactionIntentMessage(
-  txInfo: Pick<SendableTx, "conversionKind" | "move" | "orderOccupiedCapacity">,
+export function transactionIntentMessage(
+  txInfo: SendableTx,
   hasCollectable: boolean,
   hasConverting: boolean,
 ): string {
-  const { move } = txInfo;
-  if (move !== undefined) {
-    return [
-      `Sends all CKB and iCKB in this wallet to ${move.to}, without converting.`,
-      collectableNotice(hasCollectable),
-      "Funds still converting stay here: collect them from this wallet later.",
-      move.isComplete ? "" : "Run it again until everything has been sent.",
-    ]
-      .filter((text) => text !== "")
-      .join(" ");
-  }
   // The button reads the same whether a position stays or not, and the balance row alone was
   // missed, so the collect-only line names which case this is.
   if (txInfo.conversionKind === "collect-only") {
     return hasConverting
       ? "Collects what is ready, the rest keeps converting."
-      : "Collects everything that was converting.";
+      : "Collects all converted funds.";
   }
   return [
     conversionIntentText(txInfo.conversionKind),
-    cellSpaceText(txInfo.orderOccupiedCapacity),
+    cellSpaceText(txInfo.cellSpace),
     collectableNotice(hasCollectable),
   ]
     .filter((text) => text !== "")
@@ -113,44 +94,19 @@ function transactionIntentMessage(
 }
 
 /**
- * The frozen preview's message: what the signed transaction does, then the ask. Releasing
- * the preview clears it; both callers have already cleared the message by then.
+ * A failure as the status line shows it, after a warning sign. U+FE0E asks for the sign's
+ * text glyph, in the line's own colour: the emoji form was a yellow tile off the palette.
  */
-export function confirmPreviewMessage(
-  preview:
-    { txInfo: SendableTx; hasCollectable: boolean; hasConverting: boolean } | undefined,
-): string {
-  if (preview === undefined) {
-    return "";
-  }
-  return [
-    transactionIntentMessage(
-      preview.txInfo,
-      preview.hasCollectable,
-      preview.hasConverting,
-    ),
-    "Confirm the transaction in your wallet.",
-  ]
-    .filter((text) => text !== "")
-    .join(" ");
-}
-
-function failureMessage(failure: string): string {
-  return `⚠️ ${failure}`;
-}
-
-function isAvailabilityMessage(message: string): boolean {
-  return message === noCollectionMessage || message === noRequestMessage;
+export function failureMessage(failure: string): string {
+  return `⚠\u{FE0E} ${failure}`;
 }
 
 /**
- * The balance row counts an order's cells as converting, so a 2,000 CKB order read 2,295 CKB
- * converting and then 295 CKB collectable; this names that part before signing.
+ * The balance rows count a conversion's cells with its amount, so a 2,000 CKB order read
+ * 2,295 CKB converting and then 295 CKB collectable; this names that part before signing.
  */
-function cellSpaceText(occupied: bigint | undefined): string {
-  return occupied === undefined
-    ? ""
-    : `Includes ${groupDigits(ccc.fixedPointToString(occupied))} CKB of cell space, returned when collected.`;
+function cellSpaceText(cellSpace: bigint): string {
+  return `Also sets aside ${groupDigits(ccc.fixedPointToString(cellSpace))} CKB of cell space, returned when you collect.`;
 }
 
 function collectableNotice(hasCollectable: boolean): string {
@@ -164,30 +120,21 @@ function collectableNotice(hasCollectable: boolean): string {
 export function conversionIntentText(
   kind: Exclude<NonNullable<SendableTx["conversionKind"]>, "collect-only">,
 ): string {
-  // What the signed transaction does, in the user's terms. "Below" is the "Ready:" line,
-  // the SDK's latest-of-everything estimate, pending positions included, so the mixed case
-  // points at it for both parts and no sentence calls it one part's date.
+  // What the signed transaction does, in the user's terms. The "Ready:" line dates it.
   const intent: Record<
     Exclude<NonNullable<SendableTx["conversionKind"]>, "collect-only">,
     string
   > = {
-    direct: "Converts at a fixed time, shown below.",
-    order: "Converts when a bot fills it, estimated below.",
-    "direct-plus-order":
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below.",
+    // A dust order reads like any order: for the tiny remainder of a large withdrawal,
+    // naming its discounted terms spent a sentence on a negligible part.
+    order: "Converts when a bot fills it.",
+    "direct-plus-order": "Part converts at a fixed time, the rest when a bot fills it.",
   };
 
   return intent[kind];
 }
 
-export function actionLabel(
-  amount: bigint | undefined,
-  hasCollectable: boolean,
-  isMove: boolean,
-): string {
-  if (isMove) {
-    return "send all CKB and iCKB";
-  }
+export function actionLabel(amount: bigint | undefined, hasCollectable: boolean): string {
   if (amount === 0n && hasCollectable) {
     return "collect converted funds";
   }
@@ -195,33 +142,38 @@ export function actionLabel(
   return "request conversion";
 }
 
-export function unavailableConversionMessage(amount: bigint): string {
-  if (amount > 0n) {
-    return noRequestMessage;
-  }
+const relativeTime = new Intl.RelativeTimeFormat("en-US");
 
-  return noCollectionMessage;
+/** A date the "Ready:" label weighs: a converting position's, or the previewed conversion's. */
+export interface Converting {
+  readonly readyAt: Date;
+  readonly isLate?: boolean;
 }
 
-const relativeTime = new Intl.RelativeTimeFormat("en-US", { numeric: "always" });
-
-/** Completes the "Ready:" label: "now" or "in 3 days". */
-export function timeUntilMaturity(
-  estimatedMaturity: bigint,
-  tipTimestamp: bigint,
-): string {
-  const remaining = estimatedMaturity - tipTimestamp;
-  if (remaining <= 0n) {
-    return "now";
+/**
+ * Completes the "Ready:" label. With nothing converting, "collectable". While the latest
+ * date is ahead, the time left, from `now`: the dates stay put across reads, so the label
+ * counts down. Past it, "taking longer than usual" while an order is late, else "any
+ * moment".
+ */
+export function readyLabel(converting: readonly Converting[], now: number): string {
+  if (converting.length === 0) {
+    return "collectable";
+  }
+  const remaining = Math.max(...converting.map(({ readyAt }) => readyAt.getTime())) - now;
+  if (remaining <= 0) {
+    return converting.some(({ isLate }) => isLate === true)
+      ? "taking longer than usual"
+      : "any moment";
   }
 
-  const minute = 60_000n;
-  if (remaining <= 90n * minute) {
+  const minute = 60_000;
+  if (remaining <= 90 * minute) {
     return inUnits(remaining, minute, "minute");
   }
 
-  const hour = 60n * minute;
-  const day = 24n * hour;
+  const hour = 60 * minute;
+  const day = 24 * hour;
   if (remaining <= day) {
     return inUnits(remaining, hour, "hour");
   }
@@ -231,9 +183,9 @@ export function timeUntilMaturity(
 
 /** `remaining` milliseconds in whole units of `size`, rounded up. */
 function inUnits(
-  remaining: bigint,
-  size: bigint,
+  remaining: number,
+  size: number,
   unit: Intl.RelativeTimeFormatUnit,
 ): string {
-  return relativeTime.format(Number((remaining + size - 1n) / size), unit);
+  return relativeTime.format(Math.ceil(remaining / size), unit);
 }

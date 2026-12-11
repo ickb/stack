@@ -1,11 +1,13 @@
 import { ccc } from "@ckb-ccc/core";
-import type { StubCell } from "@ickb/testkit";
-import { describe, expect, it, vi } from "vitest";
+import type { StubCell, StubTransactionRecord } from "@ickb/testkit";
+import { describe, expect, it } from "vitest";
 import {
   byte32FromByte,
   capacityCell,
-  committedTransactionResponse,
   composedClient,
+  defined,
+  GENESIS_HEADERS,
+  genesisHeader,
   headerLike,
   offlineTestnetClient,
   outPoint,
@@ -15,12 +17,17 @@ import {
 } from "../src/index.ts";
 
 describe("byte32FromByte", () => {
-  it("creates a repeated 32-byte hex string", () => {
-    expect(byte32FromByte("ab")).toBe(`0x${"ab".repeat(32)}`);
-  });
-
   it("rejects non-byte hex input", () => {
     expect(() => byte32FromByte("abc")).toThrow("Expected exactly one byte");
+  });
+});
+
+describe("defined", () => {
+  it("passes a value through and refuses a missing one", () => {
+    expect(defined(0)).toBe(0);
+    expect(() => {
+      defined(undefined);
+    }).toThrow("Expected a defined value");
   });
 });
 
@@ -41,15 +48,6 @@ describe("cell fixtures", () => {
 });
 
 describe("transaction fixtures", () => {
-  it("creates committed responses", () => {
-    const tx = ccc.Transaction.from({ outputs: [] });
-    const response = committedTransactionResponse(tx, { blockNumber: 7n });
-
-    expect(response.transaction.hash()).toBe(tx.hash());
-    expect(response.status).toBe("committed");
-    expect(response.blockNumber).toBe(7n);
-  });
-
   it("creates transaction-with-header fixtures", () => {
     const header = headerLike({ number: 9n });
     const result = transactionWithHeader(header);
@@ -60,71 +58,12 @@ describe("transaction fixtures", () => {
 });
 
 describe("StubClient", () => {
-  it("delegates configured handlers", async () => {
-    const cell = capacityCell(1n, script("44"), "55");
-    const getCell = vi.fn(async (): Promise<ccc.Cell | undefined> => {
-      await Promise.resolve();
-      return cell;
-    });
-    const client = new StubClient({ addressPrefix: "ckt", getCell });
-
-    await expect(client.getCell(outPoint("66"))).resolves.toBe(cell);
-    expect(client.addressPrefix).toBe("ckt");
-    expect(getCell).toHaveBeenCalledTimes(1);
-  });
-
   it("keeps default fallback handlers and cache overrides", () => {
     const cache = new TestCache();
     const client = new StubClient({ cache });
 
     expect(client.cache).toBe(cache);
     expect(client.addressPrefix).toBe("ckt");
-  });
-
-  it("assigns constructor handlers for declared client methods", async () => {
-    const tip = headerLike({ number: 11n });
-    const sendTransactionDry: ccc.Client["sendTransactionDry"] = vi.fn(
-      async (): ReturnType<ccc.Client["sendTransactionDry"]> => {
-        await Promise.resolve();
-        return 0n;
-      },
-    );
-    const getTipHeader = vi.fn(async (): Promise<ccc.ClientBlockHeader> => {
-      await Promise.resolve();
-      return tip;
-    });
-    const client = new StubClient({ getTipHeader, sendTransactionDry });
-
-    await expect(client.getTipHeader()).resolves.toBe(tip);
-    expect(client.sendTransactionDry).toBe(sendTransactionDry);
-  });
-
-  it("delegates transaction and header handlers", async () => {
-    const transaction = committedTransactionResponse(ccc.Transaction.default());
-    const withHeader = transactionWithHeader(headerLike({ number: 3n }));
-    const header = headerLike({ number: 4n });
-    const client = new StubClient({
-      getTransaction: async (): ReturnType<ccc.Client["getTransaction"]> => {
-        await Promise.resolve();
-        return transaction;
-      },
-      getTransactionWithHeader: async (): ReturnType<
-        ccc.Client["getTransactionWithHeader"]
-      > => {
-        await Promise.resolve();
-        return withHeader;
-      },
-      getHeaderByNumber: async (): ReturnType<ccc.Client["getHeaderByNumber"]> => {
-        await Promise.resolve();
-        return header;
-      },
-    });
-
-    await expect(client.getTransaction(byte32FromByte("99"))).resolves.toBe(transaction);
-    await expect(client.getTransactionWithHeader(byte32FromByte("99"))).resolves.toBe(
-      withHeader,
-    );
-    await expect(client.getHeaderByNumber(4n)).resolves.toBe(header);
   });
 });
 
@@ -165,6 +104,21 @@ describe("StubClient network boundary", () => {
     await expect(client.findCellsPaged(searchKey, "asc", 1)).rejects.toThrow(
       "Offline test client received get_cells",
     );
+  });
+
+  it("answers header 0 with the real testnet genesis and no other header", async () => {
+    const client = new StubClient({});
+
+    await expect(client.getHeaderByNumber(0n)).resolves.toEqual(genesisHeader("testnet"));
+    await expect(client.getHeaderByNumber(1n)).rejects.toThrow(
+      "Offline test client received get_header_by_number",
+    );
+    // Only the header read answers for block 0.
+    await expect(client.getBlockByNumber(0n)).rejects.toThrow(
+      "Offline test client received get_block_by_number",
+    );
+    expect(genesisHeader("testnet").hash).toBe(GENESIS_HEADERS.testnet.hash);
+    expect(genesisHeader("mainnet").hash).toBe(GENESIS_HEADERS.mainnet.hash);
   });
 
   it("keeps the offline client off the network", async () => {
@@ -238,6 +192,46 @@ describe("StubClient cells", () => {
       third.outPoint.txHash,
     ]);
     expect(rest.last_cursor).toBe("0x3");
+  });
+});
+
+describe("StubClient transactions", () => {
+  it("serves raw grouped get_transactions pages, and none without a handler", async () => {
+    const record = (byte: string, isInput: boolean): StubTransactionRecord => ({
+      txHash: byte32FromByte(byte),
+      blockNumber: 7n,
+      txIndex: 2n,
+      cells: [{ isInput, cellIndex: 1n }],
+    });
+    const client = new StubClient({
+      transactions: (): readonly StubTransactionRecord[] => [
+        record("11", false),
+        record("22", true),
+        record("33", false),
+      ],
+    });
+    const key = {
+      script: script("44"),
+      scriptType: "lock",
+      scriptSearchMode: "exact",
+      groupByTransaction: true,
+    } as const;
+
+    const first = await client.findTransactionsPaged(key, "desc", 2);
+    const rest = await client.findTransactionsPaged(key, "desc", 2, first.lastCursor);
+
+    expect(first).toEqual({
+      lastCursor: "0x2",
+      transactions: [record("11", false), record("22", true)],
+    });
+    expect(rest).toEqual({ lastCursor: "0x3", transactions: [record("33", false)] });
+    await expect(
+      new StubClient({}).findTransactionsPaged(key, "desc", 2),
+    ).rejects.toThrow("Offline test client received get_transactions");
+    // The handler answers its own method only.
+    await expect(client.getTipHeader()).rejects.toThrow(
+      "Offline test client received get_tip_header",
+    );
   });
 });
 

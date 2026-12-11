@@ -62,13 +62,8 @@ function checkedUintLE(byteLength: number): ccc.Codec<ccc.NumLike, ccc.Num> {
 }
 
 function normalizeInteger(numLike: ccc.NumLike): ccc.Num {
-  if (typeof numLike === "number") {
-    if (!Number.isFinite(numLike) || !Number.isInteger(numLike)) {
-      throw new TypeError("NumLike must be a finite integer");
-    }
-    if (!Number.isSafeInteger(numLike)) {
-      throw new TypeError("NumLike number must be a safe integer");
-    }
+  if (typeof numLike === "number" && !Number.isSafeInteger(numLike)) {
+    throw new TypeError("NumLike number must be a safe integer");
   }
   try {
     return ccc.numFrom(numLike);

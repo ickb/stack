@@ -4,7 +4,9 @@ import path from "node:path";
 const roots = process.argv.slice(2);
 
 if (roots.length === 0) {
-  throw new Error("Usage: node scripts/rewrite-dts-imports.ts <dist-dir> [...]");
+  throw new Error(
+    "Usage: node scripts/tooling/build/rewrite-dts-imports.ts <dist-dir> [...]",
+  );
 }
 
 for (const root of roots) {

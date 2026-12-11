@@ -9,9 +9,11 @@ import { shuffled } from "../shared/shuffle.ts";
 
 /**
  * Named bound on matched partials: the completion walk can shrink withdrawals to fit the
- * DAO output limit but never a fixed match, so the match keeps room for the rest.
+ * DAO output limit but never a fixed match, so the match keeps room for the rest. Each is
+ * one input of the 90 a plan may add beside the projection's shares (sdk/src/conversion/
+ * projection.ts).
  */
-const MAX_MATCH_PARTIALS = 58;
+export const MAX_MATCH_PARTIALS = 58;
 
 /** One turn's match and how it was chosen. */
 export interface TurnMatch extends Match {
@@ -29,7 +31,10 @@ export interface TurnMatch extends Match {
  * The turn's match, one fill at a time: from the balances, take the fill that returns
  * most per unit of value paid, then again from the balances it leaves, until nothing
  * returns or the partial cap is reached. A fill is sized to the largest payment the
- * balances cover, and returns its exchange value net of ten fees, the buffer for the
+ * balances cover; the contract rounds each take down, so now and then a smaller payment
+ * gains where that one nets zero, by less than one shannon or one iCKB base unit, and the
+ * order is skipped that turn (sdk/node/docs/matching.md#sizing-and-rounding). A fill
+ * returns its exchange value net of ten fees, the buffer for the
  * rebalancing it commits the bot to, so dust never ranks above zero. Nothing is taken
  * that the balances cannot pay: buyers and sellers fund each other only across steps,
  * whole orders beyond the balances wait for a later turn, and losing orders are never
@@ -54,18 +59,13 @@ export function matchTurn({
 }): TurnMatch {
   const fee = partialOrderFee(orders, feeRate);
   const cost = fillCost(fee, exchangeRatio);
-  const pool = [
-    ...new Map(
-      orders.map((group) => [group.order.cell.outPoint.toHex(), group]),
-    ).values(),
-  ];
   const matchers = shuffled(
-    pool.flatMap((group) =>
+    orders.flatMap((group) =>
       [true, false].flatMap(
         (isCkb2Udt) => OrderMatcher.from(group, isCkb2Udt, fee) ?? [],
       ),
     ),
-    seededRandom(seed),
+    seededKeys(seed),
   );
   const match: TurnMatch = {
     ckbDelta: 0n,
@@ -127,13 +127,17 @@ export function seedOf(blockHash: ccc.Hex): number {
   return Number(BigInt(blockHash) & 0xff_ff_ff_ffn);
 }
 
-/** Uniform numbers in [0, 1) from a 32-bit seed (mulberry32), so a turn is replayable. */
-function seededRandom(seed: number): () => number {
+/**
+ * Uniform 32-bit integers from a 32-bit seed (mulberry32), so a turn is replayable. They
+ * only order the shuffle, so mulberry32's last step, a division into [0, 1) that keeps
+ * the order, is left out.
+ */
+function seededKeys(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d_2b_79_f5) >>> 0;
     let t = Math.imul(state ^ (state >>> 15), state | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    return (t ^ (t >>> 14)) >>> 0;
   };
 }

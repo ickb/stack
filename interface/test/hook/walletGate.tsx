@@ -1,27 +1,22 @@
 import { ccc } from "@ckb-ccc/ccc";
 import { StubClient } from "@ickb/testkit";
-import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { childElements, elementProps, firstElement } from "../support/react.ts";
+import { elementProps } from "../support/react.ts";
 import { inAct, renderHook } from "../support/renderHook.ts";
 import {
   connectionInfoKey,
   quoteState,
-  quoteStateQuery,
   rootConfig,
   selectedChainKey,
   signerInfo,
 } from "./fixtures/data.ts";
 import { connectorMock } from "./fixtures/environment.ts";
 import {
-  chainFromClient,
+  clients,
   LandingPage,
-  mainnetClient,
+  queryClient,
   SwitchingWalletNetwork,
-  testnetClient,
-  TestnetHint,
-  UnsupportedNetwork,
   WalletConfigGate,
   WalletGate,
   type ActionLayout,
@@ -33,8 +28,12 @@ type LandingProps = Parameters<typeof LandingPage>[0];
 describe("hook-based wallet gate", () => {
   it("selects wallet gate branches from connector and signer state", async () => {
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckt" });
-    const { result, rerender, unmount } = await renderHook(() => WalletGate(), undefined);
-    const landing = firstElement(childElements(result.current));
+    const { result, rerender, unmount } = await renderHook(
+      () => WalletGate(),
+      undefined,
+      { queryClient },
+    );
+    const landing = result.current;
     expect(landing.type).toBe(LandingPage);
     // The draft starts empty, converting CKB to iCKB.
     expect(elementProps<LandingProps>(landing)).toMatchObject({
@@ -43,13 +42,15 @@ describe("hook-based wallet gate", () => {
     });
     // The chain follows the connector's client and is saved, and a client change closes
     // the connector's modal.
+    expect(elementProps<LandingProps>(landing).rootConfig.chain).toBe("testnet");
     expect(globalThis.localStorage.getItem(selectedChainKey)).toBe("testnet");
     expect(connectorMock.ccc.close).toHaveBeenCalledTimes(1);
 
-    // The saved chain does not override the client's.
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckb" });
     await rerender(undefined);
-    expect(firstElement(childElements(result.current)).type).toBe(LandingPage);
+    const mainnetLanding = result.current;
+    expect(mainnetLanding.type).toBe(LandingPage);
+    expect(elementProps<LandingProps>(mainnetLanding).rootConfig.chain).toBe("mainnet");
     expect(globalThis.localStorage.getItem(selectedChainKey)).toBe("mainnet");
     expect(connectorMock.ccc.close).toHaveBeenCalledTimes(2);
 
@@ -59,13 +60,6 @@ describe("hook-based wallet gate", () => {
     await rerender(undefined);
     expect(result.current.type).toBe(WalletConfigGate);
     expect(connectorMock.ccc.close).toHaveBeenCalledTimes(2);
-
-    connectorMock.signer = signerInfo(ccc.SignerType.CKB, "ckb-dev");
-    connectorMock.ccc.client = new StubClient({ addressPrefix: "ckb-dev" });
-    await rerender(undefined);
-    expect(result.current.type).toBe(UnsupportedNetwork);
-    // An unsupported network keeps the last supported choice for the next visit.
-    expect(globalThis.localStorage.getItem(selectedChainKey)).toBe("mainnet");
 
     connectorMock.signer = signerInfo(ccc.SignerType.CKB, "ckt");
     connectorMock.ccc.client = new StubClient({ addressPrefix: "ckb" });
@@ -90,11 +84,11 @@ describe("hook-based wallet gate", () => {
   });
 
   it("connects at once without a saved connection", async () => {
-    const props = landingProps("mainnet", { data: quoteState() });
+    const props = landingProps("mainnet", { data: quoteState(), isError: false });
     const { result, unmount } = await renderHook(LandingPage, props);
 
     expect(landingView(result.current)).toMatchObject({ action: "Connect wallet" });
-    expect(landingView(result.current).message).toMatch(/^This is an estimate\./u);
+    expect(landingView(result.current).message).toMatch(/^Estimate only\./u);
     expect(elementProps<LandingProps>(result.current)).toMatchObject({
       chain: "mainnet",
       isCkb2Udt: true,
@@ -113,22 +107,32 @@ describe("hook-based wallet gate", () => {
     vi.useFakeTimers();
     saveConnection();
     const props = landingProps("testnet", { data: undefined, isError: false });
-    const { result, unmount } = await renderHook(LandingPage, props);
+    const { result, rerender, unmount } = await renderHook(LandingPage, props);
     expect(landingView(result.current).message).toMatch(
-      /^Loading live exchange rate\.\.\. This is an estimate\./u,
+      /^Loading exchange rate\.\.\. Estimate only\./u,
+    );
+    await rerender({ ...props, quoteStateQuery: { data: undefined, isError: true } });
+    expect(landingView(result.current).message).toMatch(
+      /^Couldn't load the exchange rate\. Retrying\.\.\. Estimate only\./u,
     );
 
     await inAct(() => {
       landingView(result.current).open();
     });
-    expect(landingView(result.current).action).toBe("Restoring Testnet wallet");
+    expect(landingView(result.current)).toMatchObject({
+      action: "Restoring wallet",
+      isDone: false,
+    });
     expect(props.open).not.toHaveBeenCalled();
 
     await inAct(() => {
       vi.runAllTimers();
     });
     expect(props.open).toHaveBeenCalledTimes(1);
-    expect(landingView(result.current).action).toBe("Connect wallet");
+    expect(landingView(result.current)).toMatchObject({
+      action: "Connect wallet",
+      isDone: true,
+    });
     await unmount();
   });
 
@@ -151,25 +155,24 @@ describe("hook-based wallet gate", () => {
     await inAct(() => {
       landingView(result.current).selectChain("mainnet");
     });
-    expect(lendsClient(props, mainnetClient)).toBe(true);
+    expect(lendsClient(props, clients.mainnet)).toBe(true);
     expect(landingView(result.current).action).toBe("Connect wallet");
     await inAct(() => {
       vi.runAllTimers();
     });
     expect(props.open).not.toHaveBeenCalled();
-    expect(renderToStaticMarkup(<TestnetHint />)).toContain("Need testnet CKB?");
     await unmount();
   });
 
   it("ends a restore left on another chain when connecting without a saved connection", async () => {
     vi.useFakeTimers();
     saveConnection();
-    const mainnet = landingProps("mainnet", { data: quoteState() });
+    const mainnet = landingProps("mainnet", { data: quoteState(), isError: false });
     const { result, rerender, unmount } = await renderHook(LandingPage, mainnet);
     await inAct(() => {
       landingView(result.current).open();
     });
-    // The wallet modal, not the tabs, switches the chain; the connection is then forgotten.
+    // The wallet modal switches the chain; the connection is then forgotten.
     await rerender({ ...mainnet, rootConfig: rootConfig("testnet") });
     globalThis.localStorage.setItem(connectionInfoKey, "");
     await inAct(() => {
@@ -185,36 +188,12 @@ describe("hook-based wallet gate", () => {
     expect(mainnet.open).toHaveBeenCalledTimes(1);
     await unmount();
   });
-
-  it("connects and selects a chain when localStorage acquisition throws", async () => {
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      get: () => {
-        throw new Error("blocked");
-      },
-    });
-    const gate = await renderHook(() => WalletGate(), undefined);
-    expect(firstElement(childElements(gate.result.current)).type).toBe(LandingPage);
-    await gate.unmount();
-
-    const props = landingProps("mainnet", { data: quoteState() });
-    const { result, unmount } = await renderHook(LandingPage, props);
-    await inAct(() => {
-      landingView(result.current).open();
-    });
-    expect(props.open).toHaveBeenCalledTimes(1);
-    await inAct(() => {
-      landingView(result.current).selectChain("testnet");
-    });
-    expect(lendsClient(props, testnetClient)).toBe(true);
-    await unmount();
-  });
 });
 
 /** The landing page's props, one object so every re-render sees the same config. */
 function landingProps(
   chain: RootConfig["chain"],
-  liveQuote: Parameters<typeof quoteStateQuery>[0],
+  quoteStateQuery: LandingProps["quoteStateQuery"],
 ): LandingProps & {
   open: ReturnType<typeof vi.fn<() => void>>;
   setClient: ReturnType<typeof vi.fn<(client: unknown) => void>>;
@@ -227,7 +206,7 @@ function landingProps(
     setIsCkb2Udt: vi.fn<(value: boolean) => void>(),
     text: "1",
     setText: vi.fn<(value: string) => void>(),
-    quoteStateQuery: quoteStateQuery(liveQuote),
+    quoteStateQuery,
   };
 }
 
@@ -250,7 +229,8 @@ function lendsClient(
 /** What the landing page hands its header and action. */
 function landingView(element: ReactElement): {
   action: string;
-  message: string;
+  isDone: boolean;
+  message: ReactNode;
   open: () => void;
   selectChain: (chain: RootConfig["chain"]) => void;
 } {
@@ -260,6 +240,7 @@ function landingView(element: ReactElement): {
   const layout = elementProps<Parameters<typeof ActionLayout>[0]>(action);
   return {
     action: layout.action,
+    isDone: layout.isDone,
     message: layout.message,
     open: (): void => {
       layout.onAction?.();
@@ -269,14 +250,3 @@ function landingView(element: ReactElement): {
     ).selectChain,
   };
 }
-
-describe("chainFromClient", () => {
-  it("maps supported CCC client prefixes to stack chains", () => {
-    expect(chainFromClient(new StubClient({ addressPrefix: "ckb" }))).toBe("mainnet");
-    expect(chainFromClient(new StubClient({ addressPrefix: "ckt" }))).toBe("testnet");
-  });
-
-  it("rejects unsupported prefixes so client and signer chains must agree", () => {
-    expect(chainFromClient(new StubClient({ addressPrefix: "ckb-dev" }))).toBeUndefined();
-  });
-});

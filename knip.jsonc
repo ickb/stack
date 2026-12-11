@@ -2,24 +2,21 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": [
-        "scripts/{tooling/build/rewrite-dts-imports,tooling/pins}.ts!",
-        // Development only: it runs Stryker, a devDependency.
-        "scripts/tooling/mutate-changed.ts",
-        "scripts/test/**/*.ts",
-      ],
+      "entry": ["scripts/tooling/build/rewrite-dts-imports.ts!", "scripts/test/**/*.ts"],
       "includeEntryExports": true,
       "project": ["scripts/**/*.ts", "!scripts/test/**!", "*.config.{ts,mts}"],
     },
     // `!` marks production entries and files: `knip --production` runs in the gate.
     "sdk": {
-      "project": ["src/**/*.ts!", "test/**/*.ts"],
+      // The README examples: exported for readers, imported by no module.
+      "entry": ["examples/*.ts"],
+      "project": ["src/**/*.ts!", "test/**/*.ts", "examples/*.ts"],
     },
     "testkit": {
       "project": ["src/**/*.ts!", "test/**/*.ts"],
     },
     "sdk/node": {
-      "entry": ["src/{bot,sampler,stimulus}.ts!"],
+      "entry": ["src/{bot,stimulus}.ts!"],
       "project": ["src/**/*.ts!", "test/**/*.ts"],
     },
     "interface": {

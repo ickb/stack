@@ -10,16 +10,6 @@ export interface JsonLogRecord {
   [key: string]: JsonLogValue;
 }
 
-/** Writes one turn as one JSON line, `type` first like the bot's events. */
-export function logExecution(type: string, executionLog: object, startTime: Date): void {
-  writeJsonLine({
-    type,
-    timestamp: startTime.toISOString(),
-    ...executionLog,
-    elapsedMs: Date.now() - startTime.getTime(),
-  });
-}
-
 /** Writes a record as one JSON line to stdout. */
 export function writeJsonLine(record: object): void {
   process.stdout.write(`${JSON.stringify(toJsonLogRecord(record))}\n`);
@@ -75,10 +65,9 @@ function entriesLogValue(value: object, ancestors: WeakSet<object>): JsonLogReco
   }
   if ("stack" in value) {
     // An error's identifying fields are non-enumerable, so `Object.entries` misses them.
+    // An absent field reads undefined, which the JSON line drops.
     for (const key of ["name", "message", "stack", "cause"]) {
-      if (key in value) {
-        logged[key] = toJsonLogValue(Reflect.get(value, key), ancestors);
-      }
+      logged[key] = toJsonLogValue(Reflect.get(value, key), ancestors);
     }
   }
   return logged;

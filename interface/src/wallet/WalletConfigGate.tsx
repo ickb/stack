@@ -1,27 +1,24 @@
 import type { ccc } from "@ckb-ccc/ccc";
-import { signerAccountLocks } from "@ickb/sdk";
 
-import { useEffect, useState, type JSX } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { JSX } from "react";
 import { ActionLayout } from "../action/ActionLayout.tsx";
+import { failureMessage } from "../action/actionStatus.ts";
 import App from "../app/App.tsx";
-import type { QuoteState } from "../app/queries.ts";
+import { objectIdentityKey, type QuoteState } from "../app/queries.ts";
 import { errorMessageOf, type RootConfig, type WalletConfig } from "../shared/utils.ts";
 import { PendingDashboard } from "../view/Dashboard.tsx";
 import { QuotePage } from "../view/QuotePage.tsx";
 
-/** One read of the signer's address and locks, tagged with what it was read for. */
-type WalletConfigRead = Readonly<
-  { rootConfig: RootConfig; signer: ccc.Signer; attempt: number } & (
-    { config: WalletConfig } | { error: unknown }
-  )
->;
-
 /**
  * Reads the signer-bound wallet config once per signer, then renders the connected app.
  *
- * @remarks The connector hands out a new signer when the wallet switches account, and
- * nothing else changes the address, so the signer is the only freshness boundary; a
- * background refetch would only remount the app under the user.
+ * @remarks A wallet that switches account while connected gets a new signer from the
+ * connector, and so a new read. A disconnect unmounts this gate, and with no cache time
+ * the read goes with it, so a reconnect reads again even when the connector reuses the same
+ * signer object for another account. Within a mount the signer is the only freshness
+ * boundary: the read never goes stale, since a background refetch would only remount the
+ * app under the user, and a stale-only refetch on focus or reconnect then never fires.
  */
 export default function WalletConfigGate({
   rootConfig,
@@ -45,42 +42,29 @@ export default function WalletConfigGate({
   quoteState?: QuoteState;
 }>): JSX.Element {
   const draft = { isCkb2Udt, setIsCkb2Udt, text, setText };
-  const [attempt, setAttempt] = useState(0);
-  const [read, setRead] = useState<WalletConfigRead>();
-  useEffect(() => {
-    const cancelled = new AbortController();
-    const readOnce = async (): Promise<WalletConfigRead> => {
-      try {
-        return {
-          rootConfig,
-          signer,
-          attempt,
-          config: await readWalletConfig(rootConfig, signer),
-        };
-      } catch (error: unknown) {
-        return { rootConfig, signer, attempt, error };
-      }
-    };
-    void (async (): Promise<void> => {
-      const result = await readOnce();
-      if (!cancelled.signal.aborted) {
-        setRead(result);
-      }
-    })();
-    return (): void => {
-      cancelled.abort();
-    };
-  }, [rootConfig, signer, attempt]);
+  const walletConfigQuery = useQuery({
+    queryKey: [
+      rootConfig.chain,
+      objectIdentityKey(rootConfig.cccClient),
+      objectIdentityKey(signer),
+      // Any name apart from the other queries' keys works.
+      // Stryker disable next-line StringLiteral: see above.
+      "walletConfig",
+    ],
+    queryFn: async () => readWalletConfig(rootConfig.chain, signer),
+    // A refetch on tab focus replaced the script objects, which remounted the action view
+    // during signing.
+    staleTime: Infinity,
+    gcTime: 0,
+    // A declined connection is the user's answer: Retry asks again.
+    retry: false,
+  });
 
-  const current =
-    read?.rootConfig === rootConfig && read.signer === signer && read.attempt === attempt
-      ? read
-      : undefined;
-  if (current !== undefined && "config" in current) {
+  if (walletConfigQuery.data !== undefined) {
     return (
       <App
         {...{ walletName, openWallet, ...draft, quoteState }}
-        walletConfig={current.config}
+        walletConfig={walletConfigQuery.data}
       />
     );
   }
@@ -93,24 +77,26 @@ export default function WalletConfigGate({
         <PendingDashboard chain={rootConfig.chain} {...{ walletName, openWallet }} />
       }
       action={
-        current === undefined ? (
+        walletConfigQuery.error === null ? (
           <ActionLayout
             action="Connect wallet"
             disabled={true}
             isDone={false}
-            message={`${walletName} may ask you to authorize this connection.`}
+            message={`Approve the connection in ${walletName}.`}
             fee="..."
             maturity="..."
           />
         ) : (
           <ActionLayout
-            action="Retry wallet data"
+            action="Retry"
             disabled={false}
             isDone={true}
             onAction={() => {
-              setAttempt((count) => count + 1);
+              void walletConfigQuery.refetch();
             }}
-            message={`⚠️ Unable to connect to ${walletName}: ${errorMessageOf(current.error)}`}
+            message={failureMessage(
+              `Couldn't connect to ${walletName}: ${errorMessageOf(walletConfigQuery.error)}`,
+            )}
             fee="..."
             maturity="..."
           />
@@ -121,18 +107,15 @@ export default function WalletConfigGate({
 }
 
 async function readWalletConfig(
-  rootConfig: RootConfig,
+  chain: RootConfig["chain"],
   signer: ccc.Signer,
 ): Promise<WalletConfig> {
   if (!(await signer.isConnected())) {
     await signer.connect();
   }
-  const recommendedAddressObj = await signer.getRecommendedAddressObj();
   return {
-    ...rootConfig,
-    cccClient: signer.client,
+    chain,
     signer,
-    address: recommendedAddressObj.toString(),
-    accountLocks: await signerAccountLocks(signer),
+    address: (await signer.getRecommendedAddressObj()).toString(),
   };
 }

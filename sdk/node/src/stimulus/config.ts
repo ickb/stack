@@ -1,8 +1,9 @@
 import { ccc } from "@ckb-ccc/core";
-import { DEFAULT_ORDER_FEE_BASE } from "../../../src/conversion/estimate.ts";
 import type { ConversionDirection } from "../../../src/conversion/types.ts";
+import { DEFAULT_ORDER_FEE_BASE } from "../../../src/order/conversion.ts";
 import {
   optionalEnv,
+  parseUnsignedEnv,
   readRuntimeConfigEnv,
   type RuntimeConfig,
 } from "../shared/runtime_config.ts";
@@ -48,13 +49,9 @@ export function readStimulusOverride(env: NodeJS.ProcessEnv): Override {
   }
   const fee = optionalEnv(env, "STIMULUS_FEE");
   if (fee !== undefined) {
-    const numerator = parseUnsigned(fee, "STIMULUS_FEE");
-    if (numerator >= DEFAULT_ORDER_FEE_BASE) {
-      throw new Error(
-        `Invalid env STIMULUS_FEE: expected less than ${DEFAULT_ORDER_FEE_BASE.toString()}`,
-      );
-    }
-    override.fee = numerator;
+    override.fee = parseUnsignedEnv("STIMULUS_FEE", fee, {
+      below: DEFAULT_ORDER_FEE_BASE,
+    });
   }
   return override;
 }
@@ -79,11 +76,4 @@ function parseAmount(value: string): bigint {
     );
   }
   return ccc.fixedPointFrom(value);
-}
-
-function parseUnsigned(value: string, name: string): bigint {
-  if (!/^(?:0|[1-9]\d*)$/u.test(value)) {
-    throw new Error(`Invalid env ${name}: expected an unsigned integer`);
-  }
-  return BigInt(value);
 }

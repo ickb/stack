@@ -1,7 +1,7 @@
-import { ccc } from "@ckb-ccc/core";
+import type { ccc } from "@ckb-ccc/core";
 import { BOT_LOCK_UP, depositMaturity } from "../dao.ts";
-import type { IckbDepositCell } from "../logic.ts";
-import type { OrderCell, OrderGroup } from "../order/cells.ts";
+import type { DepositCell } from "../logic.ts";
+import type { OrderGroup } from "../order/cells.ts";
 import { fillsWhole } from "../order/fill.ts";
 import type { Info } from "../order/info.ts";
 import { ckbFromUdt } from "../udt.ts";
@@ -9,10 +9,11 @@ import { ceilDiv, compareBigInt, type ValueComponents } from "../utils/utils.ts"
 import type { SystemState } from "./types.ts";
 
 /**
- * Input accepted by maturity estimation, either a live order cell or raw order data plus values.
+ * Input accepted by maturity estimation, either an order on the book or raw order data plus
+ * values for one about to be placed.
  */
 export type MaturityOrderInput =
-  | OrderCell
+  | OrderGroup
   | {
       info: Info;
       amounts: ValueComponents;
@@ -25,85 +26,82 @@ export type MaturityOrderInput =
 export const BOT_TURN_MS = 10n * 60n * 1000n;
 
 /**
- * The estimated fill time of an order on the book or about to be placed, zero when it is
- * already fulfilled. `takenDeposits` are the pool deposits the same plan withdraws
- * directly, which cannot fill its order leg too. Dual-ratio orders never reach here: the
- * scan drops them.
+ * The estimated fill time of an order on the book or about to be placed. `takenDeposits`
+ * are the pool deposits the same plan withdraws directly, which cannot fill its order leg
+ * too. Dual-ratio orders never reach here: the scan drops them.
+ *
+ * @remarks An order on the book counts from its request's block, one about to be placed
+ * from the tip, so a date stays put from one read to the next and a preview reads as the
+ * order will once placed.
  */
 export function maturity(
   o: MaturityOrderInput,
   system: SystemState,
-  takenDeposits: readonly IckbDepositCell[] = [],
+  takenDeposits: readonly DepositCell[] = [],
 ): bigint {
-  const { info, amounts, self } = maturityOrderParts(o);
-  const isCkb2Udt = info.isCkb2Udt();
-  const amount = isCkb2Udt ? amounts.ckbValue : amounts.udtValue;
-  if (amount === 0n) {
-    return 0n;
-  }
-
-  return isCkb2Udt
-    ? ckbToIckbOrderMaturity(info, amount, system, self)
-    : ickbToCkbOrderMaturity(info, amount, system, takenDeposits, self);
-}
-
-/** The order's terms, and its own out point when it is already on the book. */
-function maturityOrderParts(o: MaturityOrderInput): {
-  info: Info;
-  amounts: ValueComponents;
-  self: ccc.OutPoint | undefined;
-} {
   if ("info" in o) {
-    return { ...o, self: undefined };
+    const { info, amounts } = o;
+    const anchor = system.tip.timestamp;
+    return info.isCkb2Udt()
+      ? ckbToIckbOrderMaturity(amounts.ckbValue, anchor, system)
+      : ickbToCkbOrderMaturity(info, amounts.udtValue, anchor, system, takenDeposits);
   }
-
-  return {
-    info: o.data.info,
-    amounts: { ckbValue: o.ckbUnoccupied, udtValue: o.udtValue },
-    self: o.cell.outPoint,
-  };
+  const { info } = o.order.data;
+  const anchor = o.header.timestamp;
+  return info.isCkb2Udt()
+    ? ckbToIckbOrderMaturity(o.origin.ckbUnoccupied, anchor, system)
+    : ickbToCkbOrderMaturity(
+        info,
+        o.order.udtValue,
+        anchor,
+        system,
+        takenDeposits,
+        o.master.outPoint,
+      );
 }
 
 /**
  * A buyer waits for the bot to mint: the bot mints one cap-sized deposit per turn once its
  * iCKB inventory is spent, and the inventory is unknown here, so the wait is one turn plus
- * one per whole cap of positive net CKB demand (this request and buyers priced at least
- * as well, less the iCKB sellers bring in). The model does not measure the bot's funds.
+ * one per whole cap of what the request asked, counted from it. The book is not read: a
+ * queue model read at each tip moved every date with every read. The model does not
+ * measure the bot's funds.
  */
 function ckbToIckbOrderMaturity(
-  info: Info,
   amount: bigint,
+  anchor: bigint,
   system: SystemState,
-  self: ccc.OutPoint | undefined,
 ): bigint {
-  // An equal price counts as ahead: the bot fills ties in an order of its own choosing.
-  const buyersAhead = fillableOrders(system, true, self)
-    .filter((group) => group.order.data.info.ckbToUdt.compare(info.ckbToUdt) <= 0)
-    .reduce((ckb, group) => ckb + group.order.ckbUnoccupied, 0n);
-  const sellers = fillableOrders(system, false, self).reduce(
-    (udt, group) => udt + group.udtValue,
-    0n,
-  );
-  const demand = amount + buyersAhead - ckbFromUdt(sellers, system.exchangeRatio);
-  const turns = 1n + ccc.numMax(demand, 0n) / system.depositCapacity;
-  return system.tip.timestamp + BOT_TURN_MS * turns;
+  return anchor + BOT_TURN_MS * (1n + amount / system.depositCapacity);
 }
 
 /**
- * A seller waits for CKB: one deposit's worth of assumed working capital, zeroed when
- * another fillable seller has sat beyond the threshold, plus dated pool supply. Return
- * the first date covering demand, plus a turn. Insufficient supply falls back to the last
- * date; this can understate an above-par ask's wait for further DAO growth.
+ * A seller waits for CKB: one deposit's worth of assumed working capital at the anchor,
+ * zeroed when a fillable seller, this one included, has sat beyond the threshold, plus
+ * dated pool supply. Return the first date covering demand, plus a turn. Insufficient
+ * supply falls back to the last date, which waits on no DAO growth: the pool always covers
+ * an ask at or below par, and an ask above par is never fillable whole, so it is collectable and
+ * never dated here. `self` is the order's master when it is on the book: the master names
+ * the order for its whole life, where the order cell moves with every fill. The bot's
+ * balance isn't read: naming an operator wallet in a published library would turn a key
+ * rotation into an SDK release. Left out, so the date runs optimistic under sustained
+ * selling: requests already in flight; wallet plans withdrawing up to seven days ahead
+ * (WALLET_LOCK_UP) while the bot looks an hour ahead; a deposit rolling a cycle while the
+ * bot is down; the iCKB the bot keeps per claim cluster.
  */
 function ickbToCkbOrderMaturity(
   info: Info,
   amount: bigint,
+  anchor: bigint,
   system: SystemState,
-  takenDeposits: readonly IckbDepositCell[],
-  self: ccc.OutPoint | undefined,
+  takenDeposits: readonly DepositCell[],
+  self?: ccc.OutPoint,
 ): bigint {
-  const sellers = fillableOrders(system, false, self);
-  const sellersAhead = sellers
+  const fillableSellers = system.orderBook.filter((group) =>
+    fillsWhole(group, false, system.exchangeRatio, system.feeRate),
+  );
+  const sellersAhead = fillableSellers
+    .filter((group) => self === undefined || !group.master.outPoint.eq(self))
     .filter((group) => info.udtToCkb.compare(group.order.data.info.udtToCkb) <= 0)
     .reduce((udt, group) => udt + group.udtValue, 0n);
   // The CKB an order has already received belongs to its earlier fills; what it still
@@ -114,10 +112,11 @@ function ickbToCkbOrderMaturity(
   const taken = new Set(takenDeposits.map((deposit) => deposit.cell.outPoint.toHex()));
   const steps = [
     {
-      ckbValue: sellers.some((group) => sits(group, system))
+      // This order counts too: a seller the bot keeps leaving shows the shortage as well.
+      ckbValue: fillableSellers.some((group) => sits(group, system))
         ? 0n
         : system.depositCapacity,
-      at: system.tip.timestamp,
+      at: anchor,
     },
     // A claim the bot can no longer request in time rolls a cycle: the bot's rule, not the
     // caller's, since the bot is the one making the requests.
@@ -132,7 +131,7 @@ function ickbToCkbOrderMaturity(
       .toSorted((left, right) => compareBigInt(left.at, right.at)),
   ];
   let supply = 0n;
-  let at = system.tip.timestamp;
+  let at = anchor;
   for (const step of steps) {
     supply += step.ckbValue;
     at = step.at;
@@ -143,25 +142,13 @@ function ickbToCkbOrderMaturity(
   return at + BOT_TURN_MS;
 }
 
-/** The book orders the bot would take whole in the given direction, this one aside. */
-function fillableOrders(
-  system: SystemState,
-  isCkb2Udt: boolean,
-  self: ccc.OutPoint | undefined,
-): OrderGroup[] {
-  return system.orderPool.filter(
-    (group) =>
-      (self === undefined || !group.order.cell.outPoint.eq(self)) &&
-      fillsWhole(group, isCkb2Udt, system.exchangeRatio, system.feeRate),
-  );
-}
-
 /**
- * Whether the order has been on the book for more than an eighth of an epoch in blocks,
- * about three ten-minute turns: the bot has seen it and left it. A turn alone left no
- * margin, since an order placed just after a turn waits a turn to be seen, and a failed
- * turn adds the restart delay.
+ * Whether the order has gone unfilled for more than an eighth of an epoch in blocks, about
+ * three ten-minute turns, since it was placed or last filled: the bot has seen it and left
+ * it. A turn alone left no margin, since an order placed just after a turn waits a turn to
+ * be seen, and a failed turn adds the restart delay. Counting from the last fill keeps an
+ * order the bot fills a little every turn from reading as a shortage.
  */
-function sits(group: OrderGroup, { tip }: SystemState): boolean {
-  return tip.number - group.blockNumber > tip.epoch.denominator / 8n;
+export function sits(group: OrderGroup, { tip }: SystemState): boolean {
+  return tip.number - group.order.blockNumber > tip.epoch.denominator / 8n;
 }

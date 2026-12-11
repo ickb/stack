@@ -1,3 +1,4 @@
+import type { ccc } from "@ckb-ccc/core";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { SupportedChain } from "../../../src/constants.ts";
@@ -14,6 +15,13 @@ export interface RpcEndpointIdentity {
   protocol: "http:" | "https:" | "ws:" | "wss:";
   hostname: string;
   port: string;
+}
+
+/** Public identity of an actor process, as its journal shows it: who acts, through which endpoints. */
+export interface ActorIdentity {
+  address: string;
+  primaryLock: { codeHash: ccc.Hex; hashType: ccc.HashType; args: ccc.Hex };
+  rpcEndpoints: RpcEndpointIdentity[];
 }
 
 /** Runtime configuration read from one prefix of environment variables. */
@@ -72,10 +80,10 @@ export async function readRuntimeConfigEnv(
     throw invalidEnvError(keyFile.name);
   }
   // Commas only: a space around a URL is refused like any whitespace in it. Each process
-  // shuffles them: CCC's fallback moves on only after a transport error and then stays, so
-  // a node that answers badly (an error body, a lagging tip) would otherwise fail every turn
-  // of every restart from the same first URL. Math.random suffices: nothing needs the order
-  // unpredictable.
+  // shuffles them: CCC's fallback moves on only after a transport error or a non-2xx HTTP
+  // status and then stays, so a node that answers badly (a JSON-RPC error, which CKB sends
+  // under HTTP 200, or a lagging tip) would otherwise fail every turn of every restart from
+  // the same first URL. Math.random suffices: nothing needs the order unpredictable.
   // Stryker disable next-line StringLiteral: split never returns an empty list.
   const [first = "", ...rest] = shuffled(rpcUrl.value.split(","), Math.random);
   const rpcUrls: [string, ...string[]] = [first, ...rest];
@@ -96,6 +104,28 @@ interface EnvValue {
 export function optionalEnv(env: NodeJS.ProcessEnv, name: string): string | undefined {
   const value = env[name];
   return value === "" ? undefined : value;
+}
+
+/**
+ * An unsigned decimal integer from an env value, at least `min` and under `below` when given.
+ * The error names the variable and the range, never the value.
+ */
+export function parseUnsignedEnv(
+  name: string,
+  value: string,
+  { min = 0n, below }: { min?: bigint; below?: bigint } = {},
+): bigint {
+  const parsed = /^(?:0|[1-9]\d*)$/u.test(value) ? BigInt(value) : -1n;
+  // A bigint compared with undefined is false, so the `below` guard is for the types alone.
+  // Stryker disable next-line ConditionalExpression: see above.
+  if (parsed < min || (below !== undefined && parsed >= below)) {
+    const atLeast = min > 0n ? ` of at least ${min.toString()}` : "";
+    const under = below === undefined ? "" : ` less than ${below.toString()}`;
+    throw new Error(
+      `Invalid env ${name}: expected an unsigned integer${atLeast}${under}`,
+    );
+  }
+  return parsed;
 }
 
 function requireEnv(env: NodeJS.ProcessEnv, name: string): EnvValue {

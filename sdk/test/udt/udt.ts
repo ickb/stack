@@ -1,23 +1,23 @@
 import { ccc } from "@ckb-ccc/core";
-import {
-  byte32FromByte,
-  depositToIckb,
-  script,
-  StubClient,
-  headerLike as testHeaderLike,
-} from "@ickb/testkit";
+import { cccA } from "@ckb-ccc/core/advanced";
+import { byte32FromByte, script, StubClient } from "@ickb/testkit";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DAO, ICKB_LOGIC, ICKB_UDT } from "../../src/constants.ts";
 import { DAO_DEPOSIT_DATA } from "../../src/dao.ts";
+import { ickb } from "../../src/index.ts";
 import { encodeReceiptData } from "../../src/logic.ts";
 import {
   ckbFromUdt,
-  ickbAccountingRatio,
-  ickbExchangeRatio,
-  IckbUdt,
-  ickbValue,
+  DEPOSIT_USED_CAPACITY,
+  ICKB_DEPOSIT_CAP,
+  inputBalance,
+  isUdt,
   udtFromCkb,
+  worthCurve,
 } from "../../src/udt.ts";
+import { headerHash } from "../../src/utils/verified_client.ts";
+import { WORTH_CURVE_HEADERS } from "./fixtures/worth_curve_headers.ts";
 
 // This package is browser-safe and loads no node types; declare the one node
 // global the seed hook needs instead of widening the package's program.
@@ -29,32 +29,13 @@ fc.configureGlobal({
   ...(seedText === undefined ? {} : { seed: Number(seedText) }),
 });
 
-const logic = script("33");
-const daoScript = script("44");
-const type = script("55");
+const type = ICKB_UDT;
 const lock = script("22");
-
-function headerLike(ar: bigint): ccc.ClientBlockHeader {
-  return testHeaderLike({
-    dao: { c: 0n, ar, s: 0n, u: 0n },
-    epoch: [1n, 0n, 1n],
-    number: 1n,
-  });
-}
-
-function udt(): IckbUdt {
-  return new IckbUdt({
-    script: type,
-    cellDeps: [],
-    logicScript: logic,
-    daoScript,
-  });
-}
 
 function receiptCell(outputData: ccc.Hex, txHashByte = "11"): ccc.Cell {
   return ccc.Cell.from({
     outPoint: { txHash: byte32FromByte(txHashByte), index: 0n },
-    cellOutput: { capacity: ccc.fixedPointFrom(100082), lock, type: logic },
+    cellOutput: { capacity: ccc.fixedPointFrom(100082), lock, type: ICKB_LOGIC },
     outputData,
   });
 }
@@ -78,10 +59,10 @@ function xudtCell(balance: ccc.Num, cellType = type, txHashByte = "99"): ccc.Cel
   });
 }
 
-function depositCell(txHashByte = "88", cellLock = logic): ccc.Cell {
+function depositCell(txHashByte = "88", cellLock = ICKB_LOGIC): ccc.Cell {
   return ccc.Cell.from({
     outPoint: { txHash: byte32FromByte(txHashByte), index: 0n },
-    cellOutput: { capacity: ccc.fixedPointFrom(100082), lock: cellLock, type: daoScript },
+    cellOutput: { capacity: ccc.fixedPointFrom(100082), lock: cellLock, type: DAO },
     outputData: DAO_DEPOSIT_DATA,
   });
 }
@@ -94,54 +75,15 @@ function transactionWithInputs(...cells: ccc.Cell[]): ccc.Transaction {
   return tx;
 }
 
-describe("IckbUdt.typeScriptFrom", () => {
-  it("builds xUDT owner-mode args from the iCKB logic script hash", () => {
-    const rawUdt = script("aa");
-
-    const derived = IckbUdt.typeScriptFrom(rawUdt, logic);
-
-    expect(derived.codeHash).toBe(rawUdt.codeHash);
-    expect(derived.hashType).toBe(rawUdt.hashType);
-    expect(derived.args).toBe(`${logic.hash()}00000080`);
-  });
-
-  it("sizes an xUDT cell from the lock's occupied size", () => {
-    const shortLock = script("44");
-    const longLock = script("44", `0x${"ab".repeat(40)}`);
-
-    expect(
-      IckbUdt.minimumXudtCellCapacity(longLock) -
-        IckbUdt.minimumXudtCellCapacity(shortLock),
-    ).toBe(40n * ccc.One);
-  });
-});
-
-describe("IckbUdt cell deps and shapes", () => {
+describe("isUdt", () => {
   it("identifies only xUDT cells with UDT data", () => {
-    expect(udt().isUdt(xudtCell(1n))).toBe(true);
-    expect(udt().isUdt(xudtCell(1n, script("77")))).toBe(false);
-    expect(udt().isUdt({ cellOutput: { lock, type }, outputData: "0x01" })).toBe(false);
+    expect(isUdt(xudtCell(1n))).toBe(true);
+    expect(isUdt(xudtCell(1n, script("77")))).toBe(false);
+    expect(isUdt({ cellOutput: { lock, type }, outputData: "0x01" })).toBe(false);
   });
 });
 
-describe("IckbUdt.inputBalance", () => {
-  it("values xUDT inputs and ignores unrelated or prefix-matching foreign cells", async () => {
-    const foreign = xudtCell(7n, script("77"), "98");
-    const plain = ccc.Cell.from({
-      outPoint: { txHash: byte32FromByte("97"), index: 0n },
-      cellOutput: { capacity: 100n, lock },
-      outputData: "0x",
-    });
-
-    await expect(
-      udt().inputBalance(
-        transactionWithInputs(xudtCell(5n), foreign, plain),
-        new StubClient(),
-        [],
-      ),
-    ).resolves.toBe(5n);
-  });
-
+describe("inputBalance", () => {
   it("adds a receipt and subtracts a logic-locked deposit at the state read's values", async () => {
     const receipt = receiptCell(receiptOutputData(3n, ccc.fixedPointFrom(100000)));
     const deposit = depositCell();
@@ -151,7 +93,7 @@ describe("IckbUdt.inputBalance", () => {
     const tx = transactionWithInputs(receipt, deposit, foreign);
 
     await expect(
-      udt().inputBalance(tx, new StubClient(), [
+      inputBalance(tx, new StubClient(), [
         { cell: receipt, udtValue: 11n },
         { cell: deposit, udtValue: 4n },
         { cell: unspent, udtValue: 100n },
@@ -164,76 +106,20 @@ describe("IckbUdt.inputBalance", () => {
     const receipt = receiptCell(receiptOutputData(1n, ccc.fixedPointFrom(100000)));
 
     await expect(
-      udt().inputBalance(transactionWithInputs(receipt), new StubClient(), []),
+      inputBalance(transactionWithInputs(receipt), new StubClient(), []),
     ).rejects.toThrow(
       `iCKB input ${receipt.outPoint.toHex()} has no value from the state read`,
     );
   });
 });
 
-describe("IckbUdt outputs", () => {
-  it("sums only iCKB outputs and adds change only for a positive surplus", () => {
-    const tx = ccc.Transaction.from({
-      outputs: [
-        { lock, type },
-        { lock, type: script("77") },
-        { lock, type },
-      ],
-      outputsData: [
-        ccc.numLeToBytes(5n, 16),
-        ccc.numLeToBytes(9n, 16),
-        ccc.numLeToBytes(6n, 16),
-      ],
-    });
-
-    expect(tx.getOutputsUdtBalance(type)).toBe(11n);
-
-    udt().addChange(tx, lock, 0n);
-    expect(tx.outputs).toHaveLength(3);
-    udt().addChange(tx, lock, 4n);
-    expect(tx.outputs).toHaveLength(4);
-    expect(tx.getOutputsUdtBalance(type)).toBe(15n);
-  });
-});
-
 describe("iCKB conversion", () => {
-  it("converts from iCKB to CKB using explicit ratios and header ratios", () => {
-    const header = headerLike(20000000000000000n);
-
-    expect(udtFromCkb(100n, { ckbScale: 1n, udtScale: 2n })).toBe(50n);
-    expect(ckbFromUdt(100n, { ckbScale: 1n, udtScale: 2n })).toBe(200n);
-    expect(ickbAccountingRatio(header)).toEqual({
-      ckbScale: 10000000000000000n,
-      udtScale: 20000000000000000n,
-    });
-    expect(ickbExchangeRatio(header).udtScale).toBeGreaterThan(
-      ickbAccountingRatio(header).udtScale,
-    );
-  });
-
   it("rejects non-positive exchange ratio scales", () => {
     expect(() => udtFromCkb(1n, { ckbScale: 0n, udtScale: 1n })).toThrow(
       "Exchange ratio scales must be positive",
     );
     expect(() => ckbFromUdt(1n, { ckbScale: 1n, udtScale: 0n })).toThrow(
       "Exchange ratio scales must be positive",
-    );
-  });
-
-  it("ickbValue equals the oracle deposit_to_ickb across deposits and ARs", () => {
-    const shannonsPerCkb = 10n ** 8n;
-    // The deposit range reaches far above the 100_000 iCKB soft cap, so both the
-    // undiscounted and the above-cap 10% discount branches are exercised.
-    fc.assert(
-      fc.property(
-        fc.bigInt({ min: 1000n * shannonsPerCkb, max: 1_000_000n * shannonsPerCkb }),
-        fc.bigInt({ min: 10n ** 16n, max: 2n * 10n ** 16n }),
-        (unoccupied, ar) => {
-          expect(ickbValue(unoccupied, headerLike(ar))).toBe(
-            depositToIckb(unoccupied, ar),
-          );
-        },
-      ),
     );
   });
 
@@ -262,3 +148,77 @@ describe("iCKB conversion", () => {
     );
   });
 });
+
+describe("worthCurve", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("runs from one to one at genesis to now in 36 points", () => {
+    const now = new Date("2026-06-07T18:43:08.091Z");
+    vi.useFakeTimers({ now });
+    const points = worthCurve("mainnet");
+
+    expect(points).toHaveLength(36);
+    expect(points[0]).toEqual({
+      time: new Date("2019-11-15T21:09:50.812Z"),
+      ckbPerIckb: 1,
+    });
+    expect(points.at(-1)?.time).toEqual(now);
+    // Mainnet's accumulated rate at that time, from its header: 1.19704741.
+    expect(Math.abs((points.at(-1)?.ckbPerIckb ?? 0) - 1.19704741)).toBeLessThan(0.0005);
+  });
+
+  it("starts each chain at its own genesis", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-14T18:20:00Z") });
+    const testnet = worthCurve("testnet");
+
+    expect(testnet[0].time).toEqual(new Date("2020-05-12T09:37:10Z"));
+    // Testnet's live rate that day was 1.19550 CKB per iCKB, net of the occupied capacity.
+    expect(Math.abs((testnet.at(-1)?.ckbPerIckb ?? 0) - 1.1955)).toBeLessThan(0.001);
+    expect(worthCurve("mainnet").at(-1)?.ckbPerIckb).toBeGreaterThan(
+      testnet.at(-1)?.ckbPerIckb ?? Infinity,
+    );
+  });
+});
+
+// worthCurve's doc (sdk/src/udt.ts) states the bounds and what is compared: "Checked
+// against headers across each chain's history in November 2026: within 0.04% on mainnet,
+// 0.11% on testnet." and "The standard deposit's occupied capacity is left out, so genesis
+// reads one to one."
+const WORTH_CURVE_ACCURACY = { mainnet: 0.0004, testnet: 0.0011 } as const;
+
+describe.each(["mainnet", "testnet"] as const)(
+  "worthCurve against %s headers",
+  (chain) => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // The recorded blocks: mainnet 5,000,000, 10,000,000, 15,000,000 and 21,000,000; testnet
+    // 5,000,000, 10,000,000, 16,000,000 and 23,000,000 (fixtures/README.md).
+    it.each(WORTH_CURVE_HEADERS[chain].map((raw) => [Number(raw.number), raw] as const))(
+      "is within the documented accuracy at block %i",
+      (_, raw) => {
+        const header = cccA.JsonRpcTransformers.blockHeaderTo(raw);
+        // The fixture is the header the chain hashed, not one edited by hand.
+        expect(headerHash(header)).toBe(header.hash);
+        // The curve's last point is now, so now is the header's time.
+        vi.useFakeTimers({ now: Number(header.timestamp) });
+        const point = ickb.worthCurve(chain).at(-1);
+        // One deposit cap's worth at the header's ratio, less the occupied capacity the
+        // ratio spreads over it: the DAO accumulated rate the curve models.
+        const real =
+          Number(
+            ckbFromUdt(ICKB_DEPOSIT_CAP, ickb.exchangeRatioAt(header)) -
+              DEPOSIT_USED_CAPACITY,
+          ) / Number(ICKB_DEPOSIT_CAP);
+
+        expect(point?.time.getTime()).toBe(Number(header.timestamp));
+        expect(Math.abs((point?.ckbPerIckb ?? 0) / real - 1)).toBeLessThanOrEqual(
+          WORTH_CURVE_ACCURACY[chain],
+        );
+      },
+    );
+  },
+);

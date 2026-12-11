@@ -1,9 +1,10 @@
 import type { ccc } from "@ckb-ccc/core";
 import { setTimeout as sleep } from "node:timers/promises";
-import { getConfig } from "../../src/constants.ts";
+import { completeTransaction } from "../../src/complete.ts";
 import { BOT_TURN_MS } from "../../src/conversion/maturity.ts";
-import { IckbSdk } from "../../src/sdk.ts";
-import { signAndSendTransaction } from "../../src/send/sign_and_send_transaction.ts";
+import { commitTransaction } from "../../src/send/commit_transaction.ts";
+import { CACHE_SIZES } from "../../src/utils/utils.ts";
+import { BotCache } from "./bot/cache.ts";
 import { readBotMaxFeeRate } from "./bot/config.ts";
 import { BotEventEmitter, createProcessId } from "./bot/events.ts";
 import { runBotTurn } from "./bot/turn.ts";
@@ -30,10 +31,9 @@ const events = new BotEventEmitter({ chain, processId: createProcessId() });
 events.emit({ type: "bot.turn.started" });
 let clientOwner: ccc.Owner<ccc.Client> | undefined;
 try {
-  clientOwner = createPublicClient(chain, rpcUrls);
+  clientOwner = createPublicClient(chain, rpcUrls, new BotCache(...CACHE_SIZES));
   const client = clientOwner.value;
   await verifyChainPreflight(client, chain);
-  const managers = getConfig(chain);
   const { signer, address, primaryLock, accountLocks } = await keyAccount(
     client,
     privateKeys,
@@ -42,19 +42,21 @@ try {
     type: "bot.chain.preflight",
     identity: { address, primaryLock, rpcEndpoints },
   });
-  const sdk = new IckbSdk(managers);
   const runtime: Runtime = {
     client,
-    sdk,
-    managers,
-    primaryLock,
     accountLocks,
     ...(maxFeeRate === undefined ? {} : { maxFeeRate }),
-    completeTransaction: async (tx, { system, receipts, cells }) =>
-      sdk.completeTransaction(tx, { signer, system, receipts, cells }),
-    sendTransaction: async (tx, plannedFee, broadcastBefore) =>
-      signAndSendTransaction(signer, tx, plannedFee, undefined, broadcastBefore),
+    // Completion, not buildConversionTransaction: a rebuild over the bot's own pending send
+    // is its fee bump, which that build would refuse as inputs-pending; the commit checks the
+    // same marks, which BotCache never keeps.
+    completeTransaction: async (tx, state) => completeTransaction(tx, { signer, state }),
+    commitTransaction: (built) => commitTransaction(signer, built),
   };
+  // Rejected: looping on after a failure, which keeps whatever state it left and delays
+  // updates; a timer per turn, since every request already times out after RPC_TIMEOUT_MS
+  // per endpoint; a random interval, which lengthens the worst wait while a competing matcher
+  // watches every block; an interval setting, which buys little over a five-minute average
+  // wait.
   for (;;) {
     const started = Date.now();
     await runBotTurn({ events, runtime });

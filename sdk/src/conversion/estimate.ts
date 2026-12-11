@@ -1,8 +1,9 @@
 import type { ccc } from "@ckb-ccc/core";
-import type { IckbDepositCell } from "../logic.ts";
+import type { DepositCell } from "../logic.ts";
 import {
-  OrderConversionRepresentabilityError,
-  quoteConversion,
+  DEFAULT_ORDER_FEE,
+  DEFAULT_ORDER_FEE_BASE,
+  quoteOrder,
 } from "../order/conversion.ts";
 import type { Info } from "../order/info.ts";
 import { ceilDiv, type ValueComponents } from "../utils/utils.ts";
@@ -13,68 +14,43 @@ import type { SystemState } from "./types.ts";
  * Quote details for one order-based conversion path.
  */
 export interface ConversionOrderEstimate {
-  /** Output amount after applying the order ratio and fee. */
-  convertedAmount: ccc.FixedPoint;
   /** CKB fee component embedded in the order conversion. */
   ckbFee: ccc.FixedPoint;
   /** Order info that should be encoded into a created order. */
   info: Info;
-  /** Estimated maturity timestamp, or `undefined` when it cannot be estimated. */
-  maturity: ccc.Num | undefined;
+  /** Estimated maturity timestamp, in unix milliseconds. */
+  maturity: ccc.Num;
 }
 
 /**
- * Default order fee: 0.01%. At roughly 2% annual DAO yield this buys about two days of
- * price headroom for a buy, versus hours at 0.001%; actual fillability also depends on
- * mining fees. It leaves time to notice a stalled bot without charging the much larger 0.1%.
+ * The CKB fee an order must pay for the conversion to place it: below it, the order is too
+ * small to be worth the bot's fill. This conservative proxy stays separate from
+ * partialOrderFee: the quote has no built order whose serialized size could supply that
+ * fee yet.
  */
-export const DEFAULT_ORDER_FEE = 10n;
+export function orderFeeThreshold(system: Pick<SystemState, "feeRate">): bigint {
+  return 10n * system.feeRate;
+}
 
-/** Default order-fee denominator used by Stack conversion quotes and plans. */
-export const DEFAULT_ORDER_FEE_BASE = 100000n;
-
-/** The quote and its maturity estimate, or `undefined` when no order ratio represents it. */
-export function estimateConversionOrder(
-  isCkb2Udt: boolean,
+/** Dates an order quote whose fee clears {@link orderFeeThreshold}. */
+export function datedEstimate(
+  { ckbFee, info }: { ckbFee: ccc.FixedPoint; info: Info },
   amounts: ValueComponents,
   system: SystemState,
-  { fee, feeBase }: { fee: bigint; feeBase: bigint },
-  takenDeposits: readonly IckbDepositCell[] = [],
-): ConversionOrderEstimate | undefined {
-  let quote: ReturnType<typeof quoteConversion>;
-  try {
-    quote = quoteConversion(isCkb2Udt, system.exchangeRatio, amounts, { fee, feeBase });
-  } catch (error) {
-    if (error instanceof OrderConversionRepresentabilityError) {
-      return undefined;
-    }
-    throw error;
-  }
-  const estimatedMaturity =
-    quote.ckbFee >= estimateMaturityFeeThreshold(system)
-      ? maturity({ info: quote.info, amounts }, system, takenDeposits)
-      : undefined;
-  return { ...quote, maturity: estimatedMaturity };
-}
-
-/**
- * Returns the CKB fee threshold above which order maturity is worth estimating.
- * This conservative proxy stays separate from partialOrderFee: the quote has no built
- * order whose serialized size could supply that fee yet.
- */
-function estimateMaturityFeeThreshold(system: Pick<SystemState, "feeRate">): bigint {
-  return 10n * system.feeRate;
+  takenDeposits?: readonly DepositCell[],
+): ConversionOrderEstimate {
+  return { ckbFee, info, maturity: maturity({ info, amounts }, system, takenDeposits) };
 }
 
 /**
  * The smallest request one direction accepts as an order at the current fee rate. A
- * CKB-to-iCKB remainder pays the default order fee, which must cover the maturity threshold
+ * CKB-to-iCKB remainder pays the default order fee, which must cover the order fee threshold
  * of ten mining fees; an iCKB-to-CKB remainder can give its whole CKB value as the dust
  * fee, so its value must exceed the threshold. The extra unit covers the quote's rounding,
  * as the dust search's boundary shows; callers round up further for display.
  */
 export function minimumOrderAmount(isCkb2Udt: boolean, system: SystemState): bigint {
-  const threshold = estimateMaturityFeeThreshold(system) + 1n;
+  const threshold = orderFeeThreshold(system) + 1n;
   if (isCkb2Udt) {
     return ceilDiv(threshold * DEFAULT_ORDER_FEE_BASE, DEFAULT_ORDER_FEE);
   }
@@ -84,80 +60,62 @@ export function minimumOrderAmount(isCkb2Udt: boolean, system: SystemState): big
 
 /**
  * The order leg of an iCKB-to-CKB conversion: at the default fee when that fee clears the
- * maturity threshold, else the smallest fee that does (a dust order). Either way
- * it is dated: a sell order at par is always covered by the pool (see `maturity`).
+ * threshold, else the smallest fee that does (a dust order). Either way it is dated: a
+ * sell order at par is always covered by the pool (see `maturity`).
  */
 export function estimateIckbToCkbOrder(
   amounts: ValueComponents,
   system: SystemState,
-  takenDeposits: readonly IckbDepositCell[],
-): (ConversionOrderEstimate & { maturity: bigint }) | undefined {
-  const base = estimateConversionOrder(
-    false,
-    amounts,
-    system,
-    { fee: DEFAULT_ORDER_FEE, feeBase: DEFAULT_ORDER_FEE_BASE },
-    takenDeposits,
-  );
-  if (base?.maturity !== undefined) {
-    return { ...base, maturity: base.maturity };
-  }
-
-  const dust = estimateDustIckbToCkbOrder(amounts, system);
-  if (dust === undefined) {
-    return undefined;
-  }
-  return {
-    ...dust,
-    maturity: maturity({ info: dust.info, amounts }, system, takenDeposits),
-  };
+  takenDeposits: readonly DepositCell[],
+): ConversionOrderEstimate | undefined {
+  const targetFee = orderFeeThreshold(system);
+  const base = quoteOrder(system.exchangeRatio, false, amounts.udtValue);
+  const quote =
+    // A default fee of exactly the target is also the dust search's answer: the lowest fee
+    // reaching it converts the same amount, so the same info.
+    // Stryker disable next-line EqualityOperator: see above.
+    base.ok && base.ckbFee >= targetFee
+      ? base
+      : dustQuote(amounts.udtValue, system, targetFee);
+  return quote === undefined
+    ? undefined
+    : datedEstimate(quote, amounts, system, takenDeposits);
 }
 
-function estimateDustIckbToCkbOrder(
-  amounts: ValueComponents,
+/** The quote at the lowest fee that reaches `targetFee`, searched over the whole output. */
+function dustQuote(
+  amount: ccc.FixedPoint,
   system: SystemState,
-): ConversionOrderEstimate | undefined {
-  const baseEstimate = estimateConversionOrder(false, amounts, system, {
-    fee: 0n,
-    feeBase: DEFAULT_ORDER_FEE_BASE,
-  });
-  if (baseEstimate === undefined) {
+  targetFee: bigint,
+): { ckbFee: ccc.FixedPoint; info: Info } | undefined {
+  const free = quoteOrder(system.exchangeRatio, false, amount, { fee: 0n });
+  if (!free.ok) {
     return undefined;
-  }
-  const targetFee = estimateMaturityFeeThreshold(system);
-  if (targetFee <= 0n) {
-    return baseEstimate;
   }
   // A quote's converted amount is positive, so the fee base is at least two.
-  const feeBase = baseEstimate.convertedAmount + 1n;
-  const estimateWithFee = (fee: bigint): ConversionOrderEstimate | undefined =>
-    estimateConversionOrder(false, amounts, system, { fee, feeBase });
-  return lowestFeeEstimateAtThreshold(estimateWithFee, feeBase - 1n, targetFee);
-}
-
-function lowestFeeEstimateAtThreshold(
-  estimateWithFee: (fee: bigint) => ConversionOrderEstimate | undefined,
-  highestFee: bigint,
-  targetFee: bigint,
-): ConversionOrderEstimate | undefined {
-  const highestDiscount = estimateWithFee(highestFee);
-  if (highestDiscount === undefined || highestDiscount.ckbFee < targetFee) {
+  const feeBase = free.convertedAmount + 1n;
+  const quoteAt = (fee: bigint): ReturnType<typeof quoteOrder> =>
+    quoteOrder(system.exchangeRatio, false, amount, { fee, feeBase });
+  let best = quoteAt(feeBase - 1n);
+  if (!best.ok || best.ckbFee < targetFee) {
     return undefined;
   }
 
+  // `best` is always the quote at `high`.
   let low = 0n;
-  let high = highestFee;
+  let high = feeBase - 1n;
   while (low < high) {
     const mid = (low + high) / 2n;
-    const estimateAtMid = estimateWithFee(mid);
-    if (estimateAtMid === undefined) {
+    const quote = quoteAt(mid);
+    if (!quote.ok) {
       return undefined;
     }
-    if (estimateAtMid.ckbFee >= targetFee) {
+    if (quote.ckbFee >= targetFee) {
       high = mid;
+      best = quote;
     } else {
       low = mid + 1n;
     }
   }
-  return estimateWithFee(low);
+  return best;
 }

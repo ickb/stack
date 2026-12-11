@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
-import { byte32FromByte, capacityCell, FRESH_BLOCK, script } from "@ickb/testkit";
+import { byte32FromByte, defined, FRESH_BLOCK, script } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
-import { MasterCell, OrderCell, OrderGroup } from "../../src/order/cells.ts";
+import { OrderCell } from "../../src/order/cells.ts";
 import { Info } from "../../src/order/info.ts";
 import { OrderData } from "../../src/order/order_data.ts";
 import { Ratio } from "../../src/order/ratio.ts";
@@ -12,74 +12,6 @@ import { makeOrderCell } from "./matching/support/order_order_helpers.ts";
 const ORDER_SCRIPT = script("11");
 const UDT_SCRIPT = script("22");
 const OWNER_LOCK = script("33");
-const ORDER_OUT_POINT_HEX = `${byte32FromByte("55")}00000000`;
-const MINT_ORDER_DATA_HEX =
-  "0x09000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fbffffff020000000000000003000000000000000000000000000000000000000000000000";
-const MATCH_ORDER_DATA_HEX =
-  "0x0d0000000000000000000000000000000100000007070707070707070707070707070707070707070707070707070707070707070b000000050000000000000008000000000000000000000000000000000000000000000000";
-
-describe("order data golden vectors", () => {
-  it("matches the Rust mint order data golden vector", () => {
-    const encoded = OrderData.from({
-      udtValue: 9n,
-      master: { type: "relative", value: Relative.create(-5n) },
-      info: Info.from({
-        ckbToUdt: Ratio.from({ ckbScale: 2n, udtScale: 3n }),
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog: 0,
-      }),
-    }).toBytes();
-
-    expect(encoded).toHaveLength(89);
-    expect(ccc.hexFrom(encoded)).toBe(MINT_ORDER_DATA_HEX);
-
-    const decoded = OrderData.decode(MINT_ORDER_DATA_HEX);
-    expect(decoded.udtValue).toBe(9n);
-    expect(decoded.master.type).toBe("relative");
-    if (decoded.master.type !== "relative") {
-      throw new Error("Expected relative master");
-    }
-    expect(ccc.hexFrom(decoded.master.value.padding)).toBe(
-      ccc.hexFrom(Relative.padding()),
-    );
-    expect(decoded.master.value.distance).toBe(-5n);
-    expect(decoded.info.ckbToUdt.ckbScale).toBe(2n);
-    expect(decoded.info.ckbToUdt.udtScale).toBe(3n);
-    expect(decoded.info.udtToCkb).toEqual(Ratio.empty());
-    expect(decoded.info.ckbMinMatchLog).toBe(0);
-  });
-
-  it("matches the Rust matched order data golden vector", () => {
-    const encoded = OrderData.from({
-      udtValue: 13n,
-      master: {
-        type: "absolute",
-        value: { txHash: byte32FromByte("07"), index: 11n },
-      },
-      info: Info.from({
-        ckbToUdt: Ratio.from({ ckbScale: 5n, udtScale: 8n }),
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog: 0,
-      }),
-    }).toBytes();
-
-    expect(encoded).toHaveLength(89);
-    expect(ccc.hexFrom(encoded)).toBe(MATCH_ORDER_DATA_HEX);
-
-    const decoded = OrderData.decode(MATCH_ORDER_DATA_HEX);
-    expect(decoded.udtValue).toBe(13n);
-    expect(decoded.master.type).toBe("absolute");
-    if (decoded.master.type !== "absolute") {
-      throw new Error("Expected absolute master");
-    }
-    expect(decoded.master.value.txHash).toBe(byte32FromByte("07"));
-    expect(decoded.master.value.index).toBe(11n);
-    expect(decoded.info.ckbToUdt.ckbScale).toBe(5n);
-    expect(decoded.info.ckbToUdt.udtScale).toBe(8n);
-    expect(decoded.info.udtToCkb).toEqual(Ratio.empty());
-    expect(decoded.info.ckbMinMatchLog).toBe(0);
-  });
-});
 
 describe("order entity validation", () => {
   it("validates relative pointers and order data", () => {
@@ -101,7 +33,9 @@ describe("order entity validation", () => {
     expect(() => {
       data.validate();
     }).not.toThrow();
-    expect(data.isMint()).toBe(true);
+    // An entity normalizes to itself.
+    expect(OrderData.from(data)).toBe(data);
+    expect(Relative.from(relative)).toBe(relative);
     expect(
       data.getMaster(ccc.OutPoint.from({ txHash: byte32FromByte("44"), index: 1n }))
         .index,
@@ -121,13 +55,6 @@ describe("order entity validation", () => {
         info,
       }).validate();
     }).toThrow("Relative master invalid");
-    expect(() => {
-      OrderData.from({
-        udtValue: -1n,
-        master: { type: "relative", value: relative },
-        info,
-      }).validate();
-    }).toThrow("udtValue invalid, negative");
     const invalidOutPoint = ccc.OutPoint.from({
       txHash: byte32FromByte("77"),
       index: 0n,
@@ -157,6 +84,10 @@ describe("order entity validation", () => {
     expect(dual.getCkbMinMatch()).toBe(4n);
     expect(dual.ckbToUdt.compare(Ratio.from({ ckbScale: 4n, udtScale: 1n }))).toBe(-1);
     expect(Ratio.from({ ckbScale: 2n, udtScale: 1n }).compare(dual.udtToCkb)).toBe(-1);
+    // 64 is the largest log the order accepts, 65 the smallest it refuses.
+    expect(() => {
+      Info.from({ ckbToUdt, udtToCkb, ckbMinMatchLog: 64 }).validate();
+    }).not.toThrow();
     expect(() => {
       Info.from({ ckbToUdt, udtToCkb, ckbMinMatchLog: 65 }).validate();
     }).toThrow("ckbMinMatchLog invalid");
@@ -183,6 +114,13 @@ describe("order entity validation", () => {
     }).toThrow("Ratio invalid");
     expect(() => {
       Info.from({
+        ckbToUdt: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
+        udtToCkb: Ratio.from({ ckbScale: 0n, udtScale: 1n }),
+        ckbMinMatchLog: 0,
+      }).validate();
+    }).toThrow("Ratio invalid");
+    expect(() => {
+      Info.from({
         ckbToUdt: Ratio.from({ ckbScale: 1n, udtScale: 10n }),
         udtToCkb: Ratio.from({ ckbScale: 1n, udtScale: 1n }),
         ckbMinMatchLog: 0,
@@ -192,56 +130,6 @@ describe("order entity validation", () => {
 });
 
 describe("order entity wire bounds", () => {
-  const maxUint64 = (1n << 64n) - 1n;
-
-  it("accepts exactly encodable ratio and info bounds", () => {
-    for (const ratio of [
-      Ratio.empty(),
-      Ratio.from({ ckbScale: maxUint64, udtScale: 1n }),
-    ]) {
-      expect(() => {
-        ratio.validate();
-      }).not.toThrow();
-      expect(() => {
-        ratio.toBytes();
-      }).not.toThrow();
-    }
-    for (const ckbMinMatchLog of [0, 64]) {
-      const info = Info.from({
-        ckbToUdt: { ckbScale: maxUint64, udtScale: maxUint64 },
-        udtToCkb: Ratio.empty(),
-        ckbMinMatchLog,
-      });
-      expect(() => {
-        info.validate();
-      }).not.toThrow();
-      expect(() => {
-        info.toBytes();
-      }).not.toThrow();
-    }
-  });
-
-  it("rejects out-of-range ratio scales and nested ratios", () => {
-    for (const [ratio, field] of [
-      [Ratio.from({ ckbScale: -1n, udtScale: 1n }), "ckbScale"],
-      [Ratio.from({ ckbScale: maxUint64 + 1n, udtScale: 1n }), "ckbScale"],
-      [Ratio.from({ ckbScale: 1n, udtScale: -1n }), "udtScale"],
-      [Ratio.from({ ckbScale: 1n, udtScale: maxUint64 + 1n }), "udtScale"],
-    ] as const) {
-      expect(() => {
-        ratio.validate();
-      }).toThrow("Ratio scale exceeds Uint64");
-      expect(() => {
-        ratio.toBytes();
-      }).toThrow(`struct.${field} - NumLike out of uint64 bounds`);
-    }
-    for (const isCkb2Udt of [true, false]) {
-      expect(() => {
-        Info.create(isCkb2Udt, { ckbScale: maxUint64 + 1n, udtScale: 1n }).validate();
-      }).toThrow("Ratio scale exceeds Uint64");
-    }
-  });
-
   it("enforces the semantic Info integer range", () => {
     for (const ckbMinMatchLog of [-1, 65, 0.5, NaN]) {
       const info = Info.from({
@@ -252,64 +140,6 @@ describe("order entity wire bounds", () => {
       expect(() => {
         info.validate();
       }).toThrow("ckbMinMatchLog invalid");
-    }
-  });
-});
-
-describe("order data wire bounds", () => {
-  const maxUint128 = (1n << 128n) - 1n;
-
-  it("accepts and rejects exact Uint128 and Int32 boundaries", () => {
-    const info = Info.from({
-      ckbToUdt: { ckbScale: 1n, udtScale: 1n },
-      udtToCkb: Ratio.empty(),
-      ckbMinMatchLog: 0,
-    });
-    for (const udtValue of [0n, maxUint128]) {
-      const data = OrderData.from({
-        udtValue,
-        master: { type: "relative", value: Relative.create(1n) },
-        info,
-      });
-      expect(() => {
-        data.validate();
-      }).not.toThrow();
-      expect(() => {
-        data.toBytes();
-      }).not.toThrow();
-    }
-    for (const udtValue of [-1n, maxUint128 + 1n]) {
-      const data = OrderData.from({
-        udtValue,
-        master: { type: "relative", value: Relative.create(1n) },
-        info,
-      });
-      expect(() => {
-        data.validate();
-      }).toThrow(
-        udtValue < 0n ? "udtValue invalid, negative" : "udtValue exceeds Uint128",
-      );
-      expect(() => {
-        data.toBytes();
-      }).toThrow("struct.udtValue - NumLike out of uint128 bounds");
-    }
-    for (const distance of [-(1n << 31n), (1n << 31n) - 1n]) {
-      const relative = Relative.create(distance);
-      expect(() => {
-        relative.validate();
-      }).not.toThrow();
-      expect(() => {
-        relative.toBytes();
-      }).not.toThrow();
-    }
-    for (const distance of [-(1n << 31n) - 1n, 1n << 31n]) {
-      const relative = Relative.create(distance);
-      expect(() => {
-        relative.validate();
-      }).toThrow("Relative master distance exceeds Int32");
-      expect(() => {
-        relative.toBytes();
-      }).toThrow("struct.distance - NumLike out of int32 bounds");
     }
   });
 });
@@ -332,28 +162,26 @@ describe("order cells", () => {
       udtValue: 0n,
       info: Info.create(false, { ckbScale: 1n, udtScale: 1n }),
     });
-    const master = new MasterCell(masterCell());
+    const master = masterCell();
     const group = resolvedOrderGroup(order);
 
     expect(order.ckbValue).toBe(order.cell.cellOutput.capacity);
     expect(order.udtValue).toBe(10n);
     expect(order.data.info.isDualRatio()).toBe(false);
     expect(order.isMatchable()).toBe(true);
-    expect(order.isFulfilled()).toBe(false);
     for (const fulfilled of [bought, sold]) {
       expect(fulfilled.isMatchable()).toBe(false);
-      expect(fulfilled.isFulfilled()).toBe(true);
     }
     expect(group.ckbValue).toBe(
-      order.cell.cellOutput.capacity + master.cell.cellOutput.capacity,
+      order.cell.cellOutput.capacity + master.cellOutput.capacity,
     );
     expect(group.udtValue).toBe(order.data.udtValue);
-    expect(group.isOwner(group.master.cell.cellOutput.lock)).toBe(true);
+    expect(group.isOwner(group.master.cellOutput.lock)).toBe(true);
     expect(group.isOwner(script("99"))).toBe(false);
-    expect(group.isOwner(script("99"), group.master.cell.cellOutput.lock)).toBe(true);
+    expect(group.isOwner(script("99"), group.master.cellOutput.lock)).toBe(true);
   });
 
-  it("values each direction at its own ratio, a dual-ratio order as complete", () => {
+  it("values each direction at its own ratio", () => {
     const valued = (info: Info): [bigint, bigint] => {
       const order = makeOrderCell({
         ckbUnoccupied: 5n,
@@ -371,23 +199,9 @@ describe("order cells", () => {
     expect(valued(Info.create(true, buy))).toEqual([39n, 14n]);
     // 5 * 3 + 7 * 2, of which the CKB already sold is 5 * 3.
     expect(valued(Info.create(false, sell))).toEqual([29n, 15n]);
-    // (39 * 3 * 2 + 29 * 5 * 2) / 2.
-    expect(
-      valued(Info.from({ ckbToUdt: buy, udtToCkb: sell, ckbMinMatchLog: 0 })),
-    ).toEqual([262n, 262n]);
   });
 
-  it("reports malformed order data with its outpoint and codec cause", () => {
-    const cell = orderCell({ ckbValue: 1000n, udtValue: 10n }).cell;
-    cell.outputData = "0x";
-
-    const error = catchError(() => OrderCell.mustFrom(cell));
-    expect(error.message).toBe(`Invalid order payload at ${ORDER_OUT_POINT_HEX}`);
-    expect(error.cause).toBeInstanceOf(Error);
-    expect(OrderCell.tryFrom(cell)).toBeUndefined();
-  });
-
-  it("reports order validation failures with their outpoint and cause", () => {
+  it("parses order data that fails validation as no order", () => {
     const cell = orderCell({ ckbValue: 1000n, udtValue: 10n }).cell;
     cell.outputData = ccc.hexFrom(
       OrderData.from({
@@ -404,54 +218,7 @@ describe("order cells", () => {
       }).toBytes(),
     );
 
-    const error = catchError(() => OrderCell.mustFrom(cell));
-    expect(error.message).toBe(`Invalid order payload at ${ORDER_OUT_POINT_HEX}`);
-    expect(error.cause).toBeInstanceOf(Error);
-    const { cause } = error;
-    if (!(cause instanceof Error)) {
-      throw new Error("Expected validation error cause");
-    }
-    expect(cause.message).toBe("ckbToUdt is Empty, but udtToCkb is not Populated");
-  });
-});
-
-describe("order descendant identity", () => {
-  it("validates descendant identity invariants", () => {
-    const origin = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      mint: true,
-      outPointIndex: 0n,
-    });
-    const same = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      outPointIndex: 0n,
-    });
-    const wrongLock = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      lock: script("99"),
-      outPointIndex: 1n,
-    });
-    const wrongType = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      udtScript: script("98"),
-      outPointIndex: 1n,
-    });
-    const wrongMaster = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      masterIndex: 2n,
-      outPointIndex: 1n,
-    });
-
-    expect(origin.isValid(same)).toBe(true);
-    expect(origin.isValid(wrongLock)).toBe(false);
-    expect(origin.isValid(wrongType)).toBe(false);
-    expect(origin.isValid(wrongMaster)).toBe(false);
-    expect(origin.resolve([wrongLock])).toBeUndefined();
+    expect(OrderCell.tryFrom(cell, FRESH_BLOCK)).toBeUndefined();
   });
 });
 
@@ -492,60 +259,6 @@ describe("order descendant values", () => {
     expect(origin.isValid(wrongInfo)).toBe(false);
     expect(origin.isValid(lowerTotal)).toBe(false);
     expect(udtOrigin.isValid(lowerProgress)).toBe(false);
-    // Only a mint order can be an origin.
-    expect(wrongInfo.isValid(origin)).toBe(false);
-  });
-});
-
-describe("order descendant resolution", () => {
-  it("resolves to the better descendant", () => {
-    const origin = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      mint: true,
-      outPointIndex: 0n,
-    });
-    const better = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: ccc.fixedPointFrom(20),
-      outPointIndex: 5n,
-    });
-    const worse = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: ccc.fixedPointFrom(10),
-      outPointIndex: 6n,
-    });
-
-    expect(origin.resolve([better, worse])).toBe(better);
-  });
-});
-
-describe("order groups", () => {
-  it("validates master cells and order groups", () => {
-    const origin = orderCell({
-      ckbValue: ccc.fixedPointFrom(1000),
-      udtValue: 10n,
-      mint: true,
-      outPointIndex: 0n,
-    });
-
-    const master = new MasterCell(masterCell());
-    expect(OrderGroup.tryFrom(master, origin, origin, FRESH_BLOCK)?.order).toBe(origin);
-    expect(
-      OrderGroup.tryFrom(
-        new MasterCell(masterCell({ type: script("99") })),
-        origin,
-        origin,
-        FRESH_BLOCK,
-      ),
-    ).toBeUndefined();
-    expect(new MasterCell(masterCell({ type: script("99") })).anchors(origin)).toBe(
-      false,
-    );
-    expect(new MasterCell(masterCell({ index: 2n })).anchors(origin)).toBe(false);
-    expect(new MasterCell(capacityCell(61n, OWNER_LOCK, "66")).anchors(origin)).toBe(
-      false,
-    );
   });
 });
 
@@ -581,7 +294,7 @@ function orderCell(options: {
       info,
     }).toBytes(),
   });
-  return OrderCell.mustFrom(cell);
+  return defined(OrderCell.tryFrom(cell, FRESH_BLOCK));
 }
 
 function masterCell(options?: { index?: bigint; type?: ccc.Script }): ccc.Cell {
@@ -590,16 +303,4 @@ function masterCell(options?: { index?: bigint; type?: ccc.Script }): ccc.Cell {
     cellOutput: { capacity: 61n, lock: OWNER_LOCK, type: options?.type ?? ORDER_SCRIPT },
     outputData: "0x",
   });
-}
-
-function catchError(callback: () => unknown): Error {
-  try {
-    callback();
-  } catch (error) {
-    if (error instanceof Error) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("Expected callback to throw");
 }

@@ -127,13 +127,27 @@ export class SignerCombined extends ccc.Signer {
 }
 
 /**
- * Returns the signer's recommended lock first, then every other lock of its addresses,
- * deduplicated by script hash.
+ * Returns the signer's recommended lock first, then every other lock of its addresses but
+ * the anyone-can-pay ones, deduplicated by script hash.
+ *
+ * @remarks CCC's key signer reports anyone-can-pay locks whose args only start with its key
+ * hash; one the script refuses, under a cell anyone can create, would fail every build. So
+ * every anyone-can-pay lock goes, whatever its args (sdk/docs/state_read.md).
  */
-export async function signerAccountLocks(signer: ccc.Signer): Promise<ccc.Script[]> {
-  const [recommended, addresses] = await Promise.all([
+export async function signerAccountLocks(
+  signer: ccc.Signer,
+): Promise<[ccc.Script, ...ccc.Script[]]> {
+  const [recommended, addresses, anyoneCanPay] = await Promise.all([
     signer.getRecommendedAddressObj(),
     signer.getAddressObjs(),
+    signer.client.getKnownScript(ccc.KnownScript.AnyoneCanPay),
   ]);
-  return [...unique([recommended.script, ...addresses.map(({ script }) => script)])];
+  const { codeHash, hashType } = anyoneCanPay;
+  // The anyone-can-pay script under this lock's own args, so any args match.
+  const account = addresses
+    .map(({ script }) => script)
+    .filter((script) => !script.eq({ codeHash, hashType, args: script.args }));
+  // `unique` keeps each lock's first occurrence, so the recommended lock leads.
+  const [, ...others] = unique([recommended.script, ...account]);
+  return [recommended.script, ...others];
 }

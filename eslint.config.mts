@@ -89,6 +89,13 @@ const productionRestrictedSyntax = [
       "An optional `typeof realFunction` slot is a mock seam. Call the real function directly.",
   },
   {
+    // D42: an error class is either an expected outcome a caller must catch by class, which
+    // the signature cannot show, or a defect that needs no class of its own.
+    selector: "ClassDeclaration[superClass.name='Error']",
+    message:
+      "Return an expected outcome as { ok: false, reason }; throw a plain Error for a defect.",
+  },
+  {
     selector:
       "AssignmentPattern[left.typeAnnotation.typeAnnotation.type='TSFunctionType'], AssignmentPattern[right.type='MemberExpression'][right.object.name='process'], AssignmentPattern[right.type='CallExpression'][right.callee.object.object.name='process']",
     message:
@@ -131,7 +138,7 @@ const localPlugin: ESLint.Plugin = {
 };
 
 export default defineConfig(
-  { ignores: ["**/dist/**"] },
+  { ignores: ["**/dist/**", "**/coverage/**", "reports/**", ".stryker-tmp/**"] },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   eslint.configs.recommended,
   sonarjs.configs.recommended,
@@ -156,8 +163,6 @@ export default defineConfig(
       "no-else-return": "error",
       "no-console": ["error", { allow: ["error"] }],
       "no-lonely-if": "error",
-      "no-shadow": "off",
-      "no-use-before-define": "off",
       "no-param-reassign": ["error", { props: true }],
       "no-promise-executor-return": "error",
       "object-shorthand": "error",
@@ -206,10 +211,8 @@ export default defineConfig(
       "unicorn/no-duplicate-set-values": "error",
       "unicorn/no-mismatched-map-key": "error",
       "unicorn/no-return-array-push": "error",
-      "unicorn/custom-error-definition": "error",
       "unicorn/no-negated-condition": "off",
       "unicorn/no-unreadable-array-destructuring": "off",
-      "unicorn/number-literal-case": "off",
       "unicorn/numeric-separators-style": "off",
       // Unicorn 76 broadened this rule to a guard clause before the final return, which
       // would turn a chain of guard clauses into an if followed by a ternary.
@@ -292,6 +295,17 @@ export default defineConfig(
     },
   },
   {
+    // ES2023 is the floor of the stack, held by TypeScript's `lib`: this rule suggests an
+    // ES2024 built-in that `lib` rejects.
+    files: ["{sdk,sdk/node,interface}/src/**/*.{ts,tsx}", "interface/test/**/*.{ts,tsx}"],
+    rules: { "unicorn/prefer-promise-with-resolvers": "off" },
+  },
+  {
+    // The README examples print what each call returns, as a reader runs them.
+    files: ["sdk/examples/**/*.ts"],
+    rules: { "no-console": "off" },
+  },
+  {
     // Where the 100% coverage thresholds apply, nothing may opt a branch out of them.
     files: ["sdk/**/*.ts"],
     rules: {
@@ -306,12 +320,14 @@ export default defineConfig(
     },
   },
   {
+    // Each interface here types the prototype methods of the class exported under its
+    // name. Method syntax keeps unbound-method flagging a detached call, and lets a
+    // subclass override one with a method, which a function property forbids (TS2425).
     files: [
       "sdk/src/order/info.ts",
       "sdk/src/order/order_data.ts",
       "sdk/src/order/ratio.ts",
       "sdk/src/order/relative.ts",
-      "sdk/src/sdk.ts",
     ],
     rules: {
       "@typescript-eslint/method-signature-style": "off",
@@ -320,8 +336,8 @@ export default defineConfig(
   {
     files: ["scripts/**/*.ts", "sdk/node/**/*.ts"],
     rules: {
-      // The actors beside the SDK drive its full class by relative import; the package
-      // barrel stays the one public entry.
+      // The actors beside the SDK drive its internal functions by relative import; the
+      // package barrel stays the one public entry.
       "no-restricted-imports": "off",
       "@typescript-eslint/unbound-method": "off",
     },
@@ -371,13 +387,7 @@ export default defineConfig(
       "vitest/expect-expect": [
         "error",
         {
-          assertFunctionNames: [
-            "expect",
-            "expectDefaultPageSizeScan",
-            "expectRealBaseTransactionEffects",
-            "expectSharedPageSizeForCapacityAndWithdrawalScans",
-            "expectCustomPageSizeThroughL1StateLoading",
-          ],
+          assertFunctionNames: ["expect*"],
         },
       ],
     },

@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   actionLabel,
   actionMessage,
-  conversionIntentText,
-  timeUntilMaturity,
-  unavailableConversionMessage,
+  readyLabel,
   type ActionFlags,
+  type Converting,
 } from "../../src/action/actionStatus.ts";
-import { noCollectionMessage, noRequestMessage } from "../../src/action/transaction.ts";
+import { noCollectionMessage } from "../../src/action/transaction.ts";
 import { activeTxInfo } from "./fixtures/transaction.ts";
 
 const walletRejected = "wallet rejected";
@@ -17,10 +16,7 @@ const requestConversion = "request conversion";
 describe("action status", () => {
   it("shows the last attempt's failure as recorded", () => {
     expect(actionMessage(activeTxInfo(), { ...flags(), failure: walletRejected })).toBe(
-      "⚠️ wallet rejected",
-    );
-    expect(actionMessage(activeTxInfo(), { ...flags(), failure: noRequestMessage })).toBe(
-      `⚠️ ${noRequestMessage}`,
+      "⚠\u{FE0E} wallet rejected",
     );
   });
 
@@ -30,46 +26,50 @@ describe("action status", () => {
       "Frozen",
     );
     expect(actionMessage(txInfo, { ...flags(), isStateFetching: true })).toBe(
-      "Refreshing wallet data...",
+      "Refreshing...",
     );
-    expect(actionMessage(txInfo, { ...flags(), isTxPreviewFetching: true })).toBe(
-      "Checking conversion request...",
+    expect(actionMessage(txInfo, { ...flags(), isPreviewPreparing: true })).toBe(
+      "Preparing...",
     );
+    expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe(
+      "⚠\u{FE0E} bad preview",
+    );
+    // Nothing to collect is no failure; no preview is one coming.
+    const nothingToCollect = {
+      ok: false,
+      error: noCollectionMessage,
+      reason: "nothing-to-collect",
+    } as const;
     expect(
-      actionMessage(txInfo, { ...flags(), amount: 0n, isTxPreviewFetching: true }),
-    ).toBe("Checking converted funds...");
-    expect(actionMessage(failedTxInfo("bad preview"), flags())).toBe("⚠️ bad preview");
-    // The preview lags the typed amount, so an availability error is worded for the screen.
-    expect(actionMessage(failedTxInfo(noCollectionMessage), flags())).toBe(
-      `${noRequestMessage}.`,
+      actionMessage(nothingToCollect, { ...flags(), amount: 0n, hasConverting: true }),
+    ).toBe(noCollectionMessage);
+    expect(actionMessage(nothingToCollect, { ...flags(), amount: 0n })).toBe(
+      "Enter an amount",
     );
-    expect(actionMessage(undefined, flags())).toBe(`${noRequestMessage}.`);
-    expect(
-      actionMessage(failedTxInfo(noRequestMessage), {
-        ...flags(),
-        amount: 0n,
-        unavailableMessage: noCollectionMessage,
-      }),
-    ).toBe(`${noCollectionMessage}.`);
+    expect(actionMessage(undefined, flags())).toBe("Preparing...");
     expect(
       actionMessage(
         {
           ...txInfo,
           conversionKind: "order",
-          orderOccupiedCapacity: ccc.fixedPointFrom(1295),
+          cellSpace: ccc.fixedPointFrom(1295),
         },
         { ...flags(), hasCollectable: true },
       ),
     ).toBe(
-      "Converts when a bot fills it, estimated below. Includes 1,295 CKB of cell space, returned when collected. Also collects converted funds.",
+      "Converts when a bot fills it. Also sets aside 1,295 CKB of cell space, returned when you collect. Also collects converted funds.",
+    );
+    // Nothing to collect adds no notice, not even its separator.
+    expect(actionMessage(txInfo, flags())).toBe(
+      "Part converts at a fixed time, the rest when a bot fills it. Also sets aside 295 CKB of cell space, returned when you collect.",
     );
     expect(actionMessage(txInfo, { ...flags(), hasCollectable: true })).toBe(
-      "Converts at a fixed time, shown below. Also collects converted funds.",
+      "Part converts at a fixed time, the rest when a bot fills it. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
     );
     const collectOnly = { ...txInfo, conversionKind: "collect-only" as const };
     expect(
       actionMessage(collectOnly, { ...flags(), amount: 0n, hasCollectable: true }),
-    ).toBe("Collects everything that was converting.");
+    ).toBe("Collects all converted funds.");
     // The button reads the same either way, so the line names what stays.
     expect(
       actionMessage(collectOnly, {
@@ -85,91 +85,50 @@ describe("action status", () => {
         { ...flags(), hasCollectable: true },
       ),
     ).toBe(
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below. Also collects converted funds.",
+      "Part converts at a fixed time, the rest when a bot fills it. Also sets aside 295 CKB of cell space, returned when you collect. Also collects converted funds.",
     );
     expect(
       actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "Bad amount" }),
-    ).toBe("⚠️ Bad amount");
-    expect(
-      actionMessage(txInfo, { ...flags(), amount: undefined, amountError: "" }),
-    ).toBe("Finish entering the amount.");
-  });
-
-  it("shows explicit refresh status while preparing a fresh preview", () => {
-    expect(
-      actionMessage(activeTxInfo(), {
-        ...flags(),
-        isPreparing: true,
-        message: "Refreshing",
-      }),
-    ).toBe("Refreshing");
-  });
-
-  it.each([
-    ["direct", "Converts at a fixed time, shown below."],
-    ["order", "Converts when a bot fills it, estimated below."],
-    [
-      "direct-plus-order",
-      "Part converts at a fixed time, the rest when a bot fills it, estimated below.",
-    ],
-  ] as const)("describes %s intent exactly", (kind, expected) => {
-    expect(conversionIntentText(kind)).toBe(expected);
-  });
-
-  it("waits for the destination and names an invalid one", () => {
-    expect(actionMessage(activeTxInfo(), { ...flags(), hasDestination: false })).toBe(
-      "Checking the destination address...",
-    );
-    expect(
-      actionMessage(activeTxInfo(), {
-        ...flags(),
-        hasDestination: false,
-        destinationError: "Enter a valid Testnet address",
-      }),
-    ).toBe("⚠️ Enter a valid Testnet address");
-  });
-
-  it("says a send to another address replaces the collection and may need another run", () => {
-    const move = { to: "ckt1qzda…abcdef", isComplete: true };
-    const txInfo = { ...activeTxInfo(), conversionKind: "collect-only" as const };
-    expect(actionMessage({ ...txInfo, move }, flags())).toBe(
-      "Sends all CKB and iCKB in this wallet to ckt1qzda…abcdef, without converting. Funds still converting stay here: collect them from this wallet later.",
-    );
-    expect(
-      actionMessage(
-        { ...txInfo, move: { ...move, isComplete: false } },
-        { ...flags(), hasCollectable: true },
-      ),
-    ).toBe(
-      "Sends all CKB and iCKB in this wallet to ckt1qzda…abcdef, without converting. Also collects converted funds. Funds still converting stay here: collect them from this wallet later. Run it again until everything has been sent.",
-    );
+    ).toBe("⚠\u{FE0E} Bad amount");
   });
 
   it("labels action availability", () => {
-    expect(actionLabel(0n, true, false)).toBe("collect converted funds");
-    expect(actionLabel(0n, false, false)).toBe("request conversion");
-    expect(actionLabel(1n, true, false)).toBe(requestConversion);
-    expect(actionLabel(0n, false, true)).toBe("send all CKB and iCKB");
-    expect(unavailableConversionMessage(1n)).toBe(noRequestMessage);
-    expect(unavailableConversionMessage(0n)).toBe(noCollectionMessage);
+    expect(actionLabel(0n, true)).toBe("collect converted funds");
+    expect(actionLabel(0n, false)).toBe("request conversion");
+    expect(actionLabel(1n, true)).toBe(requestConversion);
   });
 });
 
-describe("timeUntilMaturity", () => {
-  it("formats ready, minute, hour, and day windows", () => {
-    const minute = 60_000n;
-    const hour = 60n * minute;
-    const day = 24n * hour;
+describe("readyLabel", () => {
+  const at = (ms: number, isLate?: boolean): Converting => ({
+    readyAt: new Date(ms),
+    isLate,
+  });
 
-    expect(timeUntilMaturity(9n, 10n)).toBe("now");
-    expect(timeUntilMaturity(10n, 10n)).toBe("now");
-    expect(timeUntilMaturity(10n + minute, 10n)).toBe("in 1 minute");
-    expect(timeUntilMaturity(10n + minute + 1n, 10n)).toBe("in 2 minutes");
-    expect(timeUntilMaturity(10n + 90n * minute, 10n)).toBe("in 90 minutes");
-    expect(timeUntilMaturity(10n + 90n * minute + 1n, 10n)).toBe("in 2 hours");
-    expect(timeUntilMaturity(10n + 2n * hour, 10n)).toBe("in 2 hours");
-    expect(timeUntilMaturity(10n + day, 10n)).toBe("in 24 hours");
-    expect(timeUntilMaturity(10n + day + 1n, 10n)).toBe("in 2 days");
+  it("counts down to the latest date in minute, hour, and day windows", () => {
+    const minute = 60_000;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+    const inFrom10 = (ms: number): string => readyLabel([at(10 + ms)], 10);
+
+    expect(inFrom10(1)).toBe("in 1 minute");
+    expect(inFrom10(minute)).toBe("in 1 minute");
+    expect(inFrom10(minute + 1)).toBe("in 2 minutes");
+    expect(inFrom10(90 * minute)).toBe("in 90 minutes");
+    expect(inFrom10(90 * minute + 1)).toBe("in 2 hours");
+    expect(inFrom10(2 * hour)).toBe("in 2 hours");
+    expect(inFrom10(day)).toBe("in 24 hours");
+    expect(inFrom10(day + 1)).toBe("in 2 days");
+    // The latest date counts, even beside a late order.
+    expect(readyLabel([at(10 + minute), at(0, true), at(10 + 3 * minute)], 10)).toBe(
+      "in 3 minutes",
+    );
+  });
+
+  it("names what is due without a date", () => {
+    expect(readyLabel([], 10)).toBe("collectable");
+    expect(readyLabel([at(10), at(9, false)], 10)).toBe("any moment");
+    expect(readyLabel([at(10), at(9, true)], 10)).toBe("taking longer than usual");
   });
 });
 
@@ -177,17 +136,14 @@ function flags(): ActionFlags {
   return {
     amount: 100000000n,
     amountError: "",
-    destinationError: "",
     failure: "",
+    confirmation: "",
     hasCollectable: false,
     hasConverting: false,
-    hasDestination: true,
     isFrozen: false,
-    isPreparing: false,
     isStateFetching: false,
-    isTxPreviewFetching: false,
+    isPreviewPreparing: false,
     message: "",
-    unavailableMessage: noRequestMessage,
   };
 }
 

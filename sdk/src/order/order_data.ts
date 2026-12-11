@@ -9,8 +9,6 @@ import {
   type MasterLike,
 } from "./master.ts";
 
-const maxUint128 = (1n << 128n) - 1n;
-
 /**
  * Wire shape for order cell data.
  */
@@ -29,41 +27,10 @@ const OrderDataCodec = mol.struct({
   info: Info,
 });
 
-const OrderBase = ccc.Entity.Base<OrderDataLike, OrderData>();
-
 /**
  * Serialized order cell payload.
  */
-export interface OrderData {
-  /** UDT amount held by the order cell. */
-  udtValue: ccc.FixedPoint;
-  /** Master-cell pointer. */
-  master: Master;
-  /** Price and minimum-match metadata. */
-  info: Info;
-  /** Creates a copy of this order payload. */
-  clone(): OrderData;
-  /** Returns whether another value has the same order payload. */
-  eq(other: OrderDataLike): boolean;
-  /** Resolves a relative master against `current`, or returns the absolute master. */
-  getMaster(current: ccc.OutPoint): ccc.OutPoint;
-  /** Returns the CKB hash of the serialized order payload. */
-  hash(): ccc.Hex;
-  /** Returns whether the master pointer is relative to the current output. */
-  isMint(): boolean;
-  /** Serializes the order payload to bytes. */
-  toBytes(): ccc.Bytes;
-  /** Serializes the order payload to full-width hexadecimal. */
-  toHex(): ccc.Hex;
-  /** Throws if the UDT value, master pointer, or info is invalid. */
-  validate(): void;
-}
-
-// An interface, this class expression and a typed const rather than one plain class: a
-// class extending `ccc.Entity.Base<...>()` emits an unexported `*_base` declaration, which
-// API Extractor's ae-forgotten-export rejects (tried 2026-10-30).
-// eslint-disable-next-line @typescript-eslint/no-shadow -- Preserve the runtime constructor name.
-const OrderDataImplementation = class OrderData extends OrderBase {
+export class OrderData extends ccc.Entity.Base<OrderDataLike, OrderData>() {
   static {
     ccc.codec(OrderDataCodec)(this);
   }
@@ -95,19 +62,8 @@ const OrderDataImplementation = class OrderData extends OrderBase {
 
   /** Throws when the order payload is not internally valid. */
   public validate(): void {
-    if (this.udtValue < 0n) {
-      throw new Error("udtValue invalid, negative");
-    }
-    if (this.udtValue > maxUint128) {
-      throw new Error("udtValue exceeds Uint128");
-    }
     masterValidate(this.master);
     this.info.validate();
-  }
-
-  /** Returns true when the master pointer is relative to the current output. */
-  public isMint(): boolean {
-    return this.master.type === "relative";
   }
 
   /** Resolves the master out point relative to the current order out point. */
@@ -117,15 +73,4 @@ const OrderDataImplementation = class OrderData extends OrderBase {
       ? new ccc.OutPoint(current.txHash, current.index + value.distance)
       : value;
   }
-};
-
-/** CCC-backed order-data constructor and codec. */
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- The public type and runtime constructor intentionally share a name.
-export const OrderData: {
-  byteLength?: number;
-  new (udtValue: ccc.FixedPoint, master: Master, info: Info): OrderData;
-  decode: (encoded: ccc.BytesLike) => OrderData;
-  encode: (data: OrderDataLike) => ccc.Bytes;
-  from: (data: OrderDataLike) => OrderData;
-  fromBytes: (encoded: ccc.BytesLike) => OrderData;
-} = OrderDataImplementation;
+}

@@ -20,11 +20,9 @@ html {
 @media (min-resolution: 200dpi) {
   html {
     font-size: 18px;
-  }
-
-  .text-sm {
-    /* ensure minimum font size of 16px */
-    font-size: 0.9rem;
+    /* Ensures a minimum font size of 16px. Through the theme variable, not a .text-sm rule:
+       an unlayered rule beat every sm:text-base, keeping the header at 16.2px on desktop. */
+    --text-sm: 0.9rem;
   }
 }
 
@@ -62,11 +60,22 @@ html {
     inset 0 -1px 0 color-mix(in oklch, var(--color-ickb-bg) 76%, transparent);
 }
 
+/* A phone wraps the action's status into five lines where a desktop takes one: at 16.25rem
+   the confirm message overflowed a 360px phone's section and scrolled. The page scrolls
+   there anyway, so the sections grow instead. */
+@media (width < 40rem) {
+  .ickb-wallet-card {
+    --ickb-wallet-row: 18rem;
+  }
+}
+
 .ickb-copy-section {
+  @apply grid gap-5 border-t pt-8 text-ickb-muted lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8;
   border-color: color-mix(in oklch, var(--color-ickb-border) 74%, transparent);
 }
 
 .ickb-copy-section h2 {
+  @apply text-2xl font-medium text-ickb-text/85 sm:text-3xl;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -76,6 +85,7 @@ html {
 }
 
 .ickb-copy-section a {
+  @apply text-ickb-action hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ickb-action;
   text-decoration-line: underline;
   text-decoration-color: color-mix(in oklch, var(--color-ickb-action) 45%, transparent);
   text-decoration-thickness: 1px;
@@ -102,13 +112,30 @@ html {
 }
 
 .ickb-wallet-title-section {
-  justify-content: center;
+  /* The title block sizes to its content rather than taking a full section row: a third
+     section's height there left half of it empty and pushed the button below the fold of a
+     short wide window. */
+  height: auto;
+  padding-block: 2.25rem 2rem;
   gap: 1.25rem;
 }
 
 .ickb-wallet-header-mount {
-  /* Reserves the wide header's one row before it mounts; a taller mount pushed the title up. */
-  min-height: 1.75rem;
+  /* Reserves the taller of the landing tabs (buttonClass's min-h-12) and the connected
+     header, centring the other in it, so the title and the sections below hold still
+     between the two. Reserving the 1.75rem row alone moved the title 10px as the tabs came
+     and went. */
+  display: grid;
+  align-content: center;
+  min-height: 3rem;
+}
+
+/* Below 34rem the connected header stacks the wallet and the address: two text-sm rows and
+   the grid's 1.25rem gap, 3.82rem on a high-resolution phone, so 3rem moved the title 7px. */
+@media (width < 34rem) {
+  .ickb-wallet-header-mount {
+    min-height: 4rem;
+  }
 }
 
 .ickb-app-mount {

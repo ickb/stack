@@ -1,4 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
+import { DAO } from "./constants.ts";
 
 /**
  * Maximum outputs accepted by deployed dao.c, not a general CKB consensus cap.
@@ -10,89 +11,27 @@ export const DAO_OUTPUT_LIMIT = 64;
  * Deposit-header indices the deployed DAO script can address in a phase-2 witness.
  *
  * @remarks The script reads one byte of the u64 field (RFC 0023 erratum,
- * nervosnetwork/rfcs pull 456).
+ * nervosnetwork/rfcs pull 456). The projection caps the ready batch at this many and the
+ * builder puts their deposit headers first, so each stays addressable. The builder doesn't
+ * check the index again, since every build reads its state through that projection: a
+ * wrong index would reach the node, which only then refuses it.
  */
 export const DAO_HEADER_INDEX_LIMIT = 256;
-
-/**
- * Error thrown when a transaction exceeds the deployed DAO script's output limit.
- */
-export class DaoOutputLimitError extends Error {
-  /**
-   * Creates an output-limit error for a transaction with too many outputs.
-   */
-  constructor(outputCount: number, options?: ErrorOptions) {
-    super(
-      `NervosDAO transaction has ${String(outputCount)} output cells, exceeding the limit of ${String(DAO_OUTPUT_LIMIT)}`,
-      options,
-    );
-    this.name = "DaoOutputLimitError";
-  }
-}
-
-/**
- * Error thrown when a phase-2 withdrawal would reference a deposit header the
- * deployed DAO script cannot address.
- */
-export class DaoHeaderIndexError extends Error {
-  /**
-   * Creates a header-index error for one unrepresentable index.
-   */
-  constructor(headerIndex: number, options?: ErrorOptions) {
-    super(
-      `NervosDAO deposit header index ${String(headerIndex)} is not below ${String(DAO_HEADER_INDEX_LIMIT)}`,
-      options,
-    );
-    this.name = "DaoHeaderIndexError";
-  }
-}
-
-/**
- * Throws when a transaction using the DAO script exceeds the Nervos DAO output limit. An
- * oversized transaction with an unresolved input is refused too: whether it uses the DAO
- * cannot be known, and the completion walk steps a plan down on this error either way.
- */
-export function assertDaoOutputLimit(
-  txLike: ccc.TransactionLike,
-  daoScriptLike: ccc.ScriptLike,
-): void {
-  const tx = ccc.Transaction.from(txLike);
-  if (tx.outputs.length <= DAO_OUTPUT_LIMIT) {
-    return;
-  }
-  const daoScript = ccc.Script.from(daoScriptLike);
-  if (
-    tx.inputs.some(
-      (input) =>
-        input.cellOutput === undefined || input.cellOutput.type?.eq(daoScript) === true,
-    ) ||
-    tx.outputs.some((output) => output.type?.eq(daoScript) === true)
-  ) {
-    throw new DaoOutputLimitError(tx.outputs.length);
-  }
-}
 
 /** The canonical DAO deposit data payload: a zero Uint64, eight zero bytes. */
 export const DAO_DEPOSIT_DATA: ccc.Hex = "0x0000000000000000";
 
-/** Whether the cell is a DAO deposit of the given DAO script. */
-export function isDaoDeposit(cell: ccc.CellAny, daoScript: ccc.Script): boolean {
-  return (
-    cell.outputData === DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(daoScript) === true
-  );
+/** Whether the cell is a DAO deposit. */
+export function isDaoDeposit(cell: ccc.CellAny): boolean {
+  return cell.outputData === DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(DAO) === true;
 }
 
 /**
  * Whether the cell uses the DAO script and is not deposit-shaped. This structural check
  * does not decode the withdrawal request's deposit block number payload.
  */
-export function isDaoWithdrawalRequest(
-  cell: ccc.CellAny,
-  daoScript: ccc.Script,
-): boolean {
-  return (
-    cell.outputData !== DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(daoScript) === true
-  );
+export function isDaoWithdrawalRequest(cell: ccc.CellAny): boolean {
+  return cell.outputData !== DAO_DEPOSIT_DATA && cell.cellOutput.type?.eq(DAO) === true;
 }
 
 /**
@@ -102,6 +41,14 @@ export function isDaoWithdrawalRequest(
  * cycle, so the deposit is judged on its next cycle) and before `tip + maxLockUp`.
  * Broadcast: the signed request is sent only while the tip is before the earliest selected
  * claim less `broadcastReserve`, else it is refused before broadcast.
+ *
+ * Every preset keeps `0 < broadcastReserve < minLockUp < maxLockUp <= one DAO cycle`: a
+ * reserve of zero would send up to the claim itself, a reserve at or past the margin leaves
+ * no fresh tip, a maximum at or below the margin selects nothing, and so does a margin of a
+ * cycle, since every claim lies within one (CCC's calcDaoClaimEpoch). A maximum past a cycle
+ * would read a rolled claim as ready, though its deadline, the unrolled claim less the
+ * reserve, has passed. Only the two presets below reach the read, so their unit test pins
+ * it rather than a check on every read.
  */
 export interface LockUpPolicy {
   minLockUp: ccc.Epoch;
@@ -121,12 +68,16 @@ export const BOT_LOCK_UP: LockUpPolicy = {
 };
 
 /**
- * A wallet's rules on the nominal four-hour epoch: claims two hours to three days out,
+ * A wallet's rules on the nominal four-hour epoch: claims two hours to seven days out,
  * sent while ninety minutes remain. A user may leave the request in a wallet popup.
+ *
+ * @remarks Seven days, raised from three: of 896 mainnet DAO withdrawals in the 158 days
+ * to 2026-11-04, 49% were requested within 3 days of their claim, 67% within 7 and 78%
+ * within 14 (https://talk.nervos.org/t/11125, post 1, version 3).
  */
 export const WALLET_LOCK_UP: LockUpPolicy = {
   minLockUp: ccc.Epoch.from([0n, 1n, 2n]),
-  maxLockUp: ccc.Epoch.from([18n, 0n, 1n]),
+  maxLockUp: ccc.Epoch.from([42n, 0n, 1n]),
   broadcastReserve: ccc.Epoch.from([0n, 3n, 8n]),
 };
 
@@ -171,6 +122,8 @@ export function broadcastDeadline(
   policy: LockUpPolicy,
 ): BroadcastDeadline | undefined {
   const earliest = claims.reduce<ccc.Epoch | undefined>(
+    // Two equal claims are the same deadline, whichever the reduce keeps.
+    // Stryker disable next-line EqualityOperator: see above.
     (best, claim) => (best === undefined || claim.compare(best) < 0 ? claim : best),
     undefined,
   );

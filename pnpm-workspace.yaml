@@ -13,17 +13,13 @@ audit:
 overrides:
   # Security pins for vulnerable transitive ranges not yet lifted by upstreams.
   axios@>=1.0.0 <1.20.0: 1.20.0
-  brace-expansion@>=5.0.0 <5.0.12: 5.0.12
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
   follow-redirects@>=1.16.0 <1.16.2: 1.16.2
   form-data@>=4.0.0 <4.0.6: 4.0.6
-  minimatch@>=10.0.0 <11.0.1: 11.0.1
-  nanoid@<3.3.18: 3.3.18
+  minimatch@>=10.0.0 <11.0.10: 11.0.10
   qs@<6.16.1: 6.16.2
-  shell-quote@>=1.8.4 <1.11.0: 1.11.0
-  smol-toml@<1.9.0: 1.9.0
   source-map-js@>=1.0.0 <1.2.2: 1.2.2
-  ws@>=8.0.0 <8.21.1: 8.21.1
+  ws@>=8.0.0 <8.23.0: 8.23.1
   zod@<4.6.6: 4.6.6
   # eslint-plugin-react-hooks imports this subpath, but pnpm can otherwise pick
   # 3.5.4 from its union range, which does not export `zod-validation-error/v4`.
@@ -41,17 +37,38 @@ update:
     - typescript
 
 catalog:
-  "@ckb-ccc/ccc": ^1.3.6
-  "@ckb-ccc/connector-react": ^2.2.2
-  "@ckb-ccc/core": ^1.23.0
-  "@types/node": ~26.6.6
+  # The CCC entries are ranges, not exact pins: the published SDK takes @ckb-ccc/core as
+  # a peer through this catalog, so an exact pin here would bind every integrator too.
+  "@ckb-ccc/ccc": ^1.3.8
+  "@ckb-ccc/connector-react": ^2.3.1
+  "@ckb-ccc/core": ^1.24.0
+  "@types/node": ~26.6.11
   "@typescript/native-preview": 7.0.0-dev.20260707.2
 
 # Three days. A freshly published release cannot be installed until it matures, so a
 # compromised one has time to be caught; the wait is also how long a fix stays
 # unadopted, and three days is what a pulled or regressed release needs to show (user
-# decision 2026-10-25, back from the seven days chosen on 2026-09-14).
+# decision 2026-10-25, back from the seven days chosen on 2026-09-14). Seven days would
+# catch few more compromised releases: of 1,336 hijacked npm releases in a 2026 study of
+# OSV data, 81% were flagged within three days and 85% within seven.
 minimumReleaseAge: 4320
+# The pnpm and Node pins, packageManager and devEngines.runtime, stay as current as every
+# other dependency past this floor (user decision 2026-12-06): the pnpm pin had fallen
+# three releases behind unnoticed, missing a security fix, and Node had moved only for
+# security releases. pnpm outdated, which pnpm fresh runs, reports both since pnpm 12.17
+# and applies this age to them, so no script of our own audits either.
+#
+# Rejected (user decision 2026-12-09): pnpm fresh skipping a release that a newer one
+# replaced within this window. That measures release cadence, not breakage: over two
+# years, 35% of the stable releases of our dependencies were replaced within three days,
+# and only 6 were ever known broken, all dev tools the gate catches. It also only filtered
+# the report, since pnpm update would still take the skipped release, and it held the
+# pnpm pin up to about 26 days behind.
+#
+# Security fixes go first: pnpm audit, which pnpm fresh runs before anything else, flags
+# advisories regardless of these rules, and we patch them right away. A fix younger than
+# this floor gets a minimumReleaseAgeExclude entry for that package and version, approved
+# by the owner and removed once the version ages out.
 minimumReleaseAgeStrict: true
 # A package whose registry metadata has no publish time fails resolution instead of
 # skipping the age check, which pnpm has done by default since 11.

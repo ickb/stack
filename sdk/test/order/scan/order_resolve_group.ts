@@ -1,6 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { byte32FromByte } from "@ickb/testkit";
 import { describe, expect, it } from "vitest";
+import { findOrders, mintOrderOf } from "../../../src/order/order.ts";
 import { Relative } from "../../../src/order/relative.ts";
 import {
   absoluteOrderCell,
@@ -8,115 +9,77 @@ import {
   makeOrderCell,
 } from "../matching/support/order_order_helpers.ts";
 import {
-  dummyCell,
-  findOrdersFixture,
   masterCell,
   originLookupClient,
+  OWNER_LOCK,
   transactionWithOutputs,
 } from "./support/order_scan_helpers.ts";
 
-describe("OrderManager.findOrders provenance", () => {
-  it("returns a genuinely resolved group", async () => {
-    const { manager, orderScript, ownerLock } = findOrdersFixture();
-    const originMaster = { txHash: byte32FromByte("68"), index: 1n };
+describe("findOrders provenance", () => {
+  it("skips a group whose master the creating transaction left untyped", async () => {
+    // The scan answer claims the order type; the hash-checked body says otherwise.
+    const originMaster = { txHash: byte32FromByte("6e"), index: 1n };
     const origin = makeOrderCell({
       ckbUnoccupied: ccc.fixedPointFrom(100),
       udtValue: 0n,
       info: directionalInfo(),
       master: { type: "relative", value: Relative.create(1n) },
-      lock: orderScript,
       outPoint: { txHash: originMaster.txHash, index: 0n },
     });
-    const liveOrder = absoluteOrderCell({
-      master: originMaster,
-      outPointByte: "69",
-      info: directionalInfo(),
-      lock: orderScript,
-    });
-    const liveMaster = masterCell(originMaster, orderScript, ownerLock);
+    const liveMaster = masterCell(originMaster);
     const originTransaction = ccc.Transaction.default();
-    for (const cell of [origin.cell, liveMaster]) {
-      originTransaction.outputs.push(cell.cellOutput);
-      originTransaction.outputsData.push(cell.outputData);
-    }
+    originTransaction.outputs.push(
+      origin.cell.cellOutput,
+      ccc.CellOutput.from({ capacity: ccc.fixedPointFrom(61), lock: OWNER_LOCK }),
+    );
+    originTransaction.outputsData.push(origin.cell.outputData, "0x");
     const client = originLookupClient({
-      liveOrder: liveOrder.cell,
+      liveOrder: absoluteOrderCell({
+        master: originMaster,
+        outPointByte: "6f",
+        info: directionalInfo(),
+      }).cell,
       liveMaster,
       originMasterTxHash: originMaster.txHash,
       originTransaction,
     });
 
-    const [group] = await manager.findOrders(client);
-
-    if (group === undefined) {
-      throw new Error("Expected a resolved group");
-    }
-    expect(group.order.cell.outPoint.toHex()).toBe(liveOrder.cell.outPoint.toHex());
+    await expect(findOrders(client)).resolves.toEqual([]);
   });
 
-  it("never takes the master's own output for its origin", async () => {
-    // A master scan answer naming an order's outpoint, the order pointing at itself.
-    const { manager, orderScript, ownerLock } = findOrdersFixture();
-    const originMaster = { txHash: byte32FromByte("6c"), index: 1n };
-    const selfPointing = makeOrderCell({
-      ckbUnoccupied: ccc.fixedPointFrom(100),
-      udtValue: 0n,
-      info: directionalInfo(),
-      master: { type: "relative", value: Relative.create(0n) },
-      lock: orderScript,
-      outPoint: originMaster,
-    });
-    const client = originLookupClient({
-      liveOrder: selfPointing.cell,
-      liveMaster: masterCell(originMaster, orderScript, ownerLock),
-      originMasterTxHash: originMaster.txHash,
-      originTransaction: transactionWithOutputs([
-        dummyCell("6d", ownerLock, orderScript),
-        selfPointing.cell,
-      ]),
-    });
-
-    await expect(manager.findOrders(client)).resolves.toEqual([]);
-  });
-
-  it("skips a group whose master carries another order script", async () => {
-    const { manager, orderScript, ownerLock } = findOrdersFixture();
-    const originMaster = { txHash: byte32FromByte("6a"), index: 1n };
+  it("skips a master whose mint validates none of its orders", async () => {
+    const originMaster = { txHash: byte32FromByte("71"), index: 1n };
     const origin = makeOrderCell({
       ckbUnoccupied: ccc.fixedPointFrom(100),
       udtValue: 0n,
       info: directionalInfo(),
       master: { type: "relative", value: Relative.create(1n) },
-      lock: orderScript,
       outPoint: { txHash: originMaster.txHash, index: 0n },
     });
-    const liveOrder = absoluteOrderCell({
-      master: originMaster,
-      outPointByte: "6b",
-      info: directionalInfo(),
-      lock: orderScript,
-    });
-    const invalidMaster = masterCell(
-      originMaster,
-      ccc.Script.from({
-        codeHash: orderScript.codeHash,
-        hashType: orderScript.hashType,
-        args: "0x01",
-      }),
-      ownerLock,
-    );
-    const originTransaction = ccc.Transaction.default();
-    for (const cell of [origin.cell, invalidMaster]) {
-      originTransaction.outputs.push(cell.cellOutput);
-      originTransaction.outputsData.push(cell.outputData);
-    }
+    const liveMaster = masterCell(originMaster);
     const client = originLookupClient({
-      liveOrder: liveOrder.cell,
-      liveMaster: invalidMaster,
+      liveOrder: makeOrderCell({
+        ckbUnoccupied: ccc.fixedPointFrom(50),
+        udtValue: 0n,
+        info: directionalInfo(),
+        master: { type: "absolute", value: originMaster },
+        outPoint: { txHash: byte32FromByte("72"), index: 0n },
+      }).cell,
+      liveMaster,
       originMasterTxHash: originMaster.txHash,
-      originTransaction,
+      originTransaction: transactionWithOutputs([origin.cell, liveMaster]),
     });
 
-    await expect(manager.findOrders(client)).resolves.toEqual([]);
+    await expect(findOrders(client)).resolves.toEqual([]);
+  });
+
+  it("finds no mint for a master past the transaction's outputs", () => {
+    const tx = transactionWithOutputs([
+      masterCell({ txHash: byte32FromByte("70"), index: 0n }),
+    ]);
+
+    expect(
+      mintOrderOf(tx, ccc.OutPoint.from({ txHash: tx.hash(), index: 5n }), 0n),
+    ).toBeUndefined();
   });
 });
